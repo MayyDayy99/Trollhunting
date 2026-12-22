@@ -3,6 +3,7 @@ const clock=new THREE.Clock(); let prevT=0;
 const fwd=new THREE.Vector3(), right=new THREE.Vector3(), tmp=new THREE.Vector3();
 
 function update(dt,t){
+  LIT.begin(dt); FXD.begin(dt);   // halasztott fények + kép-torzítások: az előző képkocka listái ürülnek (02-render-hdr.js)
   pollGamepad(dt);   // TURBÓ: kontroller (menüben is: A/Start = indítás/folytatás)
   /* --- játékos mozgás --- */
   if(running && player.alive){
@@ -70,7 +71,7 @@ function update(dt,t){
   else if(slashArc.visible) slashArc.visible=false;
   // ÚJRATÖLTÉS present-póz delták (alapból 0; a reload-ág tölti) — a lenti bow-írásokhoz ADDITÍVAN adódnak
   let presentY=0, presentZ=0, presentRotX=0, presentRotZ=0;
-  if(drawing && running){ charge=Math.min(RUNM.drawCap, charge+dt*1.5*RUNM.drawMul*(overT>0?1.9:1));
+  if(drawing && running){ charge=Math.min(RUNM.drawCap, charge+dt*1.5*RUNM.drawMul*(overT>0?1.9:1)*(CARN.frenzy>0?1.5:1));
     if(charge>=RUNM.drawCap-1e-6) fullT+=dt; else fullT=0;   // TURBÓ: TÖKÉLETES-ablak (a plafon elérése utáni első 0.26 mp)
     const drawFrac=Math.min(1,charge/RUNM.drawCap);
     setRing(drawFrac, charge<MIN_CHARGE?'weak':(charge>=RUNM.drawCap-1e-6?(fullT<=0.26?'perfect':'full'):'')); powwrap.classList.add('on'); powwrap.classList.remove('reload','ready'); if(powlabel) powlabel.textContent=''; powfill.style.width=(drawFrac*100)+'%'; powfill.style.background=(charge<MIN_CHARGE?'#b5462e':''); nockArrow.visible=true; nockArrow.scale.setScalar(1);
@@ -248,7 +249,7 @@ function update(dt,t){
       if(!coopIsRemote(hit)) a.hitSet.add(hit);
       const _willDie=(!coopIsRemote(hit) && hit.hp<=0);
       hitMarker(_absorbed?'':(_willDie?'kill':(head?'head':'')));
-      if(_willDie) killMonster(hit, head);
+      if(_willDie){ const vl=a.vel.length()||1; hit._kx={src:'arrow',el:a.el,dx:a.vel.x/vl,dy:a.vel.y/vl,dz:a.vel.z/vl,pow:a.charge,perfect:a.perfect,leg:dmgMul===0.6}; killMonster(hit, head); }
       let consumed = true;
       if(a.el==='base' && !coopIsRemote(hit)){
         if(a.pierceLeft>0){ a.pierceLeft--; consumed=false; sparks.burst(hp.x,hp.y,hp.z,6,0xcfd6df,4,0.3); }   // ÁTÜTÉS: átrepül, sebzi a következőt
@@ -274,6 +275,7 @@ function update(dt,t){
     tickDmgNum(m,dt);   // LÁTVÁNY-TURBÓ: lebegő sebzés-számok (HP-delta alapján)
     if(m.dying>0){ if(m._flashV) setTrollFlash(m,0); m.dying+=dt; const k=m.dying; const g=m.g, p=g.position; if(m.hpbar&&m.hpbar.visible) m.hpbar.visible=false;
       if(m.eyeMat && m.deathStyle!=='dissolve') m.eyeMat.emissiveIntensity=Math.max(0, 2*(1-k/1.1));   // elhaló szemfény minden stílusban
+      if(m.corpse){ if(!tickCorpse(m,dt)){ scene.remove(g); disposeMonster(m); monsters.splice(i,1); const ci=CARN.corpses.indexOf(m); if(ci>=0) CARN.corpses.splice(ci,1); } continue; }   // 24-carnage.js
       const deathThud=(scaleMul)=>{ if(m._thudDone) return; m._thudDone=true;   // földet érés: porfelhő + por-gyűrű + rögök (egyszer)
         trollCollapseDust(m, scaleMul);
         EFX.ring(p.x,GROUND_Y+0.05,p.z,0xa8b498,0.25,1.9*m.scale*(scaleMul||1),0.35,0.5);
@@ -370,7 +372,7 @@ function update(dt,t){
     else { if(m.gen) motionRig(m); const bossOwns=m.boss && running && bossTick(m,dt); if(!bossOwns) trollAI(m, dt, t);
       if(running && player.alive) animateMonster(m,dt); } // típus-függő mozgás/támadás (belül running&&alive gate)
     // sérülés-villanás a szemeken
-    if(m.hurtFlash>0){ m.hurtFlash-=dt; const f=m.hurtFlash>0?1:0; for(const e of m.eyes) e.material.emissiveIntensity=2+f*4; setTrollFlash(m, f?Math.min(0.62,m.hurtFlash*3.6):0); }
+    if(m.hurtFlash>0){ m.hurtFlash-=dt; const f=m.hurtFlash>0?1:0; for(const e of m.eyes) e.material.emissiveIntensity=2+f*4; setTrollFlash(m, f?Math.min(0.34,m.hurtFlash*2.0):0); }
     else { for(const e of m.eyes) e.material.emissiveIntensity=2; if(m._flashV) setTrollFlash(m,0); }
     updateHpBar(m, dt);   // fej fölötti élet-csík: billboard + szín + sebzés-linger
     } catch(_e){ if(!window.__loopErr){ window.__loopErr=String((_e&&_e.stack)||_e); console.error('[update monster-loop caught — game continues; please report this]', _e); } }
@@ -380,18 +382,18 @@ function update(dt,t){
 
   /* --- hullám-vezérlés --- */
   if(running && !coopShouldSuppressLocalSpawner()){
-    if(toSpawn>0 && aliveCount<14){ spawnTimer-=dt; if(spawnTimer<=0){ spawnMonster(); toSpawn--; spawnTimer=Math.max(0.25,1.0-wave*0.03); } }
-    else if(aliveCount===0 && intermission<=0){ toast(tr('toast.waveDone',{n:wave})); addScore(50+wave*10);
+    if(toSpawn>0 && aliveCount<hordeCap()){ spawnTimer-=dt; if(spawnTimer<=0){ spawnMonster(); toSpawn--; spawnTimer=coop?Math.max(0.25,1.0-wave*0.03):Math.max(0.18,0.8-wave*0.03); } }
+    else if(aliveCount===0 && toSpawn<=0 && !CARN.packQ.length && intermission<=0){ toast(tr('toast.waveDone',{n:wave})); addScore(50+wave*10);
       if(!coop && waveDmgTaken<=0){ const fb=60+wave*15; addScore(fb); callout(tr('ui.flawless',{n:fb}),true); }   // TURBÓ: sértetlen hullám bónusz
       if(wave%5===0 && !coop){ openShop(); } else { intermission=3; } }   // FEJLESZTÉS: bónusz ELŐSZÖR (költhető), majd 5 hullámonként bolt (csak SP); a TOVÁBB gomb indítja a köv. hullámot
     if(intermission>0){ intermission-=dt; if(intermission<=0) startWave(wave+1); }
-    setTrollHud(aliveCount+toSpawn);
+    setTrollHud(aliveCount+toSpawn+CARN.packQ.length);
   }
   else if(running && coop){ setTrollHud(aliveCount); }
   if(coop) coopTick(dt); // FIX: peer-szinkron + interpoláció + sendInput szünetben/menüben/halál után is fusson
 
   /* --- effektek --- */
-  updateElemFx(dt);
+  updateElemFx(dt); updateCarnage(dt);
   updateDmgNums(dt);
   RP.update(dt); SMK.update(dt); EFX.update(dt); VFX.update(dt, running); FIREBURST.update(dt); POISONPOOL.update(dt); DUSTPOOF.update(dt); ZAPBURST.update(dt); POISONCLOUD.update(dt); POISONSKULL.update(dt);   // ELEM-CINEMA: gazdag additív FX-réteg + VFX-készlet léptetése
   updateUltHud();   // PLAYER: VIHAR-csík + rezonancia-ragyogás

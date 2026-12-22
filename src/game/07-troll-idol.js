@@ -13,13 +13,12 @@
 const TROLL_IDOL = { x:-6.5, z:-39.5, h:3.2, r:1.25 };   // r: ütköző sugara (a talapzat ~1.4)
 const OLD_WELL   = { x:11.55, z:7.90, h:2.9 };            // a régi kút helye (07-landmarks.js); ütköző: 12-camera-collision.js
 const ALTAR      = { d:8.4, h:0.30 };                     // a középső emelvény átmérője és legnagyobb magassága (rálépni: alacsony marad)
-function propGlowLayer(o){   // emisszív térkép -> csak a bloom-passban látszó additív réteg
+function propGlowLayer(o){   // emisszív térkép -> additív réteg, a HDR-képben a bloom-küszöb fölé emeli az izzó részeket
   const em = o.material && o.material.emissiveMap;
   if(!em) return;
   const glow = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({
-    map:em, transparent:true, opacity:0, depthWrite:false, fog:false, blending:THREE.AdditiveBlending,
+    map:em, transparent:true, opacity:0.6, depthWrite:false, fog:false, blending:THREE.AdditiveBlending,
     polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }));
-  glow.onBeforeRender = () => { glow.material.opacity = BLOOM_PASS_U.value; };   // fő-pass: 0 (láthatatlan), bloom-pass: 1
   enableBloom(glow); o.add(glow);
 }
 // A modellek kvantált (Int16/Int8, normalizált) geometriát használnak. A GPU ezt helyesen olvassa, de az r128 CPU-oldali

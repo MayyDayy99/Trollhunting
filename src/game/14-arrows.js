@@ -38,7 +38,7 @@ function fireArrow(charge, yawOff){
   a.el=currentElement; a.charge=charge*(overT>0?1.5:1); a.perfect=perfectShot; a.resonant=(performance.now()*0.001-lastSwapT)<1.2; applyArrowVisual(a);   // TURBÓ: VIHAR-túltöltés alatt ×1.5 elemi erő
   if(perfectShot) EFX.flash(start.x,start.y,start.z,0xffd27a,0.25,1.4,0.18);   // ELEM: element + charge + rezonancia (gyors váltás után)
   a.gravK = 1 - 0.45*Math.max(0, charge-1); if(a.gravK<0.4) a.gravK=0.4;   // FELHÚZÁS-PLAFON: a charge>1 lapít az íven (kevesebb gravitáció), de sose lebeg
-  if(a.el==='base'){ a.pierceLeft=RUNM.pierce; a.ricochetLeft=RUNM.ricochet; } else { a.pierceLeft=0; a.ricochetLeft=0; }   // ALAP-nyíl pierce/ricochet (elemi marad 1-találat + splash)
+  if(a.el==='base'){ a.pierceLeft=RUNM.pierce+(CARN.frenzy>0?2:0); a.ricochetLeft=RUNM.ricochet; } else { a.pierceLeft=0; a.ricochetLeft=0; }   // ALAP-nyíl pierce/ricochet (elemi marad 1-találat + splash)
   a.hitSet.clear(); a._counted=false;
   orientArrow(a);
   AUD.twang(charge);

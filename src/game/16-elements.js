@@ -52,7 +52,7 @@ function emitArrowTrail(a,dt){
   const el=a.el, T=TRAIL_FX[el]||TRAIL_FX.base;
   if(a.flames){ for(let i=0;i<a.flames.length;i++){ const s=a.flames[i], pulse=Math.sin(a.life*22-i*1.7); s.material.opacity=0.8+pulse*0.12; s.scale.setScalar((0.32-i*0.05)*(1+pulse*0.12)); } }
   const p=a.g.position;
-  if(el!=='base'){ arrowLight.visible=true; arrowLight.position.copy(p); arrowLight.color.set(EL[el].glow); arrowLight.intensity=2.0; arrowLightT=0.12; } // a repülő nyíl bevilágítja a tisztást
+  if(el!=='base'){ if(bloomOn) LIT.frame(p.x,p.y,p.z,EL[el].glow,2.2,7); else { arrowLight.position.copy(p); arrowLight.color.set(EL[el].glow); arrowLight.intensity=2.0; arrowLightT=0.12; } } // a repülő nyíl bevilágítja a tisztást
   // SZALAG-CSÓVA: a röppályából visszaszámolt ív a tollazat mögött (tökéletes lövésnél hosszabb/szélesebb, alap-nyílon arany)
   { const k=0.36/(a.vel.length()||1), gold=a.perfect&&el==='base';
     VFX.trail(a.ti, p.x-a.vel.x*k, p.y-a.vel.y*k, p.z-a.vel.z*k, a.vel.x, a.vel.y, a.vel.z, GRAV*(a.gravK!=null?a.gravK:1),
@@ -175,7 +175,7 @@ function tickStatus(m, dt){
   if(dps>0){ if(m.statusEl==='poison' && m.frozenSolid>0) dps*=1.3;   // FAGYOS ROTHADÁS: +30% méreg fagyott trollon
     m.burnAcc=(m.burnAcc||0)+dps*dt;                          // DoT egész sebzésre kvantálva
     if(m.burnAcc>=1){ const d=Math.floor(m.burnAcc); m.burnAcc-=d; m.hp-=d; m.hurtFlash=Math.max(m.hurtFlash,0.08);
-      if(m.hp<=0 && m.alive){ killMonster(m,false); return; } } }
+      if(m.hp<=0 && m.alive){ killMonster(m,false,'dot'); return; } } }
   let slow=(m.chill>0?0.55:1);                                // a státusz- és a fagy-zóna lassítás közül az erősebb
   if(m.statusEl==='ice') slow=Math.min(slow, Math.max(0.25, s.slow+(s.slowRamp||0)*((m.statusStacks||1)-1)));
   else if(s.slow<1) slow=Math.min(slow, s.slow);
@@ -195,17 +195,17 @@ function statusAura(m, key, dt){
   const p=m.g.position, cy=p.y+(m.bodyCY||1), r=(m.bodyR||0.4);
   m._auraTime=(m._auraTime||0)+dt;
   const puls=0.5+0.5*Math.sin(m._auraTime*4+(m.seed||0)%31);
-  if(key==='fire') setSkinEmissive(m,0xff5a2a,0.20+0.22*puls);         // izzó parázs-bőr
-  else if(key==='ice') setSkinEmissive(m,0x36c5ff,0.12+0.08*puls);     // átfagyott derengés
-  else if(key==='poison') setSkinEmissive(m,0x9fdc4a,0.12+0.14*puls);  // beteg zöld lüktetés
-  else if(key==='lightning') setSkinEmissive(m,0xc8b4ff,0.15+0.35*Math.abs(Math.sin(m._auraTime*23)));
+  if(key==='fire') setSkinEmissive(m,0xff5a2a,0.11+0.13*puls);         // izzó parázs-bőr
+  else if(key==='ice') setSkinEmissive(m,0x36c5ff,0.06+0.05*puls);     // átfagyott derengés
+  else if(key==='poison') setSkinEmissive(m,0x9fdc4a,0.05+0.07*puls);  // beteg zöld lüktetés
+  else if(key==='lightning') setSkinEmissive(m,0x9a78ff,0.05+0.17*Math.abs(Math.sin(m._auraTime*23)));
   if(key==='ice' && m.iceShell){
     const u=m.iceShell.userData; u.age=(u.age||0)+dt;
     const k=Math.min(1,u.age/0.28), grow=k*k*(3-2*k);
     m.iceShell.scale.set(0.94+0.06*grow,0.12+0.88*grow,0.94+0.06*grow);
   }
   if(key==='fire'){   // VALÓDI LÁNG a testen: gazdához kötött lángtest (a halmozódással nő), a részecskék már csak parázs + füst
-    const st=m.statusStacks||1; VFX.hold(m, p.x, p.y, p.z, r*1.05, (m.headCY||cy*1.8)*(1.3+0.14*st), VFX.PAL.fire, 0.55+0.13*st); }
+    const st=m.statusStacks||1; VFX.hold(m, p.x, p.y, p.z, r*1.05, (m.headCY||cy*1.8)*(1.05+0.12*st), VFX.PAL.fire, 0.40+0.09*st); }
   const steps=fxSteps(m,'_auraAcc',dt,30);
   for(let step=0;step<steps;step++){
   if(key==='fire'){
@@ -351,12 +351,12 @@ function updateUltHud(){
 function fireVihar(){   // VIHAR ultimate — TURBÓ: hullámmal skálázódó csapás + elem-specifikus pálya-esemény + játékos-TÚLTÖLTÉS
   if(ult<100 || !running) return; ult=0; const el=currentElement, def=EL[el]||EL.base; const px=player.pos.x, pz=player.pos.z;
   // közös (SP + co-op) játékos-oldal: égbolt-villanás, túltöltés (gyors húzás/töltés + ×1.5 elemi erő), rövid sérthetetlenség
-  stormK=1; SKY_U.uStormCol.value.setHex(def.glow); gradePass&&gradePass.uniforms.uTint.value.setHex(def.glow);
+  stormK=1; SKY_U.uStormCol.value.setHex(def.glow); FXS.tint.setHex(def.glow).convertSRGBToLinear();
   overT=7; player.invulnT=Math.max(player.invulnT||0,1.6); slowT=Math.max(slowT,0.45);
   if(AUD.storm) AUD.storm(); callout(tr('ui.vihar2'),true);
   if(coop){ coop.send({t:'ult', el:el}); toast(tr('toast.vihar',{element:elementName(el)})); if(AUD.head)AUD.head(); return; }   // co-op: a szerver alkalmazza + broadcastolja a nova-t mindenkinek
   // VIHAR-kitörés a játékosnál: fényoszlop + kettős lökéshullám + izzó repedés-háló a lába alatt (a képernyőt NEM mossa fehérre)
-  EFX.flash(px,GROUND_Y+2,pz, def.fx, 1, ARENA_R*0.8, 0.5, 0.4); EFX.ring(px,GROUND_Y+0.05,pz, def.fx, 1, ARENA_R, 0.9, 0.95); EFX.ring(px,GROUND_Y+0.08,pz, 0xffffff, 0.5, ARENA_R*0.7, 0.6, 0.6); EFX.light(px,GROUND_Y+3,pz, def.glow, 9, 0.7);
+  FXD.shock(px+Math.sin(player.yaw)*-9,GROUND_Y+1,pz-Math.cos(player.yaw)*9,16,0.8,1); FXD.punch(0.9); EFX.ring(px,GROUND_Y+0.05,pz, def.fx, 1, ARENA_R, 0.9, 0.95); EFX.ring(px,GROUND_Y+0.08,pz, 0xffffff, 0.5, ARENA_R*0.7, 0.6, 0.6); EFX.light(px,GROUND_Y+3,pz, def.glow, 4, 0.6);
   VFX.column(px,GROUND_Y,pz,1.5,26,def.fx,0.7); VFX.flare(px,GROUND_Y+1.6,pz,def.fx,7,0.3); VFX.decal(px,GROUND_Y,pz,4.2,1,0x0c0a10,0.85,7,def.fx,2.6);
   VFX.spray(px,GROUND_Y+0.4,pz,30,def.fx,14,{up:0.1,lift:3,life:0.7,grav:9,w:0.022,len:0.06});
   shake=Math.max(shake,0.8); if(AUD.head)AUD.head(); toast(tr('toast.vihar',{element:elementName(el)}));
@@ -380,7 +380,7 @@ function fireVihar(){   // VIHAR ultimate — TURBÓ: hullámmal skálázódó c
       else if(el==='poison'){ if(zn++<5) spawnZone('gas', b.x, b.z); }                        // MÉREG: tartós gázfelhők
       else if(el==='lightning'){ dmg*=1.6; o.rooted=Math.max(o.rooted||0,1.5); } }           // VILLÁM: erősebb csapás + bénítás
     o.hp-=dmg;
-    if(o.hp<=0&&o.alive) killMonster(o,false); }
+    if(o.hp<=0&&o.alive) killMonster(o,false,'storm'); }
 }
 
 /* ===================== ELEM-PRO: látható nyilak + elem-logika =====================

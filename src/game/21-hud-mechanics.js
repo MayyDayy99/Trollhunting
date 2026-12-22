@@ -43,7 +43,7 @@ function comboOnKill(headshot){
   if(combo>STATS.bestCombo) STATS.bestCombo=combo;
   if(combo>=2){ comboEl.classList.add('on'); comboX.textContent='×'+comboMult.toFixed(1); comboL.textContent=combo+' · '+tr('ui.combo');
     comboEl.classList.remove('bump'); void comboEl.offsetWidth; comboEl.classList.add('bump');
-    const si=[2,3,5,8,12].indexOf(combo); if(si>=0) callout(tr('ui.streaks')[si]+'!', si>=2); }
+    }   // a többszörös ölés felirata: 24-carnage.js multiSplash
   return comboMult;
 }
 function comboReset(){ combo=0; comboT=0; comboMult=1; comboEl.classList.remove('on','bump'); }
@@ -311,6 +311,7 @@ function updateTurboHud(dt){
   // VIHAR ég-villanás lecsengése + záró-pass paraméterek
   if(stormK>0){ stormK=Math.max(0,stormK-dt*0.9); SKY_U.uStorm.value=stormK; FXS.tintK=stormK*0.55; }
   const ho=parseFloat(hurtEl.style.opacity)||0; FXS.hurt=Math.max(ho*0.8, dashFxK*0.5);
+  FXS.frenzy=lerp(FXS.frenzy||0, CARN.frenzy>0?1:0, Math.min(1,dt*5));
   FXS.focus=lerp(FXS.focus, (drawing&&running)?Math.min(1,charge):0, Math.min(1,dt*8));
   FXS.lowHp=(player.alive && player.hp<player.maxHp*0.3)?1:0;
   if(running){ STATS.time+=dt; legendT+=dt; if(legendT>26 && legendT-dt<=26 && radarKeyEl) radarKeyEl.classList.add('dim'); }
@@ -356,6 +357,7 @@ function showBest(){ if(bestEl) bestEl.textContent=BEST.score>0?tr('ui.best',{n:
 function renderOverStats(){
   const acc=STATS.shots>0?Math.round(Math.min(1,STATS.hits/STATS.shots)*100):0, mm=Math.floor(STATS.time/60), ss=Math.floor(STATS.time%60);
   const cells=[[STATS.kills,'statKills'],[STATS.heads,'statHead'],[acc+'%','statAcc'],[STATS.bestCombo,'statCombo'],[mm+':'+(ss<10?'0':'')+ss,'statTime'],[STATS.reacts,'statReact']];
+  if(!coop) cells.push([CARN.bestMulti,'statMulti'],[Object.keys(CARN.kinds).length+'/'+EXEC_IDS.length,'statExec'],[CARN.bountyN,'statBounty']);
   const grid=document.getElementById('overGrid'); if(grid) grid.innerHTML=cells.map(c=>'<div><b>'+c[0]+'</b><span>'+tr('ui.'+c[1])+'</span></div>').join('');
   const rec=document.getElementById('overRec'), isRec=(!coop && score>BEST.score && score>0);
   if(isRec){ BEST.score=score; BEST.wave=wave; saveJSON(BEST_KEY,BEST); }

@@ -11,7 +11,7 @@ function ridgeRing(R, yBot, hFn, cTop, cBot, N){
     pos.push(x0,yBot,z0, x1,yBot,z1, x1,h1,z1,  x0,yBot,z0, x1,h1,z1, x0,h0,z0);
     col.push(B.r,B.g,B.b, B.r,B.g,B.b, T.r,T.g,T.b,  B.r,B.g,B.b, T.r,T.g,T.b, T.r,T.g,T.b); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false,side:THREE.DoubleSide})); m.frustumCulled=false; m.matrixAutoUpdate=false; return m;
+  const m=new THREE.Mesh(g,hdrDisplayMat(new THREE.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false,side:THREE.DoubleSide}))); m.frustumCulled=false; m.matrixAutoUpdate=false; return m;
 }
 (function farRidges(){
   const ridge=(seed,freq,h0,amp)=>(a)=>{ const x=Math.cos(a)*freq+seed, z=Math.sin(a)*freq; let n=fbm3(x,seed*0.37,z,4), n2=fbm3(x*2.7,1.3,z*2.7,3); n=1-Math.abs(n*2-1); return h0+amp*Math.pow(n,1.5)+amp*0.22*n2; };
@@ -100,7 +100,7 @@ function updateEnv(dt,t){
   let fsum=0;
   for(const b of braziers){ const f=0.86+0.10*Math.sin(t*11+b.ph)+0.07*Math.sin(t*17.3+b.ph*2.1)+0.05*Math.sin(t*29+b.ph); fsum+=f;
     for(const m of b.fl){ const u=m.userData, k=0.8+0.3*Math.sin(t*9+u.ph)+0.18*Math.sin(t*23+u.ph*1.7); m.scale.set(u.s*(1.1-0.2*k),u.s*k,u.s*(1.1-0.2*k)); m.rotation.y=t*3+u.ph; }
-    b.glow.material.opacity=0.42*f; b.glow.scale.setScalar(2.4+0.5*f); b.pool.material.opacity=0.2*f;
+    b.glow.material.opacity=0.42*f; b.glow.scale.setScalar(2.4+0.5*f); b.pool.material.opacity=0.2*f; LIT.frame(b.x,1.75,b.z,0xffa050,1.05*f,8.5); FXD.heat(b.x,2.3,b.z,0.75,0.7);
     b.emb-=dt; if(b.emb<=0 && gfxTier!=='low'){ b.emb=rand(0.10,0.34);   // felszálló parázs
       RP.spawn(b.x+rand(-0.2,0.2),1.5,b.z+rand(-0.2,0.2), rand(-0.3,0.3),rand(0.9,2.2),rand(-0.3,0.3), Math.random()<0.5?0xffb347:0xff7a3d, rand(0.08,0.16),0.01, rand(0.9,1.8), -0.25,0.4,0.9); } }
   hearthLight.intensity=0.9*(fsum/braziers.length);

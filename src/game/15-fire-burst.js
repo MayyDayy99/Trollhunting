@@ -41,14 +41,14 @@ function makeFlipbook(o){
     uniforms:{ uMap:{value:tex}, uBloom:BLOOM_PASS_U, uLerp:{value:o.lerp===false?0:1}, uFlat:{value:GROUND?1:0},
       uC0:{value:lin(pal[0])}, uC1:{value:lin(pal[1])}, uC2:{value:lin(pal[2])}, uC3:{value:lin(pal[3])}, uC4:{value:lin(pal[4])},
       uA:{value:new THREE.Vector4(ba[0],ba[1],ba[2],ba[3])}, uA4:{value:ba[4]}, uG:{value:new THREE.Vector4(gl[0],gl[1],gl[2],gl[3])}, uG4:{value:gl[4]} },
-    vertexShader:'uniform float uFlat; attribute vec3 aPos; attribute vec4 aData; varying vec2 vUv; varying float vT;'+
-      'void main(){ vT=aData.x; vUv=vec2(aData.w<0.0?1.0-uv.x:uv.x, uv.y); if(aData.x<0.0){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }'+
+    vertexShader:'uniform float uFlat; attribute vec3 aPos; attribute vec4 aData; varying vec2 vUv; varying float vT; varying float vNear;'+
+      'void main(){ vNear=1.0; vT=aData.x; vUv=vec2(aData.w<0.0?1.0-uv.x:uv.x, uv.y); if(aData.x<0.0){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }'+
       ' vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);'+
       ' r=mix(r,vec3(1.0,0.0,0.0),uFlat); u=mix(u,vec3(0.0,0.0,-1.0),uFlat);'+   // talaj-mód: a lap az XZ-síkban fekszik, felfelé néz
       ' float c=cos(aData.z), s=sin(aData.z); vec2 p=position.xy;'+
       ' p=vec2(c*p.x-s*p.y, s*p.x+c*p.y)*aData.y;'+
-      ' gl_Position=projectionMatrix*viewMatrix*vec4(aPos+r*p.x+u*p.y,1.0); }',
-    fragmentShader:'uniform sampler2D uMap; uniform float uBloom,uLerp,uA4,uG4; uniform vec3 uC0,uC1,uC2,uC3,uC4; uniform vec4 uA,uG; varying vec2 vUv; varying float vT;'+
+      ' vec4 mv=viewMatrix*vec4(aPos+r*p.x+u*p.y,1.0); vNear=mix(smoothstep(0.8,4.5,-mv.z),1.0,uFlat); gl_Position=projectionMatrix*mv; }',
+    fragmentShader:'uniform sampler2D uMap; uniform float uBloom,uLerp,uA4,uG4; uniform vec3 uC0,uC1,uC2,uC3,uC4; uniform vec4 uA,uG; varying vec2 vUv; varying float vT; varying float vNear;'+
       'vec4 cell(float f){ float col=mod(f,'+G+'), row=floor(f/'+G+'); return texture2D(uMap, vec2((col+vUv.x)*'+INV+', ('+(GRID-1).toFixed(1)+'-row+vUv.y)*'+INV+')); }'+
       'void main(){ float fr=clamp(vT,0.0,1.0)*'+LAST+', f0=floor(fr);'+
       ' vec4 t=mix(cell(f0), cell(min(f0+1.0,'+LAST+')), (fr-f0)*uLerp); float h=t.r, a=smoothstep(0.30,0.60,t.a);'+
@@ -56,7 +56,7 @@ function makeFlipbook(o){
       ' vec3 col; float k, g;'+   // sáv -> szín, átlátszóság-szorzó, bloom-súly
       ' if(h<0.21){ col=uC0; k=uA.x; g=uG.x; } else if(h<0.43){ col=uC1; k=uA.y; g=uG.y; } else if(h<0.65){ col=uC2; k=uA.z; g=uG.z; }'+
       ' else if(h<0.87){ col=uC3; k=uA.w; g=uG.w; } else { col=uC4; k=uA4; g=uG4; }'+
-      ' a*=k*(1.0-smoothstep(0.9,1.0,vT));'+
+      ' a*=k*(1.0-smoothstep(0.9,1.0,vT))*vNear; col*=1.0+g*1.1;'+
       ' if(uBloom>0.5){ col*=g; a*=step(0.01,g); }'+   // bloom: csak az izzó sávok, mérsékelten (ne égjen ki fehérre)
       ' gl_FragColor=vec4(col,a);'+
       '\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}',

@@ -72,7 +72,7 @@ function iceNova(src, depth){
   const dmg=30+0.2*(src.maxHp||40);
   for(const tg of nearestTrolls(p.x,p.z,src,R,6)){ if(!tg.alive||tg.dying>0) continue;
     tg.hurtFlash=0.2; tg.hp-=dmg; applyStatus(tg,'ice',null,RUNM.shardNova>=2?2:1);
-    if(tg.hp<=0 && tg.alive){ tg._novaDepth=(depth||1)+1; killMonster(tg,false); } }
+    if(tg.hp<=0 && tg.alive){ tg._novaDepth=(depth||1)+1; killMonster(tg,false,'nova'); } }
   shake=Math.max(shake,0.25); gainUlt(2);
 }
 // NAGY TROLL OSZTÓDÁS: a Kőbunkó halálkor 2 kisebb Kőszilánkra esik szét (a szilánkok noSplit -> nincs végtelen kaszkád)
@@ -90,7 +90,7 @@ function spawnSplitShards(parent){
   }
   if(AUD.growl) AUD.growl();
 }
-function killMonster(m, headshot){
+function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage.js pickExecution); nyílnál m._kx hordozza az irányt/erőt
   m.alive=false; m.dying=0.001;
   if(m.gen){
     m._deathPose=motionRig(m).nodes.map(n=>n.rotation.clone());
@@ -108,6 +108,8 @@ function killMonster(m, headshot){
   let dx=p.x-player.pos.x, dz=p.z-player.pos.z; const dl=Math.hypot(dx,dz)||1; dx/=dl; dz/=dl;
   m.deathDir={x:dx,z:dz}; m.deathSpin=rand(-1,1);
   // halál-stílus: típus → fejlövés → véletlen
+  const kx=(m._kx && (src==null||src==='bowl'))?m._kx:null; if(kx && src==null) src=kx.src; m._kx=null;
+  const exec=pickExecution(m, headshot, src, kx);
   let style;
   const big=(m.maxHp>=60);
   if(headshot && Math.random()<0.7){ style='burst'; }
@@ -121,9 +123,11 @@ function killMonster(m, headshot){
     }
   } else { style=(big&&Math.random()<0.4)?'burst':pick(['topple','dissolve','sink','stagger','crumple']); }
   if(willSplit) style='split';   // a szétesés felülír minden más stílust
+  if(exec) style='carnage';
   m.deathStyle=style;
   const bx=p.x, by=p.y+m.bodyCY, bz=p.z; AUD.die();
   switch(style){
+    case 'carnage': startExecution(m, exec, headshot, src, kx); shake=Math.max(shake,0.2); if(headshot) AUD.head(); break;
     case 'burst': gore.burst(bx,by,bz,headshot?40:30,0x5f9168,11,0.5); gore.burst(bx,by,bz,14,0x9ec089,9,0.6); sparks.burst(bx,by,bz,18,0xffd27a,8,0.5); shake=Math.max(shake,headshot?0.45:0.34); if(headshot)AUD.head(); break;
     case 'dissolve': gore.burst(bx,by,bz,16,0x7fe2ff,4,0.7); sparks.burst(bx,by,bz,12,0x36c5ff,3,0.8); shake=Math.max(shake,0.12); AUD.growl(); break;
     case 'sink': gore.burst(bx,p.y+0.1,bz,18,0x3c5a3e,4,0.25); shake=Math.max(shake,0.16); break;
@@ -132,7 +136,7 @@ function killMonster(m, headshot){
   }
   const wasFrozen=(m.frozenSolid>0), wasIced=(m.statusEl==='ice'||!!m.iceShell);   // Szilánk-vihar: a shatterShell nullázza -> ELŐTTE mentjük
   if(m.iceShell) shatterShell(m);   // fagyott troll: a jégburok szétpattan, hogy LÁTSZÓDJON a halál-animáció
-  elementalDeath(m);   // ELEM: element-keyed death flourish (ash / shatter / melt / char)
+  if(exec==='inferno'||exec==='bloat'||exec==='overload') gainUlt(6); else elementalDeath(m);   // a három elemi kivégzésnek saját fináléja van (24-carnage.js)   // ELEM: element-keyed death flourish (ash / shatter / melt / char)
   if(!coop && RUNM.shardNova>0 && (wasFrozen || (RUNM.shardNova>=2 && wasIced)) && (m._novaDepth||1)<=3) iceNova(m, m._novaDepth||1);   // FEJLESZTÉS: Szilánk-vihar (lánc max 3 mélységig)
   // TURBÓ: sorozat-szorzó (SP) + statisztika + lélek-szikrák/pont-felirat + főellenség-jutalom + utolsó-troll lassítás
   STATS.kills++; if(headshot) STATS.heads++;
@@ -144,10 +148,10 @@ function killMonster(m, headshot){
     VFX.spray(bx,by,bz,40,[0xffe7b8,0xffc24d,0xff8a3a],14,{up:0,lift:3,life:1.0,grav:7,w:0.026,len:0.06}); VFX.debris(bx,by,bz,24,[0x8f7d62,0x5f9168,0x5e5244],9,{up:0,lift:3,life:1.1,w:0.09}); }
   else if(m.elite){ const eb=Math.round(300*RUNM.scoreMul); addScore(eb); toast(tr('toast.eliteDown',{n:eb})); }
   if(m.typeId==='shaman'){ addScore(Math.round(60*RUNM.scoreMul)); callout(tr('toast.shamanDown'),true); }
-  const _pts=Math.round((headshot?150:(m.typeId==='shard'?40:100))*RUNM.scoreMul*_cm);
+  const _pts=Math.round((headshot?150:(m.typeId==='shard'||m.runt?40:100))*RUNM.scoreMul*_cm*carnageScore(m,exec,src));
   addScore(_pts);
   try{ trollDeathFx(m, coop?0:_pts, headshot); }catch(_e){}
-  if(!coop && toSpawn<=0 && !monsters.some(o=>o.alive)) slowT=0.6;   // a hullám UTOLSÓ trollja: rövid lassított felvétel   // GAZDASÁG: a szilánk (brute-osztódás) csak 40 pont — különben a split rejtett bevétele 100%-olhatóvá tenné a katalógust
+  if(!coop && toSpawn<=0 && !CARN.packQ.length && !monsters.some(o=>o.alive)) slowT=0.6;   // a hullám UTOLSÓ trollja: rövid lassított felvétel   // GAZDASÁG: a szilánk (brute-osztódás) csak 40 pont — különben a split rejtett bevétele 100%-olhatóvá tenné a katalógust
   if(RUNM.lifesteal>0) setHp(player.hp + (headshot?8:4)*RUNM.lifesteal);   // FEJLESZTÉS: Életfaló (ölés gyógyít, fej dupla)
 }
 

@@ -298,7 +298,7 @@ function trollAI(m, dt, t){
   if(T.id==='wisp'){ m.hoverPh=(m.hoverPh||0)+dt*2.0; p.y=GROUND_Y+0.55+Math.sin(m.hoverPh)*0.18;   // LIDÉRC: lebeg a talaj fölött (nem jár) -> félreismerhetetlen szellem
     if(m.elAura) m.elAura.material.opacity=0.45+Math.abs(Math.sin(t*2.5))*0.25; }
   if(T.id==='shaman'){ const pulse=0.6+Math.abs(Math.sin(t*3))*0.6;
-    if(m.staffCrystal) m.staffCrystal.material.emissiveIntensity=1.0+pulse;
+    if(m.staffCrystal) staffGlow(m,1.0+pulse);
     if(m.auraPulse>0) m.auraPulse=Math.max(0,m.auraPulse-dt*2);
     if(m.aura) m.aura.material.opacity=0.3+pulse*0.18+(m.auraPulse||0)*0.5; }
   if(m.rooted>0 || m.frozenSolid>0){ if(m.rooted>0) m.rooted-=dt; m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,0.5,0.1);
@@ -395,7 +395,7 @@ function trollAI(m, dt, t){
         m.torso.rotation.x=(T.postureLean||0)+Math.sin(t*1.5)*0.03; m.head.rotation.z=0; m.head.rotation.x=-Math.sin(t*1.5)*0.025; }   // idle: bólogató kántálás (oldal-ingás nélkül)
       // MÓD A: NAGY TÁVRÓL arkán lövedék (telegrafált felhúzás -> lövés)
       if(tactics.clear && d>T.castRange && d<T.castMax){ if(m.casting<=0){ m.castTimer-=dt; if(m.castTimer<=0) m.casting=T.castWind; }
-        if(m.casting>0){ m.casting-=dt; m.arms.R.rotation.x=-0.9; if(m.staffCrystal) m.staffCrystal.material.emissiveIntensity=1.4+2.2*(1-Math.max(0,m.casting)/T.castWind);
+        if(m.casting>0){ m.casting-=dt; m.arms.R.rotation.x=-0.9; if(m.staffCrystal) staffGlow(m,1.4+2.2*(1-Math.max(0,m.casting)/T.castWind));
           if(m.casting<=0){ m._castRecoil=1; shamanCast(m); m.castTimer=T.castCd*rand(0.9,1.2); } } }
       else m.casting=0;
       // MÓD B: KÖZELRŐL folyamatos gyengítő-nyaláb (4Hz akkumulátor -> tick-független, pontosan beamDps/mp)

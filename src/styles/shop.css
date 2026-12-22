@@ -27,7 +27,7 @@
 .forge-bows button:disabled{opacity:.5;cursor:default;}
 #shop .forge-bows button.active{border-color:#d6b879;background:#25312a;opacity:1;}
 .forge-label{grid-column:1/-1;color:#d6b879;font:700 11px/1 var(--f-body);letter-spacing:.16em;}
-#arsenalHud{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#e6dec4;font:700 10px/1.4 var(--f-body);letter-spacing:.10em;text-shadow:0 1px 3px #000;padding:3px 11px;border-radius:999px;background:rgba(8,14,28,.52);border:1px solid rgba(214,184,121,.24);max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#arsenalHud{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#e6dec4;font:700 10px/1.4 var(--f-body);letter-spacing:.10em;text-shadow:0 1px 3px #000;padding:3px 11px;border-radius:999px;background:rgba(8,14,28,.52);border:1px solid rgba(214,184,121,.24);max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #arsenalHud[hidden]{display:none;}
 html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom));font-size:9px;padding:2px 9px;}
 .upcard{border-radius:12px;padding:8px 10px;cursor:pointer;background:rgba(18,28,48,.7);border:1px solid rgba(180,200,240,.16);transition:transform .1s, filter .12s;}

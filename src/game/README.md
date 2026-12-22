@@ -22,7 +22,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | --- | --- |
 | 00-core | alap konstansok, eszköz-felismerés, feliratok (HU/EN) |
 | 01-settings-stats | mentett beállítások, futam-statisztika |
-| 02-bloom | renderer, szelektív bloom, `renderFrame` |
+| 02-render-hdr | renderer, HDR képlánc (1 fölötti érték = ragyogás), `renderFrame`; az alacsony fokozat közvetlenül a képernyőre rajzol |
 | 03-textures-lights-gfx | procedurális textúrák, fények, grafikai fokozatok |
 | 04-materials, 05-model-kit | anyagok, modell-készlet (sziklák, fák, menhirek) |
 | 06–11 | aréna, látványelemek, erdő, növényzet, égbolt, környezet |
@@ -40,6 +40,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 21-hud-mechanics | HUD, kitérés, Troll Király veszélyzónái |
 | 22-radar | minitérkép |
 | 23-waves-shop-spells | hullámok, bolt, íjak, Elemi Ébredés varázslatok |
+| 24-carnage | hentelés (csak egyjátékos): kivégzés-fajták, darabolás, cafatok, vérszomj, vérdíj, falkák |
 | 24-damage-kills | élet-gömbök, sebzés, `killMonster` |
 | 25-main-loop | `update()` |
 | 26-troll-ai | troll AI és animáció |

@@ -63,16 +63,16 @@ const BOUND_R  = ARENA_R - 1.5; // 32.5 — a látható peremen belül tartja a 
 
 const scene = new THREE.Scene();
 /* LÁTVÁNY-TURBÓ: a köd/horizont színe EGY forrásból jön (HORIZON_SRGB), hogy a távoli tárgyak pontosan az ég aljába
-   olvadjanak. r128-ban a köd a tone-map + kódolás UTÁN keveredik, ezért composer-módban (lineáris target) lineárisra,
-   közvetlen renderben sRGB-ben kell megadni -> applyGraphics() állítja (syncFogColor). */
+   olvadjanak. r128-ban a köd a tone-map + kódolás UTÁN keveredik, ezért a HDR-láncban lineáris, tónusgörbe ELŐTTI értékként,
+   közvetlen renderben sRGB-ben kell megadni -> setHdr() állítja (syncFogColor). */
 const HORIZON_SRGB = 0x1c3150;
 const HORIZON_LIN  = new THREE.Color(HORIZON_SRGB).convertSRGBToLinear();
 scene.background = new THREE.Color(0x05080f);
 scene.fog = new THREE.Fog(HORIZON_SRGB, 38, 150);
-function syncFogColor(){ scene.fog.color.setHex(HORIZON_SRGB); if(bloomOn && bloomAvail) scene.fog.color.convertSRGBToLinear(); }
+function syncFogColor(){ scene.fog.color.setHex(HORIZON_SRGB); if(bloomOn) invToneColor(scene.fog.color.convertSRGBToLinear()); }   // HDR-lánc: a záró tónusgörbe pont ezt a horizont-színt adja vissza
 // az ég-shader uniformjai KORÁN deklarálva (az applyGraphics már induláskor írja az uQ-t -> TDZ-elkerülés)
 const MOON_DIR = new THREE.Vector3(-60,46,-110).normalize();
-const SKY_U = { uTime:{value:0}, uMoon:{value:MOON_DIR.clone()}, uHorizon:{value:HORIZON_LIN.clone()}, uQ:{value:1}, uStorm:{value:0}, uStormCol:{value:new THREE.Color(0xffffff)} };
+const SKY_U = { uTime:{value:0}, uMoon:{value:MOON_DIR.clone()}, uHorizon:{value:HORIZON_LIN.clone()}, uQ:{value:1}, uStorm:{value:0}, uStormCol:{value:new THREE.Color(0xffffff)} };   // + uHdr: 02-render-hdr.js
 let skyGroup = null;
 let grassIM = null;   // fű-InstancedMesh (a grafikai fokozat a .count-ot állítja)
 let _treeCastRef=null;   // a fa-árnyékvetők listája (a modell-készlet tölti fel) — ALACSONY fokozaton a fák nem vetnek árnyékot

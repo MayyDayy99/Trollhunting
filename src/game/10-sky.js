@@ -2,12 +2,12 @@
    Egyetlen hátoldalas gömb, a kamerával utazik (skyGroup). Rétegek: zenit->horizont gradiens (a horizont = köd-szín),
    hold-oldali derengés + korona, Tejút-sáv, pislákoló csillagok, lassan hullámzó sarki fény, holdsütötte felhőfoszlányok.
    uQ=0 (ALACSONY grafika): csak gradiens + csillagok (olcsó). uStorm: a VIHAR pillanatra az elem színére festi az eget. */
-skyGroup = new THREE.Group(); scene.add(skyGroup);
+skyGroup = new THREE.Group(); scene.add(skyGroup); SKY_U.uHdr=HDR_U;
 (function skyDome(){
   const mat=new THREE.ShaderMaterial({ uniforms:SKY_U, side:THREE.BackSide, depthWrite:false, fog:false, toneMapped:false,
     vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader:[
-      'uniform float uTime,uQ,uStorm; uniform vec3 uMoon,uHorizon,uStormCol; varying vec3 vDir;',
+      'uniform float uTime,uQ,uStorm,uHdr; uniform vec3 uMoon,uHorizon,uStormCol; varying vec3 vDir;',TONE_GLSL,
       'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }',
       'float h31(vec3 p){ p=fract(p*vec3(0.1031,0.11369,0.13787)); p+=dot(p,p.yxz+19.19); return fract((p.x+p.y)*p.z); }',
       'float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
@@ -42,7 +42,7 @@ skyGroup = new THREE.Group(); scene.add(skyGroup);
       '    col=mix(col,cc,ca*0.6); }',                                                    // felhőfoszlányok
       '  col=mix(col,uHorizon,smoothstep(0.03,-0.06,h));',
       '  col=mix(col,uStormCol*0.10+col*(1.0+uStormCol*2.4),uStorm*0.55);',
-      '  gl_FragColor=vec4(col,1.0);',
+      '  gl_FragColor=vec4(col,1.0);',HDR_OUT,
       '  #include <encodings_fragment>',
       '}'].join('\n') });
   const dome=new THREE.Mesh(new THREE.SphereGeometry(360,32,20), mat);
@@ -51,10 +51,10 @@ skyGroup = new THREE.Group(); scene.add(skyGroup);
 
 /* hold — kráteres, peremsötétedő shader-korong (billboard) + szoros mag-glow (bloom) + lágy additív haló */
 const MOON_DIST=300;
-const moon=new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.ShaderMaterial({ transparent:true, depthWrite:false, fog:false, toneMapped:false,
+const moon=new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.ShaderMaterial({ transparent:true, depthWrite:false, fog:false, toneMapped:false, uniforms:{uHdr:HDR_U},
   vertexShader:'varying vec2 vUv; void main(){ vUv=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader:[
-    'varying vec2 vUv;',
+    'varying vec2 vUv; uniform float uHdr;',TONE_GLSL,
     'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }',
     'float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x), mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x), f.y); }',
     'void main(){ float r=length(vUv); if(r>1.0) discard;',
@@ -66,7 +66,7 @@ const moon=new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.ShaderMateri
     '  vec3 col=mix(vec3(0.82,0.88,1.0), vec3(0.52,0.60,0.78), smoothstep(0.42,0.70,maria))-cr;',
     '  col*=0.34+0.76*pow(lit,0.8);',
     '  float a=smoothstep(1.0,0.965,r);',
-    '  gl_FragColor=vec4(col*0.92,a);',
+    '  gl_FragColor=vec4(col*0.92,a);',HDR_OUT,
     '  #include <encodings_fragment>',
     '}'].join('\n') }));
 moon.position.copy(MOON_DIR).multiplyScalar(MOON_DIST); moon.lookAt(0,0,0); moon.renderOrder=-9; skyGroup.add(moon);

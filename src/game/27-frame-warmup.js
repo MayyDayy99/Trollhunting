@@ -4,6 +4,7 @@ function frame(){
   if(DEV_HOOKS && window.__mrHold) return;   // dev: külső, determinisztikus léptetés (update + renderFrame kézzel)
   const t=clock.getElapsedTime(), rawDt=t-prevT; let dt=Math.min(rawDt,0.05); prevT=t;
   if(slowT>0){ slowT-=dt; if(running && !coop) dt*=0.32; }   // TURBÓ: lassított felvétel (utolsó troll / VIHAR)
+  if(CARN.hitStop>0){ CARN.hitStop-=rawDt; if(running && !coop) dt*=0.07; }   // találat-megállás a nagy kivégzéseknél (24-carnage.js)
   const c0=performance.now();
   update(dt,t);
   if(window.__shotPose){ const p=window.__shotPose; camera.position.set(p[0],p[1],p[2]); camera.lookAt(p[3],p[4],p[5]); }
@@ -49,6 +50,7 @@ function warmup(done){
       bossHazards[1].prop.geometry=_thornGeo; bossHazards[1].prop.material=_thornMat; bossHazards[1].prop.position.set(wx+2,wy,wz); bossHazards[1].prop.visible=true;
     }
     ICEWALL.warm(wx+4,wz); MARKS.warm(wx,wy+2,wz); GHOST.warm(wx+2,wy,wz); GRAVHAND.warm();   // jégfal-tüskék (példányosított) + elemi jelek
+    BLOOD.warm(wx+5,GROUND_Y,wz); GIBS.warm(wx+6,GROUND_Y,wz);   // vér + cafatok
     VFX.warm();   // a teljes VFX-készlet (szalagok, gyűrűk, matricák, láng, tűzgolyó, kristály, örvény, oszlop, jelzők) látható -> a bemelegítő renderek lefordítják a shadereit
   }catch(_e){} });
   // FONTOS: a próbabábuk az arénán KÍVÜL vannak -> renderer.render() FRUSTUM-CULLINGOLNÁ őket, így a shaderük NEM fordulna le (ezt mérve igazoltam: render után 24, compile után 28 program).
@@ -58,14 +60,16 @@ function warmup(done){
   // MINDEN rejtett objektum is látszik a bemelegítés idejére (pl. a kamerára szerelt közelharc-ív, rejtett poolok, ritka kellékek):
   // a renderer.compile és a render csak a LÁTHATÓ fát járja be, így ami rejtve vár az első használatára, az különben játék közben
   // fordulna le (mérve: a közelharc-ív shadere az első csapásnál ~200 ms akadást okozott). A takarítás pontosan ezeket rejti el újra.
-  const warmShown=[];
-  steps.push(()=>{ try{ scene.traverse(o=>{ if(o!==scene && !o.visible){ o.visible=true; warmShown.push(o); } }); }catch(_e){} });
-  steps.push(()=>{ try{ const rt=(bloomOn && bloomAvail)?finalComposer.renderTarget1:null;
+  // KIVÉTEL a fények: a látható fények SZÁMA minden anyag shader-kulcsának része. Ami rejtve van (vagy rejtett szülőben ül), az a bemelegítés alatt is
+  // kikapcsolva marad — különben minden anyag 'több fényes' változata fordulna le, és játék közben mind újra (mérve: 4 helyett 2 pontfény).
+  const warmShown=[], warmDark=[];
+  steps.push(()=>{ try{ scene.traverse(o=>{ if(o.isLight && o.visible) for(let p=o.parent;p;p=p.parent) if(!p.visible){ warmDark.push(o); break; } }); warmDark.forEach(o=>o.visible=false);
+    scene.traverse(o=>{ if(o!==scene && !o.isLight && !o.visible){ o.visible=true; warmShown.push(o); } }); }catch(_e){} });
+  steps.push(()=>{ try{ const rt=bloomOn?HDR.target:null;
     if(rt) renderer.setRenderTarget(rt); renderer.compile(scene, camera); if(rt) renderer.setRenderTarget(null); }catch(_e){ try{ renderer.setRenderTarget(null); }catch(_e2){} } });
   // BLOOM előmelegítés: a bloom-pass shaderei (UnrealBloom mip-blur, mix, gamma) csak composer-renderkor fordulnak le
   // (a renderer.compile csak a scene-anyagokat érinti) -> egyszer lefuttatjuk a teljes bloom-utat, hogy ne legyen első-frame akadás.
-  steps.push(()=>{ try{ rehearse(); const prev=bloomOn; bloomOn=true; renderFrame(); bloomOn=prev; }catch(_e){} });
-  for(let k=0;k<4;k++) steps.push(()=>{ try{ rehearse(); renderFrame(); }catch(_e){} });
+    for(let k=0;k<5;k++) steps.push(()=>{ try{ rehearse(); renderFrame(); }catch(_e){} });
   let i=0;
   (function step(){
     steps[i](); i++;
@@ -73,13 +77,14 @@ function warmup(done){
     if(i<steps.length){ setTimeout(step, 0); return; }   // setTimeout (nem rAF): a csík lépések közt kirajzolódik, és fojtott rAF mellett sem ragad be a töltőképernyő
     // takarítás: a csak a bemelegítéshez felfedett objektumok újra rejtve; a próbabábuk lekerülnek a színről (de élnek tovább: WARM_HOLD), a zónák + poolok nyugalomba
     for(const o of warmShown) o.visible=false;
+    for(const o of warmDark) o.visible=true;
     for(const m of dummies){ if(m.iceShell) removeIceShell(m); scene.remove(m.g); WARM_HOLD.push(m); }
     clearZones();
     beamTube.visible=false; resetAbolts(); resetBombs(); if(wbolts[0]) wbolts[0].g.visible=false;
     for(let i2=0;i2<4;i2++){ const a=arrows[i2]; if(!a) break; a.el='base'; a.flames=null; applyArrowVisual(a); a.g.visible=false; a.active=false; }   // a felmelegítő nyilak nullára
     if(typeof BOW_SKINS!=='undefined'){ dressBow(equippedBow); BOW_SKINS.sigil.g.visible=false; }
     ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset();
-    clearBossHazards(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();
+    clearBossHazards(); BLOOD.reset(); GIBS.reset(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();
     if(loadingEl) loadingEl.classList.add('hide');
     done();
   })();

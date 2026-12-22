@@ -82,11 +82,11 @@ function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közeleb
     out.push([d,m]); }
   out.sort((a,b)=>a[0]-b[0]); return {list:out.slice(0,max).map(e=>e[1]), fx, fz};
 }
-function gravHit(m, dmg, head){
+function gravHit(m, dmg, head, src){
   dmg*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m);
   m.hp-=dmg; m.hurtFlash=0.22;
   if(currentElement!=='base' && m.el!==currentElement) applyStatus(m, currentElement, 0);   // a kiválasztott elem negyed erővel ráragad (zónába / reakcióhoz)
-  if(m.hp<=0 && m.alive){ killMonster(m, !!head); return true; }
+  if(m.hp<=0 && m.alive){ killMonster(m, !!head, src||'grav'); return true; }
   return false;
 }
 // 1. FELEMELÉS
@@ -117,7 +117,7 @@ function gravSlam(){
   const quake=(x,z,r,mul)=>{ DUSTPOOF.spawn(x,GROUND_Y,z,r*1.3); VFX.decal(x,GROUND_Y,z,r*0.45,1,0x1a1410,0.85,8,GRAV_COL,1.2);
     EFX.ring(x,GROUND_Y+0.05,z,0xd8ccff,0.4,r,0.45,0.9); VFX.debris(x,GROUND_Y+0.2,z,12,[0x6e665c,0x8a8f99,0x5a4a3a],6,{up:0.4,lift:3,life:0.8,grav:12,w:0.08});
     for(const m of nearestTrolls(x,z,null,r,8)){ if(hitSet.has(m) || !m.alive) continue; hitSet.add(m); if(m.grav) continue;
-      m.rooted=Math.max(m.rooted||0,0.6); gravHit(m,dmg*mul); } };
+      m.rooted=Math.max(m.rooted||0,0.6); gravHit(m,dmg*mul,false,'slam'); } };
   for(const m of lifted){ m.grav.slam=0.075; m.grav.slam0=0.075; m.grav.sy=m.g.position.y-GROUND_Y; m.grav.dmg=dmg*(1+0.15*m.grav.h);   // gyorsabb zuhanás
     const p=m.g.position; for(let i=0;i<10;i++){ const a=rand(0,6.283), r=rand(0.3,1.2); VFX.streak(p.x+Math.cos(a)*r,p.y+rand(1,3.5),p.z+Math.sin(a)*r, 0,-rand(16,24),0, i%2?0xd8ccff:GRAV_COL, rand(0.16,0.24),0,1,0.03,0.7); } }   // lefelé csapó vonalak   // a magasból lecsapódás nagyobbat üt (a becsapódást az update intézi)
   if(!lifted.length) quake(cx,cz,3.5,0.7);
@@ -133,7 +133,7 @@ function gravPush(){
   EFX.ring(player.pos.x+fx*2,GROUND_Y+0.05,player.pos.z+fz*2,GRAV_COL,0.5,5,0.4,0.8);
   for(const m of list){
     const dx=m.g.position.x-player.pos.x, dz=m.g.position.z-player.pos.z, d=Math.hypot(dx,dz)||1;
-    if(gravHit(m,dmg)) continue;
+    m._kx={src:'push',dx:dx/d,dy:0,dz:dz/d,pow:1}; if(gravHit(m,dmg,false,'push')) continue;
     if(gravWeight(m)>=2){ m.knock={vx:dx/d*8, vz:dz/d*8, t:0, dur:0.45, hit:new Set(), y0:m.g.position.y, flip:0, arc:0.25}; m.rooted=Math.max(m.rooted||0,0.5); GHAND.knocked.add(m); continue; }   // nehéz: ~2 m-t taszít rajta
     const mass=Math.max(0.7,(m.scale||1));
     m.knock={vx:dx/d*40/Math.sqrt(mass), vz:dz/d*40/Math.sqrt(mass), t:0, dur:0.75, hit:new Set(), y0:m.g.position.y, flip:rand(0.8,1.2)};   // messzebb (~15 m)
@@ -170,7 +170,7 @@ function updateGravHand(dt){
         if(GHAND.slamQuake) GHAND.slamQuake(p.x,p.z,3.4,0.6);
         DUSTPOOF.spawn(p.x,GROUND_Y,p.z,4.2); VFX.decal(p.x,GROUND_Y,p.z,1.6,1,0x1a1410,0.85,9,GRAV_COL,1.2);
         if(!GHAND.slamStopT || GHAND.clock-GHAND.slamStopT>0.4){ GHAND.slamStopT=GHAND.clock; slowT=Math.max(slowT,0.14); }   // rövid „hitstop” a becsapódásnál
-        gravHit(m,g.dmg*(shatter?2:1)); shake=Math.max(shake,0.75); }
+        gravHit(m,g.dmg*(shatter?2:1),false,'slam'); shake=Math.max(shake,0.75); }
       continue; }
     g.t+=dt; const u=g.t/g.dur;
     if(u>=1){ p.y=GROUND_Y; m.grav=null; GHAND.lifted.delete(m); m.g.rotation.x=0; m.g.rotation.z=0; gravSquash(m,1); DUSTPOOF.spawn(p.x,GROUND_Y,p.z,2.6); continue; }   // lejárt: visszahuppan

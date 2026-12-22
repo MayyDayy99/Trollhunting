@@ -23,6 +23,7 @@ function resetGame(){
   player.pos.set(_sx,1.7,0); player.yaw=0; player.pitch=0; player.hp=player.maxHp; player.alive=true; player.vy=0; player.feet=0; player.onGround=true; player.jumpReady=true;
   setHp(player.maxHp); score=0; scoreN.textContent='0'; aliveCount=0; toSpawn=0; intermission=0;
   for(const k in STATS) STATS[k]=0; comboReset(); dashT=0; dashCd=0; dashRow.classList.add('ready'); dashFill.style.width='100%'; overT=0; bfOver.classList.remove('on'); slowT=0; fullT=0; waveDmgTaken=0; bossPending=false; bossRef=null; bossBarEl.classList.remove('on'); stormK=0; SKY_U.uStorm.value=0; FXS.tintK=0; camRoll=0; landDip=0; legendT=0; if(radarKeyEl) radarKeyEl.classList.remove('dim'); _waveShown=-1;
+  resetCarnage();   // MÉSZÁRLÁS: vér, cafatok, VÉRSZOMJ, vérdíj
   resetHpOrbs();   // FÁZIS 4: élet-gömbök vissza
   if(coop) coopOnReset(); // FIX: co-op könyvelés ürítése + revive új játéknál
 }
@@ -135,9 +136,8 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ monsters, RUN, RUNM, applyUpgr
   get equippedBow(){return equippedBow}, get ownedBows(){return [...ownedBows]}, get spellCd(){return spellCd}, get coop(){return coop}, get running(){return running},
   arrows, makeMonster, disposeMonster, trollAI, update, animateMonster, motionRig, animateDeathJoints, statusAura, fxSteps, emitArrowTrail, elementalImpact, EFX, RP, SMK, coopInterp, coopRemoteById,
   fireVihar, gainUlt, tryDash, setElement, spawnMonster, STATS, SET, get combo(){return combo}, get slowT(){return slowT}, set bossPending(v){bossPending=v}, releaseDraw, startDraw, get charge(){return charge}, get USE_TROLLGEN(){return USE_TROLLGEN}, set USE_TROLLGEN(v){USE_TROLLGEN=v},
-  bloomComposer, finalComposer, bloomPass, AUD,
-  setBloom:(s,r,t)=>{ if(!bloomPass)return; if(s!=null)bloomPass.strength=s; if(r!=null)bloomPass.radius=r; if(t!=null)bloomPass.threshold=t; },
-  setBloomOn:(v)=>{ bloomOn=!!v; },
+  HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
+  setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
   get bloomOn(){return bloomOn}, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
   ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS,
   get wave(){return wave}, get score(){return score}, get worldBatch(){return worldBatchInfo} };

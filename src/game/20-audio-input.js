@@ -104,6 +104,11 @@ const AUD=(function(){
     growl(){ if(!ok())return; if(play('growl',0.35,{vary:true,max:2,cd:1.1})) return;   // 14 trollhang, ritkítva (cd 1,1 mp)
       const t=ctx.currentTime; tone(90,t,0.4,'sawtooth',0.12,60); },   // gyakran hívják: max 2 egyszerre + 0,3 s szünet
     die(){ if(!ok())return; if(play('die',0.5,{vary:true})) return; const t=ctx.currentTime; tone(260,t,0.5,'sawtooth',0.22,40); nz(t,0.4,0.16,'lowpass',700,0.6); },
+    // MÉSZÁRLÁS: nedves cuppanás + reccsenés, emelkedő többszörös-ölés harsona, VÉRSZOMJ-dobbanás (szintetizált)
+    squelch(k){ if(!ok())return; const t=ctx.currentTime; if(lastT._sq!=null && t-lastT._sq<0.045) return; lastT._sq=t; k=Math.min(1.2,k||0.5); nz(t,0.16+0.12*k,0.20*k,'lowpass',420+Math.random()*260,3.2); nz(t+0.03,0.10,0.13*k,'bandpass',900+Math.random()*500,2.4); tone(92,t,0.20,'sine',0.26*k,38);
+      for(let i=0;i<3;i++) nz(t+0.05+Math.random()*0.16,0.05,0.07*k,'bandpass',500+Math.random()*900,5); if(k>0.7) nz(t+0.01,0.05,0.18*k,'highpass',1700,0.9); },
+    multi(n){ if(!ok())return; const t=ctx.currentTime, f=110*Math.pow(1.122,Math.min(9,n)); tone(f,t,0.42,'sawtooth',0.13,f*0.98); tone(f*1.5,t,0.36,'sawtooth',0.09,f*1.48); tone(f*2,t+0.05,0.30,'triangle',0.12,f*2); nz(t,0.10,0.14,'lowpass',300,0.8); tone(58,t,0.30,'sine',0.30,34); },
+    frenzy(){ if(!ok())return; const t=ctx.currentTime; tone(46,t,0.9,'sawtooth',0.30,92); nz(t,0.8,0.22,'bandpass',340,1.6); for(let i=0;i<4;i++){ tone(62,t+0.25+i*0.42,0.16,'sine',0.34,36); tone(54,t+0.39+i*0.42,0.14,'sine',0.24,32); } },
     hurt(){ if(!ok())return; if(play('hurt',0.5,{vary:true,max:2})) return; const t=ctx.currentTime; tone(120,t,0.3,'square',0.3,50); nz(t,0.18,0.2,'lowpass',400,0.7); },
     wave(){ if(!ok())return; if(play('wave',0.45,{max:1})) return; const t=ctx.currentTime; [392,523,659].forEach((f,i)=>tone(f,t+i*0.13,0.4,'triangle',0.28)); },
     over(){ if(!ok())return; stop('bowDraw'); if(play('over',0.5,{max:1})) return; const t=ctx.currentTime; [440,349,262].forEach((f,i)=>tone(f,t+i*0.22,0.6,'sawtooth',0.3,f*0.6)); },
@@ -187,7 +192,7 @@ function releaseDraw(){
   if(drawing){ if(AUD.bowStop) AUD.bowStop(); if(charge>=MIN_CHARGE){ perfectShot=(charge>=RUNM.drawCap-1e-6 && fullT<=0.26); STATS.shots++;
       if(perfectShot){ callout(tr('ui.perfect'),true); if(AUD.perfect) AUD.perfect(); gainUlt(1.5); cross.classList.remove('perfect'); void cross.offsetWidth; cross.classList.add('perfect'); }
       if(!castElementSpell(charge)){ fireArrow(charge); for(let k=1;k<=RUNM.multishotN;k++){ fireArrow(charge, (((k+1)>>1)*((k&1)?1:-1))*0.09); } }
-      shotCd=SHOT_CD*(player.witherT>0?TROLL_TYPES.shaman.witherReloadMul:1)*RUNM.reloadMul*(overT>0?0.45:1); lastShotCd=shotCd; perfectShot=false; raspFired=swingFired=tapFired=seatFired=false; } drawing=false; charge=0; fullT=0; powwrap.classList.remove('on'); }   // FEJLESZTÉS: Megosztott Lövés (+N nyíl, szórás) + Fürge Kéz (reload-szorzó)   // min. töltés alatt nem lő; lövés után reload-anim (HEX: lassabb újratöltés)
+      shotCd=SHOT_CD*(player.witherT>0?TROLL_TYPES.shaman.witherReloadMul:1)*RUNM.reloadMul*(overT>0?0.45:1)*(CARN.frenzy>0?0.5:1); lastShotCd=shotCd; perfectShot=false; raspFired=swingFired=tapFired=seatFired=false; } drawing=false; charge=0; fullT=0; powwrap.classList.remove('on'); }   // FEJLESZTÉS: Megosztott Lövés (+N nyíl, szórás) + Fürge Kéz (reload-szorzó)   // min. töltés alatt nem lő; lövés után reload-anim (HEX: lassabb újratöltés)
 }
 function meleeSwing(){   // bal gomb: gyors közelharc-csapás a néző-kúpban (panic mid-reload)
   if(!(running&&player.alive) || meleeCd>0) return;
@@ -212,7 +217,7 @@ function meleeSwing(){   // bal gomb: gyors közelharc-csapás a néző-kúpban 
   shake=Math.max(shake,0.18); if(AUD.hit) AUD.hit();
   // ELEMI ÜTÉS: a kiválasztott elem hatása NEGYED erővel (a nyílhoz képest) — reakció/splash + státusz
   if(currentElement!=='base'){ const _sk=elementMechanic(m.g.position, currentElement, m, MELEE_DMG*0.25, head, m.statusEl, 0.25, false); if(!_sk) applyStatus(m, currentElement, 0); elementalImpact(m.g.position, currentElement, head); }
-  if(m.hp<=0 && m.alive) killMonster(m, head);
+  if(m.hp<=0 && m.alive) killMonster(m, head, 'push');
 }
 cv.addEventListener('mousedown',e=>{
   if(!running) return;

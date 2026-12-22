@@ -1,3 +1,5 @@
+/* r128 bump: sík talajon, vízszintes nézésnél a gradiens nullvektor lehet -> normalize(0)=NaN -> az egész alsó képfél fekete. Őrzött normalizálás. */
+THREE.ShaderChunk.bumpmap_pars_fragment=THREE.ShaderChunk.bumpmap_pars_fragment.replace('return normalize( abs( fDet ) * surf_norm - vGrad );','vec3 pn_=abs( fDet ) * surf_norm - vGrad; float pl_=dot( pn_, pn_ ); return pl_ > 1e-30 ? pn_ * inversesqrt( pl_ ) : surf_norm;');
 /* ===================== Procedurális textúrák (a troll-fájlból) ===================== */
 function glowTexture(){
   const c=document.createElement('canvas'); c.width=c.height=64;
@@ -117,6 +119,10 @@ function dynResTick(raw, cpu){
   try{ localStorage.setItem(DYN_KEY, dynScale.toFixed(2)); }catch(_e){}
   if(GPU_INTEGRATED && dynScale<0.8 && !DYN.hinted){ DYN.hinted=true; toast(tr('toast.gpuHint'), 8000); }
 }
+// a HDR-láncban az effekt-fényeket az összerakó pass számolja (LIT), ezért a megfelelő three.js pontfényeket ott kikapcsoljuk:
+// eggyel-kettővel kevesebb fény MINDEN anyag shaderében. A fény-szám csak fokozat-váltáskor változik (akkor úgyis újrafordul minden).
+const FORWARD_FX_LIGHTS=[];
+function syncHdrLights(){ for(const l of FORWARD_FX_LIGHTS) l.visible=!bloomOn; }
 const GFX_KEY='mr_gfx';
 let gfxTier=(function(){ try{ return localStorage.getItem(GFX_KEY)||(MOBILE_INPUT?'low':'high'); }catch(_e){ return MOBILE_INPUT?'low':'high'; } })();
 function applyGraphics(tier, save){
@@ -129,12 +135,9 @@ function applyGraphics(tier, save){
   gfxBasePr=Math.min(devicePixelRatio, MOBILE_INPUT ? mobilePr : T.pr);
   renderer.setPixelRatio(dynPr());   // a dinamikus felbontás szorzójával (lent)
   renderer.setSize(innerWidth, innerHeight);
-  bloomOn = !!T.bloom && bloomAvail;           // low (v. hiányzó addon): nincs bloom -> sima render (nincs FPS-regresszió)
-  syncFogColor(); SKY_U.uQ.value=(tier==='low')?0:1; syncGrassCount(); syncTreeShadows();
-  if(bloomAvail){ bloomPass.strength = (tier==='high') ? 0.9 : 0.6;
-    const _ms=(tier==='high')?4:0;   // élsimítás: csak MAGAS fokozaton (4x MSAA) — közepesen a kitöltési sebesség fontosabb
-    [finalComposer.renderTarget1, finalComposer.renderTarget2].forEach(rt=>{ if(rt && rt.isWebGLMultisampleRenderTarget) rt.samples=_ms; });
-    bloomSize(); }   // az új pixelRatio/méret átvitele a composerekre
+  if(HDR) HDR.setQuality(tier==='high');       // MAGAS: 4x MSAA + AO + 6 lépéses köd; KÖZEPES: MSAA és AO nélkül
+  setHdr(T.bloom);                             // ALACSONY (v. HDR-képtelen GPU): közvetlen renderelés
+  SKY_U.uQ.value=(tier==='low')?0:1; syncGrassCount(); syncTreeShadows(); syncHdrLights();
   const wantType=T.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
   if(renderer.shadowMap.type!==wantType || key.shadow.mapSize.x!==T.sm){
     renderer.shadowMap.type=wantType;

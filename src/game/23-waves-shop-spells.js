@@ -427,7 +427,7 @@ function updateArsenalHud(){
   if(text!==arsenalText){ arsenalText=text; el.textContent=text; }
 }
 function startWave(n){
-  wave=n; toSpawn=4+n*2; spawnTimer=0; intermission=0;
+  wave=n; toSpawn=coop?4+n*2:6+n*3; spawnTimer=0; intermission=0;
   eliteToSpawn=(n%5===0 && !coop) ? 2+Math.floor(n/10) : 0;   // ELIT HULLÁM minden 5.-en (SP-only, mint a bolt): w5:2, w10:3, w15:3, w20:4...
   bossPending=(n%10===0 && !coop); if(bossPending){ toSpawn++; eliteToSpawn=Math.max(0,eliteToSpawn-1); }   // TURBÓ: minden 10. hullám élén a TROLL KIRÁLY (SP)
   waveDmgTaken=0;
@@ -460,13 +460,14 @@ function spawnMonster(){
   let cave=CAVES[0], bd=9; for(const c of CAVES){ let dd=Math.abs(c.ang-ca); if(dd>Math.PI) dd=2*Math.PI-dd; if(dd<bd){ bd=dd; cave=c; } }   // a popolt szöghöz tartozó barlang
   const isBoss=bossPending; if(isBoss) bossPending=false;   // TURBÓ: a főellenség a hullám LEGELSŐ trollja
   const isElite=(!isBoss && eliteToSpawn>0); if(isElite) eliteToSpawn--;   // az elitek a hullám ELEJÉN jönnek
-  let id=isBoss?'brute':pickTrollType();
+  const nx=isBoss?null:TROLLPREP.next; if(nx) TROLLPREP.next=null;   // a háttérben már megépített következő troll
+  let id=isBoss?'brute':(nx?nx.id:pickTrollType());
   if(isElite && !(id==='grunt'||id==='brute'||id==='spitter'||id==='wisp')) id=pick(['grunt','grunt','brute','spitter','wisp']);   // elit sámán/kobold kizárva (frusztráló)
   const T=TROLL_TYPES[id];
   // GÖRBE: lineáris a futam alatt + enyhe rásegítés w20 után + négyzetes fal a w25-ös erő-csúcs után (endless mód) — SP-tükör; a co-op HP-t az mp-server/server.js sorsolja (régi képlet)!
   const baseSc=rand(0.85,1.15)*(1+wave*0.012), baseHp=waveBaseHp(wave), baseSp=(1.9+wave*0.12)*rand(0.85,1.15);
   const sc=baseSc*T.scaleMul*(isBoss?1.9:(isElite?1.3:1)), hp=Math.round(baseHp*T.hpMul*(isBoss?4.5:(isElite?2.8:1))), sp=Math.min(baseSp*T.speedMul*(isBoss?0.9:1), T.speedCap);   // elit: nagyobb + szívósabb, de NEM gyorsabb (kite-olható)
-  const m=makeMonster(id, sc, hp, sp, rollMonsterEl(id));
+  const m=makeMonster(id, sc, hp, sp, (nx&&nx.id===id)?nx.el:rollMonsterEl(id));
   if(isElite){ m.elite=true; m.dmgMul*=1.5;   // elit: ×1.5 sebzés + arany aura + izzóbb szem
     const aura=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffd27a,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending}));
     aura.scale.setScalar(2.6*(m.scale||1)); aura.position.y=(m.bodyCY||1.1); m.g.add(aura); m.eliteAura=aura;

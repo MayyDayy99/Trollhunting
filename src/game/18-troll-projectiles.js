@@ -331,14 +331,17 @@ function makeBomb(){
 }
 for(let i=0;i<24;i++) ebombs.push(makeBomb());
 // LIDÉRC távolsági jég-lövedék (a köpködő-bomba mintájára, saját pool)
-const wbolts=[]; const wboltMat=std({color:0x16414f,emissive:0x7fe2ff,emissiveIntensity:1.5,roughness:.4});
-function makeWbolt(){ const g=new THREE.Group(); g.add(mesh(new THREE.IcosahedronGeometry(0.16,0),wboltMat,0,0,0)); const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x9becff,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending})); gl.scale.setScalar(0.7); g.add(gl); g.visible=false; scene.add(g); enableBloom(g); return {g,vel:new THREE.Vector3(),prev:new THREE.Vector3(),life:0,active:false,dmg:10,spin:rand(2,4)}; }
+// a sámánbot kristályának fénye: a régi hálónál emissive, a generáltnál a kristály mérete + glóriája lüktet
+function staffGlow(m,i){ const c=m.staffCrystal; if(c.material){ c.material.emissiveIntensity=i; return; } c.scale.setScalar(0.88+0.10*i); c.children.forEach(o=>{ if(o.isSprite) o.material.opacity=Math.min(0.95,0.32*i); }); }
+const wbolts=[]; const wboltMat=std({color:0x16414f,emissive:0x2a9fe0,emissiveIntensity:0.95,roughness:.25});
+function makeWbolt(){ const g=new THREE.Group(); g.add(mesh(new THREE.IcosahedronGeometry(0.13,2),wboltMat,0,0,0)); const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x4fc4ff,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending})); gl.scale.setScalar(0.7); g.add(gl); g.visible=false; scene.add(g); enableBloom(g); return {g,vel:new THREE.Vector3(),prev:new THREE.Vector3(),life:0,active:false,dmg:10,spin:rand(2,4)}; }
 for(let i=0;i<12;i++) wbolts.push(makeWbolt());
 function wispFire(m){ const b=wbolts.find(x=>!x.active)||wbolts[0]; const p=m.g.position, sx=p.x, sy=p.y+m.bodyCY*0.9, sz=p.z;
   const dx=player.pos.x-sx, dz=player.pos.z-sz, dist=Math.hypot(dx,dz); const T=clamp(dist/10,0.6,1.8);
   const vy=(((player.pos.y-0.4)-sy)+0.5*GRAV*T*T)/T; b.g.position.set(sx,sy,sz); b.prev.set(sx,sy,sz); b.vel.set(dx/T,vy,dz/T);
   b.dmg=(TROLL_TYPES.wisp.castDmg0||8)+wave*0.4; b.life=0; b.active=true; b.g.visible=true; sparks.burst(sx,sy,sz,8,0x9becff,4,0.4); }
 function updateWbolts(dt){ for(const b of wbolts){ if(!b.active) continue; b.prev.copy(b.g.position); b.vel.y-=GRAV*dt; b.g.position.addScaledVector(b.vel,dt); b.g.rotation.x+=b.spin*dt; b.life+=dt; const bp=b.g.position;
+  if(fxSteps(b,'_tr',dt,40)) VFX.streak(bp.x,bp.y,bp.z, -b.vel.x*0.12+rand(-0.6,0.6),-b.vel.y*0.12+rand(-0.6,0.6),-b.vel.z*0.12+rand(-0.6,0.6), 0x6fd0ff, rand(0.22,0.4),1.5,1,0.03,0.10);   // jeges csóva
   if(player.alive && Math.hypot(bp.x-player.pos.x,bp.z-player.pos.z)<1.1 && bp.y<player.pos.y+0.2 && bp.y>player.pos.y-2.0){ b.active=false; b.g.visible=false; damagePlayerFrom(b, b.dmg); EFX.flash(bp.x,bp.y,bp.z,0x9fd0ff,0.4,1.6,0.22); continue; }
   if(bp.y<=GROUND_Y+0.1){ b.active=false; b.g.visible=false; EFX.flash(bp.x,GROUND_Y+0.2,bp.z,0x9becff,0.3,1.4,0.2); sparks.burst(bp.x,GROUND_Y+0.1,bp.z,8,0x9becff,4,0.4); continue; }
   if(b.life>4){ b.active=false; b.g.visible=false; } } }
@@ -374,9 +377,9 @@ function resetBombs(){ for(const b of ebombs){ b.active=false; b.g.visible=false
 /* ===== SÁMÁN: arkán lövedék (lassan követő, kerülhető) + gyengítő varázs-nyaláb (HEX) ===== */
 const _shSp=new THREE.Vector3();
 const abolts=[];
-const arcMat=new THREE.MeshStandardMaterial({color:0x16414f,emissive:0x36c5ff,emissiveIntensity:1.6,roughness:.4,flatShading:false});
+const arcMat=new THREE.MeshStandardMaterial({color:0x16414f,emissive:0x2496ff,emissiveIntensity:1.0,roughness:.3,flatShading:false});
 function makeAbolt(){ const g=new THREE.Group(); g.add(mesh(new THREE.OctahedronGeometry(0.17,0), arcMat,0,0,0));
-  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x6fe0ff,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending})); gl.scale.setScalar(0.75); g.add(gl);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x6fe0ff,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending})); gl.scale.setScalar(0.75); g.add(gl);
   g.visible=false; scene.add(g); enableBloom(g); return { g, vel:new THREE.Vector3(), life:0, active:false, dmg:8 }; }
 for(let i=0;i<8;i++) abolts.push(makeAbolt());
 function shamanCast(m){ const b=abolts.find(x=>!x.active)||abolts[0];
