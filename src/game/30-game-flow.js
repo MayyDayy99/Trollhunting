@@ -9,7 +9,7 @@ function resetGame(){
   resetTactics(); resetGravHand(); _poisonQ.length=0;   // ELEM-TAKTIKA: lánc, kataklizma-töltés, ómen, jégfalak, jelek nullára
   clearZones(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();   // előző futam zónái + minden élő effekt (láng, matrica, örvény, jelző, flipbook) nullára
   if(typeof BOW_SKINS!=='undefined') BOW_SKINS.sigil.g.visible=false;
-  clearBossHazards(); playerMotion.x=0; playerMotion.z=0; playerMotion.ready=false;
+  clearBossHazards(); KNOCK.t=0; playerMotion.x=0; playerMotion.z=0; playerMotion.ready=false;
   for(const m of monsters){ scene.remove(m.g); disposeMonster(m); } monsters.length=0;
   for(const a of arrows){ a.active=false; a.g.visible=false; }
   resetBombs(); resetAbolts(); beamTube.visible=false; player.witherT=0;   // SÁMÁN: lövedékek + nyaláb + gyengítés nullára

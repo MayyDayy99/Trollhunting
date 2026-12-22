@@ -69,10 +69,10 @@ const DN_MAX=26, dnPool=[]; let dnLayer=null, dnOn=true;
   for(let i=0;i<DN_MAX;i++){ const e=document.createElement('div'); e.className='dn'; dnLayer.appendChild(e); dnPool.push({e, t:0, life:0, p:new THREE.Vector3(), vx:0}); } })();
 let _dnI=0; const _dnV=new THREE.Vector3();
 function spawnDmgNum(x,y,z,txt,cls){
-  if(!dnOn) return; const d=dnPool[_dnI++%DN_MAX]; d.p.set(x+rand(-0.25,0.25),y,z+rand(-0.25,0.25)); d.t=0; d.life=(cls==='pts'||cls==='head'||cls==='crit')?1.1:0.8; d.vx=rand(-26,26);
+  if(!dnOn) return; const d=dnPool[_dnI++%DN_MAX]; d.p.set(x+rand(-0.25,0.25),y+(_dnI%3)*0.24,z+rand(-0.25,0.25)); d.t=0; d.life=(cls==='pts'||cls==='head'||cls==='crit')?1.1:0.8; d.vx=rand(-26,26);
   d.e.textContent=txt; d.e.className='dn '+(cls||''); d.e.style.display='block'; }
 function updateDmgNums(dt){
-  tickTrollPrep(); _rimT.value=(_rimT.value+dt)%1000;   // a troll-bőr izzásának órája
+  tickTrollPrep(); tickSplitShards(dt); _rimT.value=(_rimT.value+dt)%1000;   // a troll-bőr izzásának órája
   const hw=innerWidth*0.5, hh=innerHeight*0.5;
   for(const d of dnPool){ if(d.life<=0) continue; d.t+=dt; const k=d.t/d.life;
     if(k>=1){ d.life=0; d.e.style.display='none'; continue; }
@@ -180,8 +180,8 @@ function makeMonster(type, scale, hp, speed, el, seed){
 /* ELŐRE ÉPÍTETT TROLLOK: egy troll megszobrászása 10-30 ms CPU — idézéskor ez akadás lenne. Ezért a következő trollokat a háttérben,
    képkockánként egy építési lépéssel készítjük el; az idézés a kész testet kapja. (Csak egyjátékos: co-opban a magot a szerver adja.) */
 const TROLLPREP={ jobs:[], next:null };
-function prepTroll(id, el){ if(!(USE_TROLLGEN && window.TrollGen) || TROLLPREP.jobs.length>=10) return;
-  const seed=(Math.random()*0xffffffff)>>>0; TROLLPREP.jobs.push({id, el:el||null, seed, G:null, it:null, gen:null}); }
+function prepTroll(id, el, first){ if(!(USE_TROLLGEN && window.TrollGen) || TROLLPREP.jobs.length>=10) return false;
+  const seed=(Math.random()*0xffffffff)>>>0; TROLLPREP.jobs[first?'unshift':'push']({id, el:el||null, seed, G:null, it:null, gen:null}); return true; }
 function tickTrollPrep(){
   const P=TROLLPREP; if(coop||!running) return;
   if(!P.next){ const id=pickTrollType(); P.next={id, el:rollMonsterEl(id)}; prepTroll(id, P.next.el); }

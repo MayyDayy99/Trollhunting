@@ -58,7 +58,7 @@ function damagePlayer(d){
   if(player.hp<before){ playerHurtFX(before-player.hp); waveDmgTaken+=before-player.hp; }
   if(player.hp<=0 && player.alive){ player.alive=false; gameOver(); }
 }
-function addScore(n){ score+=n; scoreN.textContent=fmtPts(score); scoreN.classList.remove('bump'); void scoreN.offsetWidth; scoreN.classList.add('bump'); }
+function addScore(n){ score+=n; scoreN.textContent=fmtPts(score); scoreN.classList.remove('bump'); reflow(scoreN); scoreN.classList.add('bump'); }
 // GÖRBE: melee alap-sebzés — w20 után meredekebb, hogy a kimaxolt build ellen is maradjon halál-veszély (~4-6 ütés)
 function meleeBase(){ return 10 + wave*0.6 + 0.5*Math.max(0, wave-20); }
 // FEJLESZTÉS: Szilánk-vihar — a fagyott troll halála jég-novát robbant (kis AoE + jég-státusz; lánc-nova max 3 mélységig)
@@ -81,14 +81,27 @@ function spawnSplitShards(parent){
   const baseSc=parent.scale*0.6, baseHp=Math.max(8,Math.round(parent.maxHp*0.22));
   const baseSp=Math.min((parent.speed/(TROLL_TYPES.brute.speedMul||0.55))*TROLL_TYPES.shard.speedMul, TROLL_TYPES.shard.speedCap);
   let count=(wave>10)?4:2;   // FEJLESZTÉS: 10. hullám után 4 szilánk (egyébként 2)
-  const CAP=20; const live=monsters.filter(x=>x.alive).length; if(CAP-live < count) count=Math.max(0, Math.min(count, CAP-live));   // monster-cap a perf-hez
+  const CAP=20; const live=monsters.filter(x=>x.alive).length+SPLITQ.length; if(CAP-live < count) count=Math.max(0, Math.min(count, CAP-live));   // monster-cap a perf-hez
+  const now=!!coop || !USE_TROLLGEN;
   for(let i=0;i<count;i++){ const ang=(i/Math.max(1,count))*Math.PI*2 + rand(-0.25,0.25);
+    if(now) emitShard(px,pz,ang,baseSc,baseHp,baseSp); else SPLITQ.push({px,pz,ang,sc:baseSc,hp:baseHp,sp:baseSp,t:0,job:false});
+  }
+  if(AUD.growl) AUD.growl();
+}
+// A szilánkok hálója a háttérben épül (TROLLPREP), és ami kész, képkockánként egy bújik elő — egyben felépítve minden Kőbunkó-ölés
+// 25–50 ms-os akadás volt, tömeges ölésnél több tizedmásodperc. A várakozó szilánk élőnek számít (a hullám nem érhet véget nélküle).
+const SPLITQ=[];
+function tickSplitShards(dt){
+  if(!SPLITQ.length) return;
+  for(const q of SPLITQ){ q.t+=dt; if(!q.job) q.job=prepTroll('shard',TROLL_TYPES.shard.el,true); }
+  const q=SPLITQ[0], el=TROLL_TYPES.shard.el||null;
+  if(TROLLPREP.jobs.some(j=>j.gen && j.id==='shard' && j.el===el) || q.t>2.5){ SPLITQ.shift(); emitShard(q.px,q.pz,q.ang,q.sc,q.hp,q.sp); }
+}
+function emitShard(px,pz,ang,baseSc,baseHp,baseSp){
     const s=makeMonster('shard', baseSc, baseHp, baseSp); s.noSplit=true;
     s.g.position.set(px+Math.cos(ang)*0.6, GROUND_Y, pz+Math.sin(ang)*0.6);
     s.spawnArc=0.0001; s.spawnFrom={x:px,z:pz}; s.spawnDir={x:Math.cos(ang),z:Math.sin(ang)}; s.hurtFlash=0.2;
     monsters.push(s); aliveCount++;   // a manuális aliveCount++ kell: így egy utolsó brute DoT-halála nem vált ki idő előtti "hullám teljesítve"-t
-  }
-  if(AUD.growl) AUD.growl();
 }
 function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage.js pickExecution); nyílnál m._kx hordozza az irányt/erőt
   m.alive=false; m.dying=0.001;
@@ -151,7 +164,7 @@ function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage
   const _pts=Math.round((headshot?150:(m.typeId==='shard'||m.runt?40:100))*RUNM.scoreMul*_cm*carnageScore(m,exec,src));
   addScore(_pts);
   try{ trollDeathFx(m, coop?0:_pts, headshot); }catch(_e){}
-  if(!coop && toSpawn<=0 && !CARN.packQ.length && !monsters.some(o=>o.alive)) slowT=0.6;   // a hullám UTOLSÓ trollja: rövid lassított felvétel   // GAZDASÁG: a szilánk (brute-osztódás) csak 40 pont — különben a split rejtett bevétele 100%-olhatóvá tenné a katalógust
+  if(!coop && toSpawn<=0 && !CARN.packQ.length && !SPLITQ.length && !monsters.some(o=>o.alive)) slowT=0.6;   // a hullám UTOLSÓ trollja: rövid lassított felvétel   // GAZDASÁG: a szilánk (brute-osztódás) csak 40 pont — különben a split rejtett bevétele 100%-olhatóvá tenné a katalógust
   if(RUNM.lifesteal>0) setHp(player.hp + (headshot?8:4)*RUNM.lifesteal);   // FEJLESZTÉS: Életfaló (ölés gyógyít, fej dupla)
 }
 

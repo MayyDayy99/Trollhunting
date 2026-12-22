@@ -87,7 +87,7 @@ const moonFill=new THREE.PointLight(0x88aaff,0.4,120,2); moonFill.position.set(-
 
 /* ===================== Grafikai fokozatok (ALACSONY/KÖZEPES/MAGAS) ===================== */
 /* ---- DINAMIKUS FELBONTÁS: gyenge (főleg integrált) GPU-n a kép a pixelek kitöltésén fullad meg. Mérve 1080p-ben, magas fokozaton:
-   Intel UHD 55–70 ms/képkocka (fél felbontáson 23 ms), RTX 4050 12 ms. Ha a képkocka-idő tartósan 40 FPS alá esik, a render-felbontást
+   Intel UHD 55–70 ms/képkocka (fél felbontáson 23 ms), RTX 4050 12 ms. A cél a folyamatos 60 FPS (50 Hz-es kijelzőn 50): ha a képkocka-idő tartósan e fölé nő, a render-felbontást
    lépcsőzetesen lejjebb vesszük (a HUD DOM, az éles marad); ha a gép bírja, óvatosan vissza a fokozat maximumáig. A tanult szorzót
    megjegyezzük, így a következő indításnál nem a lassú képpel kezd. ---- */
 const DYN_KEY='mr_dynres', DYN_MIN=0.5;
@@ -98,19 +98,21 @@ function dynPr(){ return Math.max(0.5, gfxBasePr*dynScale); }
 const GPU_NAME=(function(){ try{ const gl=renderer.getContext(); let s=String(gl.getParameter(gl.RENDERER)||'');
   if(/^WebKit/i.test(s)){ const e=gl.getExtension('WEBGL_debug_renderer_info'); if(e) s=String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)||s); } return s; }catch(_e){ return ''; } })();
 const GPU_INTEGRATED=/Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d+ Graphics|Microsoft Basic/i.test(GPU_NAME) && !/\bArc\b/i.test(GPU_NAME);
-const DYN={ acc:0, cpu:0, n:0, cool:0, upT:0, upWait:8, sinceUp:99, hinted:false };
+const DYN={ fast:1/60, lo:1, acc:0, cpu:0, n:0, cool:0, upT:0, upWait:8, sinceUp:99, hinted:false };
 // raw: két képkocka közti idő; cpu: ebből a fő szál munkája (update + renderFrame). Ha a fő szál a lassú (processzor-korlát,
 // pl. sok troll vagy akkus, visszafogott gép), a felbontás csökkentése nem segítene, csak elmosná a képet -> ilyenkor nem nyúlunk hozzá.
 function dynResTick(raw, cpu){
   if(!running || document.hidden || !(raw>0)){ DYN.acc=0; DYN.cpu=0; DYN.n=0; return; }
   DYN.cool-=raw; DYN.upT-=raw; DYN.sinceUp+=raw;
   if(DYN.cool>0) return;                                   // átméretezés után pár képkockát nem mérünk
+  if(raw>0.004) DYN.lo=Math.min(DYN.lo,raw);
   DYN.acc+=Math.min(raw,0.1); DYN.cpu+=Math.min(cpu||0,0.1); DYN.n++;
   if(DYN.acc<1.5) return;                                  // ~1,5 másodperces átlag
   const avg=DYN.acc/DYN.n, avgCpu=DYN.cpu/DYN.n; DYN.acc=0; DYN.cpu=0; DYN.n=0;
+  DYN.fast=clamp(DYN.lo,1/60,1/50); DYN.lo=1;   // a kijelző üteme a leggyorsabb képkockából (60 Hz fölött is 60 a cél)
   let next=dynScale;
-  if(avg>1/40 && avgCpu<avg*0.7) next=Math.max(DYN_MIN, dynScale*(avg>1/25?0.8:0.88));   // 40 FPS alatt, és a GPU a szűk keresztmetszet: le
-  else if(avg<1/57 && dynScale<1 && DYN.upT<=0) next=Math.min(1, dynScale*1.08); // a képfrissítés ütemét tartja: óvatosan fel
+  if(avg>DYN.fast*1.1 && avgCpu<avg*0.7) next=Math.max(DYN_MIN, dynScale*(avg>1/25?0.8:avg>1/45?0.88:0.94));   // a cél alatt, és a GPU a szűk keresztmetszet: le
+  else if(avg<DYN.fast*1.04 && dynScale<1 && DYN.upT<=0) next=Math.min(1, dynScale*1.08); // a képfrissítés ütemét tartja: óvatosan fel
   if(Math.abs(next-dynScale)<0.005) return;
   if(next<dynScale){ if(DYN.sinceUp<5) DYN.upWait=Math.min(120, DYN.upWait*2); DYN.upT=DYN.upWait; }   // fel-le pattogás ellen: egyre ritkábban próbál feljebb
   else DYN.sinceUp=0;

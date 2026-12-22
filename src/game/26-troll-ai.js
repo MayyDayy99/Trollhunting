@@ -279,6 +279,21 @@ function tacticalHeading(m,dt,dx,dz,d){
   const len=Math.hypot(vx,vz)||1;a.x=vx/len;a.z=vz/len;
   return a;
 }
+// ANTI-BESZORULÁS (második lépés): két tereptárgy közti zugban az oldalazás önmagában nem elég (mérve: 56 trollból 3 végleg elakadt,
+// és így a hullám sem tudott véget érni). 1,5 mp-enként a TÉNYLEGES elmozdulást nézzük: ha elakadt, előbb a másik irányba kerül,
+// másodszorra rövid időre átlép az akadályon. true = most éppen átlép (a hívó kihagyja az ütközést).
+function unstick(m, dt, step){
+  const p=m.g.position, u=m._us||(m._us={x:p.x,z:p.z,t:0,want:0,n:0,pass:0});
+  if(u.pass>0){ u.pass-=dt; if(u.pass<=0){ u.x=p.x; u.z=p.z; u.t=0; u.want=0; u.n=0; } return true; }
+  u.t+=dt; u.want+=step; if(u.t<1.5) return false;
+  if(Math.hypot(p.x-u.x,p.z-u.z)<Math.min(0.5,u.want*0.25)){ u.n++; if(u.n>=2) u.pass=1.1; else m._stuckSide=-(m._stuckSide||1); } else u.n=0;
+  u.x=p.x; u.z=p.z; u.t=0; u.want=0; return false;
+}
+// HÁTRALÖKÉS: kifutó mozgás ~0,25 mp alatt (korábban egyetlen képkockában ugrott 3,2 m-t a kamera). Az ütközést a játékos-mozgás kezeli.
+const KNOCK={x:0,z:0,t:0}, KNOCK_T=0.25;
+function knockPlayer(nx,nz,dist){ KNOCK.x=nx*dist; KNOCK.z=nz*dist; KNOCK.t=KNOCK_T; }
+function tickKnock(dt){ if(KNOCK.t<=0) return; const a=KNOCK.t/KNOCK_T; KNOCK.t=Math.max(0,KNOCK.t-dt); const b=KNOCK.t/KNOCK_T, k=a*a-b*b;   // lassuló: a megtett út 1-(t/T)^2
+  player.pos.x+=KNOCK.x*k; player.pos.z+=KNOCK.z*k; }
 function trollAI(m, dt, t){
   if(!(running && player.alive)) return;
   const T=m.type, p=m.g.position;
@@ -324,7 +339,7 @@ function trollAI(m, dt, t){
     return m._preRaise=Math.pow(r,0.85); };
   const moveToward=(mult)=>{ const step=m.speed*mult*(m.slowMul||1)*dt; const ox=p.x, oz=p.z;
     const vx=mult>0&&d>3?tactics.x:dx/d, vz=mult>0&&d>3?tactics.z:dz/d;
-    p.x+=vx*step; p.z+=vz*step; let _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z;   // ELEM: slowMul; + nem megy át fán/kövön (mob solids)
+    p.x+=vx*step; p.z+=vz*step; if(unstick(m,dt,step)) return; let _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z;   // ELEM: slowMul; + nem megy át fán/kövön (mob solids)
     // ANTI-BESZORULÁS (első lépés): ha az akadály miatt alig haladt, oldalazzon el mellette egy irányba, amíg ki nem szabadul
     if(step>1e-4 && Math.hypot(p.x-ox,p.z-oz) < step*0.4){ m._stuckT=(m._stuckT||0)+dt;
       if(m._stuckT>0.3){ if(!m._stuckSide) m._stuckSide=(((p.x*7+p.z*13)|0)&1)?1:-1; const tx=-dz/d*m._stuckSide, tz=dx/d*m._stuckSide;
@@ -379,10 +394,8 @@ function trollAI(m, dt, t){
           m.torso.rotation.x=(T.postureLean||0)-0.25*raise; }
       }
       else meleeAttack('bruteSlam',1.5,()=>{ m.atkCd=2.2; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1));
-        const kb=3.2; player.pos.x+=dx/d*kb; player.pos.z+=dz/d*kb;
-        { const r=resolveMove(player.pos.x, player.pos.z, player.feet); player.pos.x=r.x; player.pos.z=r.z; }
-        clampToBoundary();
-        shake=Math.max(shake,0.5); m.rooted=0.5; gore.burst(p.x,p.y+m.bodyCY*0.5,p.z,10,0x6f7a72,4,0.3); });
+        knockPlayer(dx/d,dz/d,3.2);
+        shake=Math.max(shake,0.5); gore.burst(p.x,p.y+m.bodyCY*0.5,p.z,10,0x6f7a72,4,0.3); });
       break;
     }
     case 'shaman': {

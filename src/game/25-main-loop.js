@@ -23,6 +23,7 @@ function update(dt,t){
     else if(len>0){ player.pos.x+=mx*sp*dt; player.pos.z+=mz*sp*dt; }
     { const strafe=len>0?(mx*right.x+mz*right.z):0; camRoll=lerp(camRoll, -strafe*0.022 - (dashT>0?(dashX*right.x+dashZ*right.z)*0.05:0), Math.min(1,dt*9)); }   // oldalazás-dőlés
     fovTarget=FOV_BASE + (sprinting&&len>0?5:0) - ((drawing&&charge>0.45)?Math.min(1,(charge-0.45)/0.55)*11:0);   // futás: tágul · célzás: szűkül (zoom)
+    tickKnock(dt);   // Kőbunkó-csapás hátralökése
     // szilárd ütközés (tömör akadályok kitolása) + aréna-perem — MINDIG fut, hogy a
     // beragadt/peremen-túli állapot is feloldódjon (nem csak mozgáskor)
     { const r=resolveMove(player.pos.x, player.pos.z, player.feet); player.pos.x=r.x; player.pos.z=r.z; }
@@ -383,11 +384,11 @@ function update(dt,t){
   /* --- hullám-vezérlés --- */
   if(running && !coopShouldSuppressLocalSpawner()){
     if(toSpawn>0 && aliveCount<hordeCap()){ spawnTimer-=dt; if(spawnTimer<=0){ spawnMonster(); toSpawn--; spawnTimer=coop?Math.max(0.25,1.0-wave*0.03):Math.max(0.18,0.8-wave*0.03); } }
-    else if(aliveCount===0 && toSpawn<=0 && !CARN.packQ.length && intermission<=0){ toast(tr('toast.waveDone',{n:wave})); addScore(50+wave*10);
+    else if(aliveCount===0 && toSpawn<=0 && !CARN.packQ.length && !SPLITQ.length && intermission<=0){ toast(tr('toast.waveDone',{n:wave})); addScore(50+wave*10);
       if(!coop && waveDmgTaken<=0){ const fb=60+wave*15; addScore(fb); callout(tr('ui.flawless',{n:fb}),true); }   // TURBÓ: sértetlen hullám bónusz
       if(wave%5===0 && !coop){ openShop(); } else { intermission=3; } }   // FEJLESZTÉS: bónusz ELŐSZÖR (költhető), majd 5 hullámonként bolt (csak SP); a TOVÁBB gomb indítja a köv. hullámot
     if(intermission>0){ intermission-=dt; if(intermission<=0) startWave(wave+1); }
-    setTrollHud(aliveCount+toSpawn+CARN.packQ.length);
+    setTrollHud(aliveCount+toSpawn+CARN.packQ.length+SPLITQ.length);
   }
   else if(running && coop){ setTrollHud(aliveCount); }
   if(coop) coopTick(dt); // FIX: peer-szinkron + interpoláció + sendInput szünetben/menüben/halál után is fusson

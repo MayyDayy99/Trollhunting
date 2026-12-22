@@ -22,8 +22,10 @@ function setRing(frac, mode){
   _ringOn=true; const cls='on '+(mode||''); if(_ringCls!==cls){ _ringCls=cls; ringEl.setAttribute('class',cls); }
   ringArc.style.strokeDasharray=(Math.max(0,Math.min(1,frac))*226.2).toFixed(1)+' 999';
 }
-function hitMarker(kind){ if(kind==='kill') buzz(14); hitmarkEl.className=''; void hitmarkEl.offsetWidth; hitmarkEl.className='go '+(kind||''); }
-function callout(txt, gold){ calloutEl.textContent=txt; calloutEl.className=''; void calloutEl.offsetWidth; calloutEl.className='go'+(gold?' gold':''); }
+// CSS-animáció újraindítása: a kényszerített elrendezés-számítás elemenként képkockánként legfeljebb egyszer fut (tömeges ölésnél ez összeadódott)
+function reflow(e){ const f=renderer.info.render.frame; if(e._rf===f) return; e._rf=f; void e.offsetWidth; }
+function hitMarker(kind){ if(kind==='kill') buzz(14); hitmarkEl.className=''; reflow(hitmarkEl); hitmarkEl.className='go '+(kind||''); }
+function callout(txt, gold){ calloutEl.textContent=txt; calloutEl.className=''; reflow(calloutEl); calloutEl.className='go'+(gold?' gold':''); }
 let _ddI=0;
 function showDmgDir(sx,sz){   // vörös ív a képernyő közepe körül, a sebzés forrásának irányában
   const dx=sx-player.pos.x, dz=sz-player.pos.z; if(dx*dx+dz*dz<0.01) return;
@@ -42,7 +44,7 @@ function comboOnKill(headshot){
   combo++; comboT=COMBO_WIN; comboMult=1+0.1*Math.min(10,combo-1);
   if(combo>STATS.bestCombo) STATS.bestCombo=combo;
   if(combo>=2){ comboEl.classList.add('on'); comboX.textContent='×'+comboMult.toFixed(1); comboL.textContent=combo+' · '+tr('ui.combo');
-    comboEl.classList.remove('bump'); void comboEl.offsetWidth; comboEl.classList.add('bump');
+    comboEl.classList.remove('bump'); reflow(comboEl); comboEl.classList.add('bump');
     }   // a többszörös ölés felirata: 24-carnage.js multiSplash
   return comboMult;
 }

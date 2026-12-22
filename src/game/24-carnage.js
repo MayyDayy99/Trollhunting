@@ -247,9 +247,15 @@ function tickCorpse(m, dt){
 
 /* ---------- JUTALMAK: többszörös ölés, változatosság, VÉRSZOMJ, vérdíj, album ---------- */
 const MULTI_WIN=1.7, FRENZY_T=9;
+// KÖZÉPSŐ HUD-OSZLOP: a főellenség-csík, ómen, (mobilon) vérszomj + vérdíj, majd a nagy feliratok EGYMÁS ALATT, egy oszlopban —
+// így akkor sem takarják egymást, ha mind egyszerre látszik.
+function buildTopStack(){ const s=document.createElement('div'), t=document.createElement('div'); s.id='topstack'; t.className='ts-top'; s.appendChild(t);
+  const add=(p,e)=>{ if(e) p.appendChild(e); }; add(t,bossBarEl); if(MOBILE_INPUT) add(t,document.getElementById('frenzy')); add(t,document.getElementById('omenHud')); if(MOBILE_INPUT) add(t,cgEl.bounty);
+  add(s,toastEl); add(s,calloutEl); document.body.appendChild(s); }
 const cgEl=(function(){ const d=document.createElement('div'); d.id='carnage'; d.innerHTML='<div class="cg-multi"><b></b><span></span></div><div class="cg-feed"></div><div class="cg-bounty"><i></i><span></span><em></em></div>'; document.body.appendChild(d);
   const f=document.createElement('div'); f.id='frenzy'; f.innerHTML='<span></span><div><i></i></div>'; document.body.appendChild(f); const v=document.createElement('div'); v.id='frenzyfx'; document.body.appendChild(v); const b=document.createElement('div'); b.id='bloodscreen'; document.body.appendChild(b);
   return { root:d, multi:d.querySelector('.cg-multi'), mb:d.querySelector('.cg-multi b'), ms:d.querySelector('.cg-multi span'), feed:d.querySelector('.cg-feed'), bounty:d.querySelector('.cg-bounty'), bt:d.querySelector('.cg-bounty span'), be:d.querySelector('.cg-bounty em'), fr:f, frL:f.querySelector('span'), frF:f.querySelector('i'), fx:v, blood:b }; })();
+buildTopStack();
 // képernyőre fröccsenő vér: 3 előre rajzolt folt-réteg, csak az átlátszóság mozog
 const screenBlood=(function(){ const urls={}; let el=null;
   function draw(col){ const c=document.createElement('canvas'); c.width=640; c.height=360; const x=c.getContext('2d'); let sd=7; const R=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
@@ -258,7 +264,7 @@ const screenBlood=(function(){ const urls={}; let el=null;
     return 'url('+c.toDataURL()+')'; }
   return function(k){ const key=SET.gore?'r':'g'; if(!urls[key]) urls[key]=draw(SET.gore?['#5c0609','#7c0c10','#3f0406']:['#3f7420','#5f9a2c','#2f5216']); cgEl.blood.style.backgroundImage=urls[key]; if(cgEl.blood.animate) cgEl.blood.animate([{opacity:Math.min(0.6,0.15+k*0.5)},{opacity:Math.min(0.42,0.10+k*0.36),offset:0.35},{opacity:0}],{duration:2300,easing:'ease-out'}); }; })();
 function feedLine(txt, cls){ const e=document.createElement('div'); e.className=cls||''; e.textContent=txt; cgEl.feed.insertBefore(e,cgEl.feed.firstChild); while(cgEl.feed.children.length>4) cgEl.feed.removeChild(cgEl.feed.lastChild); setTimeout(()=>{ e.classList.add('out'); setTimeout(()=>e.remove(),350); },2300); }
-function multiSplash(n){ const L=tr('ui.multi'), i=Math.min(L.length-1,n-2); cgEl.mb.textContent=L[i]+'!'; cgEl.ms.textContent=n+' '+tr('ui.multiSub'); const e=cgEl.multi; e.className='cg-multi'; void e.offsetWidth; e.className='cg-multi go t'+Math.min(4,1+(i>>1)); }
+function multiSplash(n){ const L=tr('ui.multi'), i=Math.min(L.length-1,n-2); cgEl.mb.textContent=L[i]+'!'; cgEl.ms.textContent=n+' '+tr('ui.multiSub'); const e=cgEl.multi; e.className='cg-multi'; reflow(e); e.className='cg-multi go t'+Math.min(4,1+(i>>1)); }
 // minden ölésnél: visszaadja a pont-szorzót
 function carnageScore(m, id, src){
   if(coop) return 1;
@@ -278,7 +284,7 @@ function endFrenzy(){ CARN.frenzy=0; document.body.classList.remove('frenzy'); }
 /* vérdíjak: mindig él egy apró feladat, teljesítve pont + VIHAR-töltés + gyógyulás, és azonnal jön a következő */
 const BOUNTIES=[ {k:'decap',ids:['decap','headpop'],n:3}, {k:'multi',multi:4,n:1}, {k:'chain',ids:['chain'],n:3}, {k:'shatter',ids:['shatter'],n:3}, {k:'inferno',ids:['inferno'],n:3}, {k:'pin',ids:['pin','bowl','launch'],n:2}, {k:'overload',ids:['overload'],n:3}, {k:'bloat',ids:['bloat'],n:3}, {k:'vary',vary:5,n:5}, {k:'smash',ids:['splat','launch','bowl'],n:3} ];
 function nextBounty(){ let b; do{ b=pick(BOUNTIES); }while(CARN.bounty && b.k===CARN.bounty.k); CARN.bounty={k:b.k, d:b, c:0, set:{}, n:b.n+(b.ids?Math.min(4,CARN.bountyN>>1):0)}; drawBounty(true); }
-function drawBounty(pop){ const b=CARN.bounty; if(!b) return; cgEl.bt.textContent=tr('ui.bounties')[b.k].replace('{n}',b.d.multi||b.n); cgEl.be.textContent=b.c+'/'+b.n; if(pop){ cgEl.bounty.classList.remove('pop'); void cgEl.bounty.offsetWidth; cgEl.bounty.classList.add('pop'); } }
+function drawBounty(pop){ const b=CARN.bounty; if(!b) return; cgEl.bt.textContent=tr('ui.bounties')[b.k].replace('{n}',b.d.multi||b.n); cgEl.be.textContent=b.c+'/'+b.n; if(pop){ cgEl.bounty.classList.remove('pop'); reflow(cgEl.bounty); cgEl.bounty.classList.add('pop'); } }
 function bountyKill(key, m){ const b=CARN.bounty; if(!b) return; const d=b.d; let hit=false;
   if(d.multi) hit=CARN.multi>=d.multi; else if(d.vary){ if(key && !b.set[key]){ b.set[key]=1; hit=true; } } else hit=d.ids.indexOf(key)>=0;
   if(!hit) return; b.c++; if(b.c<b.n){ drawBounty(true); return; }
@@ -299,7 +305,7 @@ function updateCarnage(dt){   // minden képkocka (25-main-loop): fizika-poolok 
   if(CARN.frenzy>0){ CARN.frenzy-=dt; if(CARN.frenzy<=0) endFrenzy(); } else if(CARN.multiT<=0 && CARN.blood>0) CARN.blood=Math.max(0,CARN.blood-dt*1.1);
   const v=CARN.frenzy>0?CARN.frenzy/FRENZY_T:CARN.blood/100, q=Math.round(v*200); if(q!==CARN.seen){ CARN.seen=q; cgEl.frF.style.transform='scaleX('+(q/200)+')'; }
   const lb=CARN.frenzy>0; if(lb!==CARN._lb){ CARN._lb=lb; cgEl.frL.textContent=tr(lb?'ui.frenzyOn':'ui.frenzy'); } }
-function resetCarnage(){ BLOOD.reset(); GIBS.reset(); endFrenzy(); Object.assign(CARN,{blasts:[],corpses:[],recent:[],multi:0,multiT:0,bestMulti:0,blood:0,frenzies:0,hitStop:0,kinds:{},bounty:null,bountyN:0,packQ:[],packT:9,_lb:null}); cgEl.feed.textContent=''; cgEl.multi.className='cg-multi'; cgEl.frL.textContent=tr('ui.frenzy'); document.body.classList.toggle('coopgame',!!coop); }
+function resetCarnage(){ SPLITQ.length=0; BLOOD.reset(); GIBS.reset(); endFrenzy(); Object.assign(CARN,{blasts:[],corpses:[],recent:[],multi:0,multiT:0,bestMulti:0,blood:0,frenzies:0,hitStop:0,kinds:{},bounty:null,bountyN:0,packQ:[],packT:9,_lb:null}); cgEl.feed.textContent=''; cgEl.multi.className='cg-multi'; cgEl.frL.textContent=tr('ui.frenzy'); document.body.classList.toggle('coopgame',!!coop); }
 I18N.hu.ui.setGore='Vér'; I18N.en.ui.setGore='Blood';
 Object.assign(I18N.hu.ui,{ multi:['DUPLA','TRIPLA','NÉGYES','MÉSZÁRLÁS','VÉRFÜRDŐ','HENTESMUNKA','TROLLAPOKALIPSZIS'], multiSub:'troll egyszerre', frenzy:'VÉRSZOMJ', frenzyOn:'VÉRSZOMJ!', pack:'FALKA KÖZELEG!', newExec:'ÚJ KIVÉGZÉS: {name} ({n}/{max})', bountyDone:'VÉRDÍJ BEHAJTVA! +{n}', statMulti:'legnagyobb mészárlás', statExec:'kivégzésfajta', statBounty:'vérdíj',
   exec:{ragdoll:'ÁTLŐVE',decap:'LEFEJEZVE',headpop:'FEJ SZÉTLŐVE',bisect:'KETTÉSZAKÍTVA',legs:'LÁB LETÉPVE',pin:'FELSZEGEZVE',gib:'CAFATOKBAN',inferno:'ÉLŐ FÁKLYA',shatter:'SZILÁNKOKRA TÖRVE',bloat:'SZÉTPUKKASZTVA',overload:'AGYONCSAPVA',splat:'KILAPÍTVA',launch:'ELHAJÍTVA',storm:'VIHAR TÉPTE SZÉT',bowl:'TROLLTEKE',chain:'LÁNCREAKCIÓ'},
