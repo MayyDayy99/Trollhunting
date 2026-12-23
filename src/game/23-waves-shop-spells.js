@@ -112,32 +112,9 @@ function applyUpgrades(){
   RUNM.multishotN+=weapon.extra; RUNM.pierce+=weapon.pierce;
 }
 // below: ha meg van adva, az ennél nem magasabb tetejű testek (amin / ami fölött állsz) nem takarnak
-function sightBlocked(ax,ay,az,bx,by,bz,below){
-  const dx=bx-ax, dy=by-ay, dz=bz-az;
-  const left=Math.min(ax,bx),right=Math.max(ax,bx),back=Math.min(az,bz),front=Math.max(az,bz);
-  for(const s of SOLIDS){
-    if(s.noArrow) continue;
-    if(below!=null && s.top>0 && s.top<=below) continue;
-    const minY=s.abot!=null?s.abot:(s.bottom||GROUND_Y), maxY=s.top!=null?s.top:GROUND_Y+3.6;
-    if(Math.max(ay,by)<minY || Math.min(ay,by)>maxY) continue;
-    const minX=s.kind==='box'?s.minX:s.x-s.r,maxX=s.kind==='box'?s.maxX:s.x+s.r;
-    const minZ=s.kind==='box'?s.minZ:s.z-s.r,maxZ=s.kind==='box'?s.maxZ:s.z+s.r;
-    if(maxX<left || minX>right || maxZ<back || minZ>front) continue;
-    let lo=0, hi=1;
-    const clip=(p,v,min,max)=>{
-      if(Math.abs(v)<1e-8) return p>=min && p<=max;
-      let a=(min-p)/v, b=(max-p)/v; if(a>b){ const t=a;a=b;b=t; }
-      lo=Math.max(lo,a); hi=Math.min(hi,b); return lo<=hi;
-    };
-    if(!clip(ay,dy,minY,maxY)) continue;
-    if(s.kind==='box'){
-      if(clip(ax,dx,minX,maxX) && clip(az,dz,minZ,maxZ) && hi>0.01 && lo<0.99) return true;
-    } else {
-      const den=dx*dx+dz*dz, t=clamp(den?((s.x-ax)*dx+(s.z-az)*dz)/den:0,lo,hi);
-      if(Math.hypot(ax+dx*t-s.x,az+dz*t-s.z)<s.r && hi>0.01 && lo<0.99) return true;
-    }
-  }
-  return false;
+function sightBlocked(ax,ay,az,bx,by,bz,below){   // ugyanazok a látható alakok, mint a nyílnál (12-sweep.js): amin a nyíl átmegy, azon át is látni
+  const dx=bx-ax, dy=by-ay, dz=bz-az, cover=s=>!(s.noArrow || (below!=null && solidTop(s)<=below)) && solidSpan(s,ax,ay,az,dx,dy,dz,0) && SPAN.hi>0.01 && SPAN.lo<0.99;
+  return SOLIDS.some(cover) || SHOTS.some(cover);
 }
 const spellEvents=[];
 // késleltetett, csak-látvány ütemek (mellék-villámcsapások, utórobbanások): előre lefoglalt sor -> nincs futás közbeni foglalás

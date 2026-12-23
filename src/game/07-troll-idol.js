@@ -116,7 +116,7 @@ function loadGenLandmarks(){
 const PROPS_READY = (function loadGenProps(){
   const I = TROLL_IDOL, idolY = GROUND_Y + hillH(I.x, I.z);
   // ütköző + talaj-árnyékfolt MOST (szinkron): a folt-háló a növényzet után épül, addigra itt kell lennie
-  if(window.GAME_ASSETS && window.GAME_ASSETS.trollIdol){ solidCyl(I.x, I.z, I.r, {top:idolY + I.h, mob:true}); contactBlob(I.x, I.z, 2.4); }
+  if(window.GAME_ASSETS && window.GAME_ASSETS.trollIdol){ solidCyl(I.x-0.12, I.z-0.2, I.r-0.1, {top:idolY + I.h, mob:true, ar:0.98}); contactBlob(I.x, I.z, 2.4); }
   const idol = loadGenProp('trollIdol', (g, box, size) => {
     g.scale.setScalar(I.h / size.y);
     box.setFromObject(g);

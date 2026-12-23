@@ -90,10 +90,11 @@ function tree(x,z,s){
   scene.add(g);
   if(r<BOUND_R+4) contactBlob(x,z,1.5*s);
   // ÜTKÖZŐ: változatlan lábnyom (a törzs ~0.5 sugarú a tövénél)
-  solidCyl(x, z, 0.55*s, {mob:true});
+  solidCyl(x, z, 0.55*s, {mob:true, ar:[0.36,0.55,1.1], atop:y+4.4*s});   // ar: a nyíl a felfelé keskenyedő törzset találja el, nem a levegőt mellette
   flammables.push({x:x, z:z, r:0.55*s, g:g, onFire:false, zone:null});   // ELEM-ENV: a tűz felgyújthatja
   return g;
 }
+const ROCK_TOP=ROCK_GEOS.reduce((m,g)=>{ g.computeBoundingBox(); return m+g.boundingBox.max.y/ROCK_GEOS.length; },0)*0.93;   // a kövek lapos tetejének átlagos (egység-)magassága
 const ROCK_SPOTS=[];   // generált mohás kő esetén csak a helyeket gyűjtjük; a 07-troll-idol.js egy instanced hálóba rakja őket
 function rock(x,z,r){
   const sy=r*rand(0.95,1.25), sx=r*rand(1.05,1.3), sz=r*rand(1.05,1.3), ry=rand(0,6.283), y=GROUND_Y+hillH(x,z);
@@ -103,7 +104,8 @@ function rock(x,z,r){
     m.castShadow=true; m.receiveShadow=true; scene.add(m); }
   if(Math.hypot(x,z)<BOUND_R+4) contactBlob(x,z,r*1.9);
   // ÜTKÖZŐ: MINDEN kő mászható-tetőként regisztrál (rá lehet ugrani, ha eléred a tetejét), és átmenni egyiken sem lehet (mob)
-  solidCyl(x, z, r*0.9, {top:GROUND_Y+r*0.78, climb:true, mob:true});
+  // a tető a LÁTHATÓ kő teteje (korábban 0,5-0,7 m-rel alacsonyabb volt: a játékos térdig-derékig a kőben állt)
+  solidCyl(x, z, r*0.95, {top:y+sy*(0.5+ROCK_TOP)-0.06, climb:true, mob:true, ar:(sx+sz)*0.5*0.92});
   return m; }
 const swayers=[];
 const MUSH_STEM=(function(){ const g=new THREE.CylinderGeometry(0.075,0.12,0.44,12,4,true), p=g.attributes.position; for(let i=0;i<p.count;i++){ const y=p.getY(i), t=(y+0.22)/0.44; p.setX(i,p.getX(i)*(1+0.18*Math.sin(t*3.1))+0.03*t*t); p.setZ(i,p.getZ(i)*(1+0.18*Math.sin(t*3.1))); } p.needsUpdate=true; g.translate(0,0.22,0); g.computeVertexNormals(); return g; })();
@@ -130,7 +132,7 @@ function mushroom(x,z,sc,glow){ const g=new THREE.Group(); g.position.set(x,GROU
     _sp.set(Math.cos(a)*r, fallen?0.5:2.4*h, Math.sin(a)*r); _sq.setFromEuler(_se); _ss.set(rand(0.95,1.4),h,rand(0.95,1.4));
     _sm.compose(_sp,_sq,_ss); stoneIM.setMatrixAt(nStone++,_sm); contactBlob(Math.cos(a)*r,Math.sin(a)*r,2.2);
     // ütköző csak az álló köveknek (a ledőltek lapos díszek); cyl a hengeres lábnyomra
-    if(!fallen) solidCyl(Math.cos(a)*r, Math.sin(a)*r, 0.95); }
+    if(!fallen) solidCyl(Math.cos(a)*r, Math.sin(a)*r, 0.95, {ar:0.72, atop:GROUND_Y+4.9*h}); }
   stoneIM.count=nStone; stoneIM.instanceMatrix.needsUpdate=true; scene.add(stoneIM);
   /* ---- folytonos MOHÁS SZIKLAFAL-gyűrű a kövek mögött: nagy vésett sziklák (a moha-tetőt a kő-shader adja) ---- */
   const N_WALL=60, WALLR=BOUND_R+6.0;

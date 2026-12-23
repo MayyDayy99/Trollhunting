@@ -1,17 +1,29 @@
 /* ===================== Troll AI (típus-függő) ===================== */
-// MOZGÁS: troll-vs-troll szétválás — ne torlódjanak/csússzanak egymásba (a "beszorulás" fő oka). Csak LOKÁLIS trollokra (co-opban a szerver végzi).
-function separateMonsters(){
-  for(let i=0;i<monsters.length;i++){ const a=monsters[i]; if(!a.alive||a.dying>0||coopIsRemote(a)) continue; const ar=(a.bodyR||0.5)*0.7;
-    for(let j=i+1;j<monsters.length;j++){ const b=monsters[j]; if(!b.alive||b.dying>0||coopIsRemote(b)) continue; const br=(b.bodyR||0.5)*0.7;
-      const ax=a.g.position, bx=b.g.position, dx=bx.x-ax.x, dz=bx.z-ax.z, minD=ar+br, d2=dx*dx+dz*dz;
-      if(d2<minD*minD && d2>1e-6){ const d=Math.sqrt(d2), push=(minD-d), nx=dx/d, nz=dz/d;
-        const aFix=(a.frozenSolid>0), bFix=(b.frozenSolid>0); if(aFix&&bFix) continue;   // a befagyott troll horgony
-        if(aFix){ bx.x+=nx*push; bx.z+=nz*push; }
-        else if(bFix){ ax.x-=nx*push; ax.z-=nz*push; }
-        else { const h=push*0.5; ax.x-=nx*h; ax.z-=nz*h; bx.x+=nx*h; bx.z+=nz*h; } }
-    }
-  }
-}
+// TESTEK ÉRINTKEZÉSE: a trollok nem csúsznak egymásba, és a játékos sem sétál át rajtuk (korábban a kamera a troll testébe került).
+// A tolás súlyarányos (a kobold félrelökhető, a brute és a főnök szinte fal), a sebessége korlátos, ezért semmi sem ugrik.
+const BODY_K=0.82, SHOVE_TROLL=9, SHOVE_PLAYER=12, PLAYER_MASS=1.6;   // testsugár-szorzó · legnagyobb kitolás (m/s) · a játékos "súlya" (kobold 0,7 … főnök 9)
+const bodyMass=m=>m.frozenSolid>0?50:m.boss?9:[0.7,1.2,3.5][gravWeight(m)];   // a befagyott troll horgony
+const bodyFree=m=>m.alive && !(m.dying>0) && !m.grav && !m.knock && !m.spawnArc;   // lebegtetett / repülő / kipattanó troll nem vesz részt benne
+function shoveTroll(m,dx,dz){ const p=m.g.position, q=(m._us&&m._us.pass>0)?{x:p.x+dx,z:p.z+dz}:pushMob(p.x+dx,p.z+dz,(m.bodyR||0.5)*0.9), mx=q.x-p.x, mz=q.z-p.z;
+  p.x=q.x; p.z=q.z; if(m.lungeBase){ m.lungeBase.x+=mx; m.lungeBase.z+=mz; } }   // ütés közben a kiindulópont is vele megy (a végén nem ugrik vissza)
+function separateMonsters(dt){   // co-opban a szerver végzi
+  const cap=SHOVE_TROLL*dt;
+  for(let i=0;i<monsters.length;i++){ const a=monsters[i]; if(!bodyFree(a)||coopIsRemote(a)) continue; const ar=(a.bodyR||0.5)*BODY_K, am=bodyMass(a);
+    for(let j=i+1;j<monsters.length;j++){ const b=monsters[j]; if(!bodyFree(b)||coopIsRemote(b)) continue;
+      const p=a.g.position, q=b.g.position, minD=ar+(b.bodyR||0.5)*BODY_K; let dx=q.x-p.x, dz=q.z-p.z, d=dx*dx+dz*dz; if(d>=minD*minD) continue;
+      d=Math.sqrt(d); if(d<1e-3){ dx=Math.cos(i*2.4+j); dz=Math.sin(i*2.4+j); d=1e-3; } else { dx/=d; dz/=d; }   // pontosan egymásban: tetszőleges, de állandó irány
+      const bm=bodyMass(b), push=Math.min(minD-d, cap*(am+bm)/Math.max(am,bm)), pa=push*bm/(am+bm), pb=push*am/(am+bm);   // a korlát a súlyarányt nem torzítja
+      if(pa>1e-4) shoveTroll(a,-dx*pa,-dz*pa); if(pb>1e-4) shoveTroll(b,dx*pb,dz*pb); } } }
+// játékos <-> troll: a kamera beállítása ELŐTT fut. Kitérés közben a kicsiket félretolja, a nagyok oldalán lecsúszik (bekerítésből így is ki lehet törni).
+function bumpTrolls(dt){
+  const dash=dashT>0;
+  for(const m of monsters){ if(!bodyFree(m)) continue; const p=m.g.position, lim=PLAYER_R+(m.bodyR||0.6)*0.75;
+    if(player.feet>p.y+(m.headCY||1.9) || p.y>player.feet+1.75) continue;   // fölötte / alatta van
+    let dx=player.pos.x-p.x, dz=player.pos.z-p.z, d=dx*dx+dz*dz; if(d>=lim*lim) continue;
+    d=Math.sqrt(d); if(d<1e-3){ dx=Math.sin(player.yaw); dz=Math.cos(player.yaw); } else { dx/=d; dz/=d; }
+    const w=bodyMass(m), over=lim-d, remote=coopIsRemote(m), k=remote?1:(dash&&w<3?0:w/(w+PLAYER_MASS)), pp=Math.min(over*k,SHOVE_PLAYER*dt), pt=Math.min(over*(1-k),(dash?26:SHOVE_TROLL)*dt);
+    if(pt>1e-4 && !remote) shoveTroll(m,-dx*pt,-dz*pt);
+    if(pp>1e-4){ const side=dash?(dashX*dz-dashZ*dx>=0?1:-1)*over:0; slidePlayer(dx*pp+dz*side, dz*pp-dx*side); } } }
 // ===== TÁMADÁS-PÓZOK: per-típus 3-fázisú (windup -> strike -> recovery) ABSZOLÚT póz az u(0..1) alapján; a lunge-ot a hívó adja =====
 function motionRig(m){
   if(m._motion) return m._motion;
@@ -278,14 +290,34 @@ function tacticalHeading(m,dt,dx,dz,d){
     else if(d>=6 && d<=17){ vx=-dz/d*a.side; vz=dx/d*a.side; } // tiszta rálátásnál tisztán érintőirányú oldalazás (nem csúszik rá a bandMin határra!)
   }
   const len=Math.hypot(vx,vz)||1;a.x=vx/len;a.z=vz/len;
+  detour(a,p,d,(m.bodyR||0.5)*0.9);
   return a;
+}
+// szabad-e az út gyalog: r sugarú test, a (ux,uz) irányban L méteren (csak a trolloknak is tömör, talajszintű testek)
+function walkBlocked(x,z,ux,uz,L,r){
+  for(const s of SOLIDS){ if(!s.mob || s.bottom>=OVERHEAD) continue;
+    if(s.kind==='cyl'){ const ox=s.x-x, oz=s.z-z, R=s.r+r-0.04, u=clamp(ox*ux+oz*uz,0,L), ex=ox-ux*u, ez=oz-uz*u; if(ex*ex+ez*ez<R*R && ox*ux+oz*uz>0) return true; }
+    else { SPAN.lo=0; SPAN.hi=1; const q=r-0.04; if(_slab(x,ux*L,s.minX-q,s.maxX+q) && _slab(z,uz*L,s.minZ-q,s.maxZ+q) && SPAN.hi>0.02) return true; } }
+  return false; }
+// KERÜLÉS: ha az irányban fal van, a legkisebb kitérésű szabad irányba fordul. A választott oldalt megtartja, amíg az egyenes út ki nem nyílik
+// (a hosszú akadályt végigköveti, nem vacillál); ha az az oldal zsákutca, a másikon próbálja. a.dodge: 0 = egyenesen, ±1 = kerül
+const DODGE=[0.45,0.8,1.15,1.5,1.9,2.4];
+function detour(a,p,d,r){
+  const L=Math.min(3.4,Math.max(0.9,d-0.9)), ux=a.x, uz=a.z;
+  if(!walkBlocked(p.x,p.z,ux,uz,a.dodge?Math.min(6,Math.max(0.9,d-0.9)):L,r)){ a.dodge=0; return; }
+  const tryDir=(s,k)=>{ const c=Math.cos(DODGE[k]*s), q=Math.sin(DODGE[k]*s), x=ux*c-uz*q, z=ux*q+uz*c; if(walkBlocked(p.x,p.z,x,z,Math.min(L,2.2),r)) return false; a.x=x; a.z=z; a.dodge=s; return true; };
+  if(a.dodge){ for(const s of [a.dodge,-a.dodge]) for(let k=0;k<DODGE.length;k++) if(tryDir(s,k)) return; }
+  else for(let k=0;k<DODGE.length;k++) if(tryDir(a.side,k) || tryDir(-a.side,k)) return;
+  a.dodge=0;
 }
 // ANTI-BESZORULÁS (második lépés): két tereptárgy közti zugban az oldalazás önmagában nem elég (mérve: 56 trollból 3 végleg elakadt,
 // és így a hullám sem tudott véget érni). 1,5 mp-enként a TÉNYLEGES elmozdulást nézzük: ha elakadt, előbb a másik irányba kerül,
 // másodszorra rövid időre átlép az akadályon. true = most éppen átlép (a hívó kihagyja az ütközést).
 function unstick(m, dt, step){
   const p=m.g.position, u=m._us||(m._us={x:p.x,z:p.z,t:0,want:0,n:0,pass:0});
-  if(u.pass>0){ u.pass-=dt; if(u.pass<=0){ u.x=p.x; u.z=p.z; u.t=0; u.want=0; u.n=0; } return true; }
+  if(u.pass>0){ u.pass-=dt; if(u.pass<=0){ const q=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9);
+      if(Math.hypot(q.x-p.x,q.z-p.z)>0.05 && (u.ext=(u.ext||0)+1)<25){ u.pass=0.1; return true; }   // még benne van: addig megy, amíg teljesen kiér (különben a kitolás egy képkockában ugrana)
+      u.ext=0; u.x=p.x; u.z=p.z; u.t=0; u.want=0; u.n=0; } return true; }
   u.t+=dt; u.want+=step; if(u.t<1.5) return false;
   if(Math.hypot(p.x-u.x,p.z-u.z)<Math.min(0.5,u.want*0.25)){ u.n++; if(u.n>=2) u.pass=1.1; else m._stuckSide=-(m._stuckSide||1); } else u.n=0;
   u.x=p.x; u.z=p.z; u.t=0; u.want=0; return false;
@@ -294,7 +326,7 @@ function unstick(m, dt, step){
 const KNOCK={x:0,z:0,t:0}, KNOCK_T=0.25;
 function knockPlayer(nx,nz,dist){ KNOCK.x=nx*dist; KNOCK.z=nz*dist; KNOCK.t=KNOCK_T; }
 function tickKnock(dt){ if(KNOCK.t<=0) return; const a=KNOCK.t/KNOCK_T; KNOCK.t=Math.max(0,KNOCK.t-dt); const b=KNOCK.t/KNOCK_T, k=a*a-b*b;   // lassuló: a megtett út 1-(t/T)^2
-  player.pos.x+=KNOCK.x*k; player.pos.z+=KNOCK.z*k; }
+  slidePlayer(KNOCK.x*k, KNOCK.z*k); }
 function trollAI(m, dt, t){
   if(!(running && player.alive)) return;
   const T=m.type, p=m.g.position;
@@ -335,11 +367,12 @@ function trollAI(m, dt, t){
   // KÖZELHARC-FELVEZETÉS (minden melee trollra közös): közeledve ARÁNYOSAN emeli a kart/fegyvert
   // (start = 1.9×ütéstáv, teljesen fent = 1.05×ütéstáv), odaérve a windup kimarad (startAtk._preRaise)
   // -> a lesújtás azonnali és természetes. A fegyver mereven a marokban marad, a KAR viszi a mozdulatot.
+  const far=(reach)=>d>reach || (!coop && !tactics.clear && d>1.1);   // fal mögül nem üt: előbb megkerüli
   const raiseAmt=(reach)=>{ const startD=reach*1.9, fullD=reach*1.05;
     const r=Math.max(0,Math.min(1,(startD-d)/(startD-fullD)));
     return m._preRaise=Math.pow(r,0.85); };
   const moveToward=(mult)=>{ const step=m.speed*mult*(m.slowMul||1)*dt; const ox=p.x, oz=p.z;
-    const vx=mult>0&&d>3?tactics.x:dx/d, vz=mult>0&&d>3?tactics.z:dz/d;
+    const tac=mult>0&&(d>3||tactics.dodge), vx=tac?tactics.x:dx/d, vz=tac?tactics.z:dz/d;
     p.x+=vx*step; p.z+=vz*step; if(unstick(m,dt,step)) return; let _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z;   // ELEM: slowMul; + nem megy át fán/kövön (mob solids)
     // ANTI-BESZORULÁS (első lépés): ha az akadály miatt alig haladt, oldalazzon el mellette egy irányba, amíg ki nem szabadul
     if(step>1e-4 && Math.hypot(p.x-ox,p.z-oz) < step*0.4){ m._stuckT=(m._stuckT||0)+dt;
@@ -379,7 +412,7 @@ function trollAI(m, dt, t){
       if(m.dashTimer>0){ m.dashTimer-=dt; }
       else if(d>2.2 && d<12 && m.dashCd<=0){ m.dashTimer=0.4; m.dashCd=rand(1.2,2.0); if(AUD.growl)AUD.growl(); }
       const rushMul = 1.0 + Math.min(0.8, wave*0.04);   // FEJLESZTÉS: hullámmal gyorsuló roham (cap +80%)
-      if(d>1.5 && m.atkPhase<=0){ moveToward((m.dashTimer>0?2.8:1.0)*rushMul*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); walkAnim();
+      if(far(1.5) && m.atkPhase<=0){ moveToward((m.dashTimer>0?2.8:1.0)*rushMul*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); walkAnim();
         const raise=raiseAmt(1.5);
         if(raise>0){ m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-0.7,raise); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.7,raise);
           m.arms.L.rotation.z=0.5*raise; m.arms.R.rotation.z=-0.5*raise; } }   // karmok szétnyitva, ugrásra kész
@@ -388,7 +421,7 @@ function trollAI(m, dt, t){
     }
     case 'brute': {
       const REACH=Math.max(2.3, 1.55*m.scale);
-      if(d>REACH && m.atkPhase<=0){ moveToward(1.0); walkAnim();
+      if(far(REACH) && m.atkPhase<=0){ moveToward(1.0); walkAnim();
         const raise=raiseAmt(REACH);
         if(raise>0){ m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-1.85,raise); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-1.85,raise);
           m.arms.L.rotation.z=0.35*raise; m.arms.R.rotation.z=-0.35*raise;   // mindkét ököl fel, széttartva
@@ -440,7 +473,7 @@ function trollAI(m, dt, t){
     case 'grunt': {
       // ÜTÉSTÁV: kar (~0.78) + bot a fejéig (~0.85) + lunge (0.32) skálázva -> lecsapáskor a bunkó VÉGE pont elér
       const REACH=2.3*m.scale;
-      if(d>REACH && m.atkPhase<=0){ moveToward(1.0); walkAnim();
+      if(far(REACH) && m.atkPhase<=0){ moveToward(1.0); walkAnim();
         const raise=raiseAmt(REACH);   // ~4.4m-nél kezdi, ütéstávhoz érve teljesen fent
         if(raise>0){
           // FŐLEG A KAR emel: magasra, könyökkel KIFELÉ (szemből is tisztán olvasható)
@@ -456,21 +489,22 @@ function trollAI(m, dt, t){
       break;
     }
     case 'shard': {
-      if(d>1.8 && m.atkPhase<=0){ moveToward(1.0); walkAnim();
+      if(far(1.8) && m.atkPhase<=0){ moveToward(1.0); walkAnim();
         const raise=raiseAmt(1.8);
         if(raise>0){ m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.6,raise); m.torso.rotation.z=0.12*raise; } }   // hátrahúzott döfő-kéz
       else meleeAttack('shardJab',0.30,()=>{ m.atkCd=0.8; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); });
       break;
     }
     case 'wisp': { m.rangedTimer=(m.rangedTimer==null?T.rangedCd*rand(0.5,1.0):m.rangedTimer-dt);   // FEJLESZTÉS: távolról jég-lövedék, közelről harap; aura-szorzók
-      if(d<2.2){ meleeAttack('wispBite',0.45,()=>{ m.atkCd=0.9; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }); }
-      else { if(d>T.bandMax){ moveToward(0.9*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); } else if(d<T.bandMin){ moveToward(-0.7); } walkAnim();
+      if(!far(2.2)){ meleeAttack('wispBite',0.45,()=>{ m.atkCd=0.9; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }); }
+      else { if(d>T.bandMax){ moveToward(0.9*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); } else if(d<T.bandMin){ moveToward(-0.7); } else if(!coop && !tactics.clear) moveToward(0.6); walkAnim();   // takarásban oldalra kerül, amíg rá nem lát
+       
         { const raise=raiseAmt(2.2); if(raise>0){ m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-0.35,raise); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.35,raise); m.head.rotation.x=lerp(m.head.rotation.x,-0.25*raise,0.5); } }   // hátrahúzódzó harapás-felvezetés
         if(tactics.clear && m.rangedTimer<=0 && d>=T.bandMin-1 && d<=T.bandMax+3){ m.rangedTimer=T.rangedCd*rand(0.85,1.15); m._castRecoil=1; m.arms.R.rotation.x=-0.7; wispFire(m); } }
       break; }
     default: {
       const REACH=2.2*m.scale;
-      if(d>REACH && m.atkPhase<=0){ moveToward(1.0); walkAnim();
+      if(far(REACH) && m.atkPhase<=0){ moveToward(1.0); walkAnim();
         const raise=raiseAmt(REACH);
         if(raise>0){ m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-1.95,raise); m.arms.R.rotation.z=-0.5*raise;
           m.torso.rotation.x=(T.postureLean||0)-0.22*raise; }

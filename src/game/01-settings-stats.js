@@ -57,6 +57,7 @@ document.documentElement.lang=lang;
 /* SOLIDS ütközés-konstansok — KORÁN deklarálva: a tree()/rock()/buildLandmarks() már
    regisztrál ütközőt, ezért ezeknek a const-oknak előbb kell léteznie (TDZ-elkerülés). */
 const SOLIDS   = [];
+const SHOTS    = [];   // csak nyilat / lövedéket / rálátást fogó alakok (12-camera-collision.js: shotCyl, shotStrip)
 const PLAYER_R = 0.42;   // játékos vízszintes sugara
 const STEP     = 0.55;   // max automatikus fellépés-magasság
 const BOUND_R  = ARENA_R - 1.5; // 32.5 — a látható peremen belül tartja a játékost

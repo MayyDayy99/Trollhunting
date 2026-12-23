@@ -136,7 +136,7 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ monsters, RUN, RUNM, applyUpgr
   get equippedBow(){return equippedBow}, get ownedBows(){return [...ownedBows]}, get spellCd(){return spellCd}, get coop(){return coop}, get running(){return running},
   arrows, makeMonster, disposeMonster, trollAI, update, animateMonster, motionRig, animateDeathJoints, statusAura, fxSteps, emitArrowTrail, elementalImpact, EFX, RP, SMK, coopInterp, coopRemoteById,
   fireVihar, gainUlt, tryDash, setElement, spawnMonster, STATS, SET, get combo(){return combo}, get slowT(){return slowT}, set bossPending(v){bossPending=v}, releaseDraw, startDraw, get charge(){return charge}, get USE_TROLLGEN(){return USE_TROLLGEN}, set USE_TROLLGEN(v){USE_TROLLGEN=v},
-  coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
+  SHOTS, shotR, sweepSolids, SWEEP, sightBlocked, slidePlayer, movePlayerY, ceilingAt, keys, groundAt, resolveMove, clampToBoundary, pushMob, fireArrow, ebombs, wbolts, abolts, spitterFire, shamanCast, coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
   setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
   get bloomOn(){return bloomOn}, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
   ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS,

@@ -118,10 +118,8 @@ function pickExecution(m, head, src, kx){
 }
 // a nyíl irányában van-e 8 m-en belül fa / szikla / fal, amire felszegezhető
 function pinTarget(m, kx){
-  const p=m.g.position, y=p.y+(m.bodyCY||1), l=Math.hypot(kx.dx,kx.dz)||1, dx=kx.dx/l, dz=kx.dz/l;
-  for(let d=0.8; d<8; d+=0.3){ const x=p.x+dx*d, z=p.z+dz*d;
-    for(const s of SOLIDS){ if(s.noArrow||s.iceWall) continue; const bot=s.abot!=null?s.abot:(s.bottom!=null?s.bottom:GROUND_Y), top=s.top!=null?s.top:GROUND_Y+3.6; if(y<bot||y>top-0.3) continue;
-      if(s.kind==='cyl'?((x-s.x)*(x-s.x)+(z-s.z)*(z-s.z)<s.r*s.r):(x>s.minX&&x<s.maxX&&z>s.minZ&&z<s.maxZ)) return (kx.pin={x:p.x+dx*(d-0.35),z:p.z+dz*(d-0.35),d,dx,dz}); } }
+  const p=m.g.position, y=p.y+(m.bodyCY||1), l=Math.hypot(kx.dx,kx.dz)||1, dx=kx.dx/l, dz=kx.dz/l, d=sweepSolids(p.x,y,p.z,p.x+dx*8,y,p.z+dz*8,0)*8, s=SWEEP.s;
+  if(s && !s.iceWall && d>0.6 && y<solidTop(s)-0.3) return (kx.pin={x:p.x+dx*(d-0.28),z:p.z+dz*(d-0.28),d,dx,dz});
   return null;
 }
 function tintCorpse(m, hex, k, emi){ const c=_tc.set(hex).convertSRGBToLinear(), L=((m.gen&&m.gen._mats)||[]).concat(m._batchMats||[]); for(const x of L){ if(x===m.eyeMat||!x.color) continue; x.color.lerp(c,k); if(x.emissive && emi!=null){ x.emissive.copy(c); x.emissiveIntensity=emi; } } }

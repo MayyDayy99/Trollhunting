@@ -24,6 +24,7 @@ function fireArrow(charge, yawOff){
   const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
   if(yawOff){ const _c=Math.cos(yawOff), _s=Math.sin(yawOff), _fx=fwd.x, _fz=fwd.z; fwd.x=_fx*_c-_fz*_s; fwd.z=_fx*_s+_fz*_c; fwd.normalize(); }   // FEJLESZTÉS: Megosztott Lövés — vízszintes szórás-szög
   const start=camera.position.clone().addScaledVector(fwd,0.6); start.y-=0.05;
+  { const c=camera.position, t=sweepSolids(c.x,c.y,c.z,start.x,start.y,start.z,0); if(t<1) start.lerpVectors(c,start,Math.max(0,t-0.03)); }   // falhoz simulva sem lehet átlőni rajta
   a.g.position.copy(start); a.prev.copy(start);
   const speed=(22+charge*30)*(perfectShot?1.12:1);
   a.vel.copy(fwd).multiplyScalar(speed);
@@ -58,7 +59,22 @@ function findRicochetTarget(a, fx, fy, fz){   // FEJLESZTÉS: legközelebbi ÉL�
   return best;
 }
 function orientArrow(a){
-  _orientLook.copy(a.g.position).add(a.vel);   // FPS: nincs per-nyíl/per-frame Vector3 allokáció
+  _orientLook.copy(a.g.position).sub(a.vel);   // a modell hegye -Z felé áll, a lookAt viszont a +Z-t fordítja a célra: hátrafelé nézetjük (eddig tollal előre repült)
   a.g.lookAt(_orientLook);
 }
-
+/* a nyíl megtett szakaszán mi jön ELŐBB: troll, tömör test vagy a talaj (AH.kind: '' | 'troll' | 'solid' | 'ground'; AH.t: 0..1) */
+const ARROW_TIP=0.54, AH={kind:'',t:1,m:null,s:null,head:false,mul:1};   // ARROW_TIP: a nyíl közepétől a hegyéig
+function arrowSweep(a){
+  const P=a.prev, Q=a.g.position, dx=Q.x-P.x, dy=Q.y-P.y, dz=Q.z-P.z, gy=GROUND_Y+0.02;
+  AH.t=sweepSolids(P.x,P.y,P.z,Q.x,Q.y,Q.z,0); AH.s=SWEEP.s; AH.kind=AH.s?'solid':''; AH.m=null; AH.head=false; AH.mul=1;
+  if(Q.y<=gy){ const t=dy<-1e-6?clamp((gy-P.y)/dy,0,1):0; if(t<=AH.t){ AH.t=t; AH.kind='ground'; AH.s=null; } }
+  for(const m of monsters){ if(!m.alive || a.hitSet.has(m)) continue;   // pierce/ricochet: ugyanazt a trollt sose kétszer egy repülésben
+    const p=m.g.position; let head=false, mul=1, t=segSphere(P,dx,dy,dz,p.x,p.y+m.headCY,p.z,m.headR);
+    if(t<=1){ head=true; mul=2; }                                                                      // FEJ ×2
+    else { t=segSphere(P,dx,dy,dz,p.x,p.y+m.bodyCY,p.z,m.bodyR);                                       // TÖRZS ×1
+      if(t>1){ t=segSphere(P,dx,dy,dz,p.x,p.y+m.bodyCY*0.42,p.z,m.bodyR*0.72); mul=0.6; } }            // LÁB ×0.6
+    if(t<=1 && t<=AH.t && !(AH.m && t===AH.t)){ AH.t=t; AH.kind='troll'; AH.m=m; AH.s=null; AH.head=head; AH.mul=mul; } }
+  return AH;
+}
+// a becsapódás pontjára tett nyíl: a hegye 'depth' mélyen a felületben, a szára és a tolla kint
+function plantArrow(a,depth){ const l=a.vel.length()||1; a.g.position.addScaledVector(a.vel,-(ARROW_TIP-depth)/l); a.stuck=true; a.life=0; }

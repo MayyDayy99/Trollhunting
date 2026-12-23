@@ -19,24 +19,14 @@ function update(dt,t){
     if(padMX||padMY){ mx+=fwd.x*padMY + right.x*padMX; mz+=fwd.z*padMY + right.z*padMX; }   // TURBÓ: kontroller bal kar
     const len=Math.hypot(mx,mz); if(len>0){ mx/=len; mz/=len; }
     moveInX=mx; moveInZ=mz; sprintNow=sprinting && len>0 && player.onGround && dashT<=0;
-    if(dashT>0){ dashT-=dt; player.pos.x+=dashX*DASH_SPEED*dt; player.pos.z+=dashZ*DASH_SPEED*dt; }   // TURBÓ: kitérés-csúszás (felülírja a járást)
-    else if(len>0){ player.pos.x+=mx*sp*dt; player.pos.z+=mz*sp*dt; }
+    if(dashT>0){ const st=Math.min(dt,dashT); dashT-=dt; slidePlayer(dashX*DASH_SPEED*st, dashZ*DASH_SPEED*st); }   // TURBÓ: kitérés-csúszás (felülírja a járást); a hossza nem függ a képkockaszámtól
+    else slidePlayer(mx*(len>0?sp*dt:0), mz*(len>0?sp*dt:0));   // akkor is fut, ha állsz: a beragadt / peremen túli állapot is feloldódik
     { const strafe=len>0?(mx*right.x+mz*right.z):0; camRoll=lerp(camRoll, -strafe*0.022 - (dashT>0?(dashX*right.x+dashZ*right.z)*0.05:0), Math.min(1,dt*9)); }   // oldalazás-dőlés
     fovTarget=FOV_BASE + (sprinting&&len>0?5:0) - ((drawing&&charge>0.45)?Math.min(1,(charge-0.45)/0.55)*11:0);   // futás: tágul · célzás: szűkül (zoom)
     tickKnock(dt);   // Kőbunkó-csapás hátralökése
-    // szilárd ütközés (tömör akadályok kitolása) + aréna-perem — MINDIG fut, hogy a
-    // beragadt/peremen-túli állapot is feloldódjon (nem csak mozgáskor)
-    { const r=resolveMove(player.pos.x, player.pos.z, player.feet); player.pos.x=r.x; player.pos.z=r.z; }
-    clampToBoundary();
-    // ugrás + gravitáció + ráállás a megmászható objektumokra
-    if((keys[' ']||mobileJump||padJump) && player.onGround && player.jumpReady){ player.vy=JUMP_V; player.onGround=false; player.jumpReady=false; }
-    if(!keys[' ']&&!mobileJump&&!padJump) player.jumpReady=true;
-    const wasGround=player.onGround, vyIn=player.vy;
-    player.vy-=GRAV*dt; player.feet+=player.vy*dt;
-    const support=groundAt(player.pos.x, player.pos.z, player.feet);
-    if(wasGround && support>player.feet){ player.feet=lerp(player.feet, support, Math.min(1,dt*12)); if(support-player.feet<0.02) player.feet=support; player.vy=0; player.onGround=true; }
-    else if(player.feet<=support){ player.feet=support; player.vy=0; player.onGround=true; if(!wasGround && vyIn<-5){ landDip=Math.min(0.22,-vyIn*0.014); if(vyIn<-9){ shake=Math.max(shake,0.12); if(AUD.tap) AUD.tap(); } } }   // TURBÓ: földet érés -> kamera-rogyás
-    else player.onGround=false;
+    bumpTrolls(dt);  // a trollok teste tömör: nem lehet átsétálni rajtuk
+    { const fell=movePlayerY(dt, !!(keys[' ']||mobileJump||padJump));   // ugrás, esés, lépcső, mennyezet (12-camera-collision.js)
+      if(fell<-5){ landDip=Math.min(0.22,-fell*0.014); if(fell<-9){ shake=Math.max(shake,0.12); if(AUD.tap) AUD.tap(); } } }   // TURBÓ: földet érés -> kamera-rogyás
     if(landDip>0.001) landDip*=Math.pow(0.0008,dt); else landDip=0;
     const travelled=Math.hypot(player.pos.x-oldX,player.pos.z-oldZ);
     if(player.onGround && dashT<=0) stepPhase+=Math.min(travelled,sp*dt*1.2)*(sprinting?1.45:1.75);
@@ -191,41 +181,26 @@ function update(dt,t){
   if(running) for(const a of arrows){ if(!a.active) continue; try {
     if(a.stuck){ a.life+=dt; if(a.life>3){ a.active=false; a.g.visible=false; } continue; }
     a.prev.copy(a.g.position);
-    a.vel.y-=GRAV*(a.gravK!=null?a.gravK:1)*dt;   // FEJLESZTÉS: húzás-plafon -> laposabb ív túlfeszítésnél
-    a.g.position.addScaledVector(a.vel,dt);
-    orientArrow(a);
+    { const gk=GRAV*(a.gravK!=null?a.gravK:1);   // FEJLESZTÉS: húzás-plafon -> laposabb ív túlfeszítésnél
+      a.g.position.addScaledVector(a.vel,dt); a.g.position.y-=0.5*gk*dt*dt; a.vel.y-=gk*dt; }   // pontos parabola: 20 és 144 FPS-nél is ugyanoda csapódik
     a.life+=dt;
+    const H=arrowSweep(a);   // a teljes megtett szakasz első akadálya (14-arrows.js)
+    if(H.kind) a.g.position.lerpVectors(a.prev,a.g.position,H.t);
+    orientArrow(a);
     emitArrowTrail(a,dt);   // ELEM: element-colored flight trail
-    // talaj
-    if(a.g.position.y<=GROUND_Y+0.02){ a.g.position.y=GROUND_Y+0.02; a.stuck=true; a.life=0;
-      arrowThud(a.g.position.x,GROUND_Y+0.08,a.g.position.z,a.vel.x,a.vel.z);
-      if(a.el!=='base'){ const sx=a.g.position.x, sz=a.g.position.z;   // földbe állt ELEMI nyíl: FÉL sugarú területi sebzés
-        if(a.el==='poison') poisonPool(sx,GROUND_Y+0.1,sz,splashR('poison')*0.5*RUNM.elemRadiusMul);   // méregtócsa = a fél sugarú sebző terület
-        if(coop) coop.send({t:'splash_at', x:sx, z:sz, el:a.el, dmg:a.dmg, charge:a.charge});
-        else elementalSplashAt(sx, sz, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); }   // FEJLESZTÉS: Robbanó Szív sugár-szorzó
+    // TALAJ vagy TÖMÖR TEST (fa/kő/építmény): a nyíl beleáll, nem fúr át
+    if(H.kind==='ground' || H.kind==='solid'){ const x=a.g.position.x, z=a.g.position.z, y=H.kind==='ground'?GROUND_Y+0.1:a.g.position.y, s=H.s;
+      arrowThud(x,y,z,a.vel.x,a.vel.z); plantArrow(a, s?0.13:0.17);
+      if(s && s.iceWall){ if(a.el==='fire' && !coop) ICEWALL.burst(s.iceWall, s.slot, a.dmg);   // JÉGFAL: tűz-nyíl -> végigfutó gőzrobbanás
+        else VFX.spray(x,y,z,6,[0xffffff,0xbfe9ff],5,{up:-0.2,life:0.35,grav:10,w:0.02,len:0.03}); }
+      if(a.el==='poison') poisonPool(x,y,z,splashR('poison')*0.5*RUNM.elemRadiusMul);   // méregtócsa = a fél sugarú sebző terület
+      if(a.el!=='base'){   // beleállt ELEMI nyíl: FÉL sugarú területi sebzés (FEJLESZTÉS: Robbanó Szív sugár-szorzó; co-op: a szerver birtokolja)
+        if(coop) coop.send({t:'splash_at', x, z, el:a.el, dmg:a.dmg, charge:a.charge});
+        else elementalSplashAt(x, z, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); }
       continue; }
-    // SZILÁRD TEST (fa/kő/építmény): a nyíl beleáll, nem fúr át. A magas fedélzet/híd ALATT (y<bottom) elrepül.
-    { const ax=a.g.position.x, ay=a.g.position.y, az=a.g.position.z; let solidHit=false;
-      for(const s of SOLIDS){ if(s.noArrow) continue; const bot=(s.abot!=null?s.abot:(s.bottom!=null?s.bottom:GROUND_Y)), topH=(s.top!=null?s.top:GROUND_Y+3.6);
-        if(ay<bot || ay>topH) continue;
-        if(s.kind==='cyl'){ const ddx=ax-s.x, ddz=az-s.z; if(ddx*ddx+ddz*ddz < s.r*s.r){ solidHit=s; break; } }
-        else if(ax>s.minX && ax<s.maxX && az>s.minZ && az<s.maxZ){ solidHit=s; break; } }
-      if(solidHit){ arrowThud(ax,ay,az,a.vel.x,a.vel.z); a.stuck=true; a.life=0; a.vel.set(0,0,0);
-        if(solidHit.iceWall){ if(a.el==='fire' && !coop) ICEWALL.burst(solidHit.iceWall, solidHit.slot, a.dmg);   // JÉGFAL: tűz-nyíl -> végigfutó gőzrobbanás
-          else VFX.spray(ax,ay,az,6,[0xffffff,0xbfe9ff],5,{up:-0.2,life:0.35,grav:10,w:0.02,len:0.03}); }
-        if(a.el==='poison') poisonPool(ax,ay,az,splashR('poison')*0.5*RUNM.elemRadiusMul);   // a tócsa a fa/kő tövében, a talajon
-        if(a.el!=='base'){ if(coop) coop.send({t:'splash_at', x:ax, z:az, el:a.el, dmg:a.dmg, charge:a.charge}); else elementalSplashAt(ax, az, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); }   // FEJLESZTÉS: Robbanó Szív (SP; co-op sugarat a szerver birtokolja)
-        continue; } }
-    // szörny-találat (szakasz vs gömb, hogy ne fúrjon át)
-    let hit=null, head=false, dmgMul=1;
-    for(const m of monsters){ if(!m.alive) continue; if(a.hitSet.has(m)) continue;   // FEJLESZTÉS: pierce/ricochet — ugyanazt a trollt sose kétszer egy repülésben
-      const c=tmp.set(m.g.position.x, m.g.position.y+m.headCY, m.g.position.z);
-      if(segDist(a.prev,a.g.position,c)<m.headR){ hit=m; head=true; dmgMul=2; break; }       // FEJ ×2
-      c.set(m.g.position.x, m.g.position.y+m.bodyCY, m.g.position.z);
-      if(segDist(a.prev,a.g.position,c)<m.bodyR){ hit=m; dmgMul=1; break; }                   // TÖRZS ×1
-      c.set(m.g.position.x, m.g.position.y+m.bodyCY*0.42, m.g.position.z);
-      if(segDist(a.prev,a.g.position,c)<m.bodyR*0.72){ hit=m; dmgMul=0.6; break; }             // LÁB ×0.6 (alacsonyabb, kisebb gömb, kevesebb sebzés)
-    }
+    // szörny-találat: a becsapódás a testfelszín alatt van egy kicsivel (ott marad a beleállt nyíl)
+    const hit=H.kind==='troll'?H.m:null, head=H.head, dmgMul=H.mul;
+    if(hit) a.g.position.addScaledVector(a.vel, Math.min(0.24,(head?hit.headR:hit.bodyR)*0.4)/(a.vel.length()||1));
     if(hit){ let dmg=a.dmg*dmgMul;
       // TROLLGEN: a nyíl BELEÁLL a trollba (a legközelebbi csonthoz kötve, vele mozog a halálig). Vizuál-only -> SP és co-op egyaránt.
       if(hit.gen && window.TrollGen && (hit.gen.stuckArrows||[]).length<8){ try{ TrollGen.stickArrow(hit.gen, a.g.position, a.vel, a.el); }catch(_e){} }
@@ -378,7 +353,7 @@ function update(dt,t){
     updateHpBar(m, dt);   // fej fölötti élet-csík: billboard + szín + sebzés-linger
     } catch(_e){ if(!window.__loopErr){ window.__loopErr=String((_e&&_e.stack)||_e); console.error('[update monster-loop caught — game continues; please report this]', _e); } }
   }
-  if(running) separateMonsters();   // troll-vs-troll szétválás (a torlódás/beszorulás ellen)
+  if(running) separateMonsters(dt);   // troll-vs-troll szétválás (a torlódás/beszorulás ellen)
   if(running) updateGravHand(dt);   // GRAVITÁCIÓS KÉZ: lebegtetés / döngölés / ellökés a mozgás UTÁN (az AI ne írja felül a magasságot)
   for(const m of monsters) if(m.gen && m.gen.chain) tickFlail(m,dt);   // láncos buzogány: a golyó ingája a kész póz után
 

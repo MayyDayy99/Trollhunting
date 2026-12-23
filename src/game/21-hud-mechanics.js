@@ -51,7 +51,7 @@ function comboOnKill(headshot){
 function comboReset(){ combo=0; comboT=0; comboMult=1; comboEl.classList.remove('on','bump'); }
 
 /* --- KITÉRÉS: gyors csúszás a mozgás irányába (álló helyzetből hátra), közben rövid sérthetetlenség --- */
-const DASH_CD=1.8, DASH_T=0.17, DASH_SPEED=25;
+const DASH_CD=1.8, DASH_T=0.18, DASH_SPEED=25;
 let dashT=0, dashCd=0, dashX=0, dashZ=0, dashFxK=0, moveInX=0, moveInZ=0;
 function tryDash(){
   if(!running||!player.alive||dashCd>0||dashT>0) return;

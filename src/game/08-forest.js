@@ -37,12 +37,22 @@ const KEEP_CLEAR = [
 ];
 function zoneFree(x,z,pad){ if(inCaveFoot(x,z,(pad||0)+0.8)) return false; for(const c of KEEP_CLEAR){ if(Math.hypot(x-c[0],z-c[1]) < c[2]+(pad||0)) return false; } return true; }
 
-// --- KÖZÉPSŐ LANDMARKOK ütközői (a buildLandmarks() vizuáljaihoz illesztve) ---
-solidCyl(11.55, 7.90, 1.5);                 // oldWell kőperem
-solidCyl(-7.3, 8.2, 1.0);                   // cairnShrine alap
-for(let i=0;i<6;i++) solidCyl(-18.69+i*1.216, 4.89+i*1.408, 0.95, {mob:true});   // fallenTree: a törzs valódi, ~49°-os vonalán (a régi, tengely-párhuzamos doboz láthatatlan falként állt a rönk mellett)
-solidCyl(-15.9, -15.2, 1.3);                // brokenPillars #1 oszlop-csokor
-solidCyl(3.7, -19.6, 1.3);                  // brokenPillars #2
+// --- HERO-TÁRGYAK TESTEI: a modellek vízszintes és függőleges metszeteiből kimért alak (a régi, kézzel becsült hengerek 1-2 m-rel
+// mellettük álltak: a ledőlt fa mellett láthatatlan fal volt, a romok két szélső oszlopán pedig át lehetett sétálni). Mindet kikerülik a trollok is.
+{ const cyl=(x,z,r,ar,top)=>solidCyl(x,z,r,{mob:true,ar,atop:GROUND_Y+top}), low=(x,z,r,top)=>solidCyl(x,z,r,{mob:true,climb:true,top:GROUND_Y+top});   // cyl: magas fal · low: fel lehet ugrani rá
+  // régi kút: káva + két oszlop + ferde zsindelytető
+  solidCyl(11.55,7.9,1.22,{mob:true,noArrow:true}); shotCyl(11.55,7.9,1.12,0,0.95); shotCyl(12.15,7.1,0.11,0.9,2.2); shotCyl(11.35,8.8,0.11,0.9,2.2); shotStrip(11.8,7.95,-0.42,0.907,1.25,0.95,2.12,2.68);
+  // kőhalom-szentély
+  solidCyl(-7.3,8.2,0.66,{mob:true,noArrow:true}); shotCyl(-7.3,8.2,0.32,0,1.45); shotCyl(-7.4,8.35,0.62,0,0.42);
+  // 1. rom: három oszlop + ledőlt dob
+  cyl(-17.67,-14.95,0.52,0.42,2.4); cyl(-16.27,-14.4,0.66,0.52,4.35); cyl(-14.95,-13.6,0.56,0.46,3.4); low(-15.4,-14.2,0.45,0.72);
+  for(const p of [[-16.5,-16.55],[-15.95,-16.3],[-15.35,-16.05],[-14.8,-15.8]]) low(p[0],p[1],0.44,0.78);
+  // 2. rom: három oszlop + hosszú, ledőlt törzs
+  cyl(3.39,-21.35,0.50,0.40,2.35); cyl(2.93,-19.95,0.60,0.50,4.35); cyl(2.33,-18.5,0.60,0.50,3.42); low(3.4,-19.6,0.45,0.48);
+  for(const p of [[4.88,-20.3],[4.72,-19.8],[4.5,-19.3],[4.28,-18.8]]) low(p[0],p[1],0.44,0.76);
+  // óriás ledőlt fa: ~3 m vastag törzs, a végén gyökérlabda (a tetejére csak felülről lehet ráesni)
+  for(const p of [[-17.1,4.4,0.75],[-16.4,5.4,1.1],[-15.6,6.35,1.25],[-14.9,7.35,1.3],[-14.2,8.3,1.35],[-13.4,9.25,1.45],[-12.75,10.25,1.7]])
+    solidCyl(p[0],p[1],p[2],{mob:true,climb:true,top:GROUND_Y+2.95,ar:p[2]*0.96}); }
 
 // --- FA-LIGETEK a tisztás peremén (klaszteres, természetes csoportok) ---
 const GROVES = [ [0.4,46],[1.25,48],[2.05,44],[3.0,49],[3.85,45],[4.7,47],[5.5,44],[6.0,48],

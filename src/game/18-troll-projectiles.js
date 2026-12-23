@@ -340,11 +340,11 @@ function wispFire(m){ const b=wbolts.find(x=>!x.active)||wbolts[0]; const p=m.g.
   const dx=player.pos.x-sx, dz=player.pos.z-sz, dist=Math.hypot(dx,dz); const T=clamp(dist/10,0.6,1.8);
   const vy=(((player.pos.y-0.4)-sy)+0.5*GRAV*T*T)/T; b.g.position.set(sx,sy,sz); b.prev.set(sx,sy,sz); b.vel.set(dx/T,vy,dz/T);
   b.dmg=(TROLL_TYPES.wisp.castDmg0||8)+wave*0.4; b.life=0; b.active=true; b.g.visible=true; sparks.burst(sx,sy,sz,8,0x9becff,4,0.4); }
-function updateWbolts(dt){ for(const b of wbolts){ if(!b.active) continue; b.prev.copy(b.g.position); b.vel.y-=GRAV*dt; b.g.position.addScaledVector(b.vel,dt); b.g.rotation.x+=b.spin*dt; b.life+=dt; const bp=b.g.position;
+function updateWbolts(dt){ for(const b of wbolts){ if(!b.active) continue; const kind=flyShot(b,dt,GRAV,0.9,0.2,1.9), bp=b.g.position; b.g.rotation.x+=b.spin*dt;
   if(fxSteps(b,'_tr',dt,40)) VFX.streak(bp.x,bp.y,bp.z, -b.vel.x*0.12+rand(-0.6,0.6),-b.vel.y*0.12+rand(-0.6,0.6),-b.vel.z*0.12+rand(-0.6,0.6), 0x6fd0ff, rand(0.22,0.4),1.5,1,0.03,0.10);   // jeges csóva
-  if(player.alive && Math.hypot(bp.x-player.pos.x,bp.z-player.pos.z)<1.1 && bp.y<player.pos.y+0.2 && bp.y>player.pos.y-2.0){ b.active=false; b.g.visible=false; damagePlayerFrom(b, b.dmg); EFX.flash(bp.x,bp.y,bp.z,0x9fd0ff,0.4,1.6,0.22); continue; }
-  if(bp.y<=GROUND_Y+0.1){ b.active=false; b.g.visible=false; EFX.flash(bp.x,GROUND_Y+0.2,bp.z,0x9becff,0.3,1.4,0.2); sparks.burst(bp.x,GROUND_Y+0.1,bp.z,8,0x9becff,4,0.4); continue; }
-  if(b.life>4){ b.active=false; b.g.visible=false; } } }
+  if(kind==='player'){ damagePlayerFrom(b, b.dmg); EFX.flash(bp.x,bp.y,bp.z,0x9fd0ff,0.4,1.6,0.22); }
+  else if(kind){ EFX.flash(bp.x,bp.y+0.1,bp.z,0x9becff,0.3,1.4,0.2); sparks.burst(bp.x,bp.y,bp.z,8,0x9becff,4,0.4); }
+  if(kind || b.life>4){ b.active=false; b.g.visible=false; } } }
 function spitterFire(m, spread){
   const b=ebombs.find(x=>!x.active) || ebombs[0];
   const p=m.g.position, sx=p.x, sy=p.y+m.bodyCY*0.9, sz=p.z;
@@ -359,16 +359,11 @@ function spitterFire(m, spread){
 }
 function updateBombs(dt){
   for(const b of ebombs){ if(!b.active) continue;
-    b.prev.copy(b.g.position); b.vel.y-=GRAV*dt; b.g.position.addScaledVector(b.vel,dt);
-    b.g.rotation.x+=b.spin*dt; b.g.rotation.y+=b.spin*0.7*dt; b.life+=dt;
-    const bp=b.g.position;
-    if(player.alive){ const ddx=bp.x-player.pos.x, ddz=bp.z-player.pos.z;
-      if(Math.hypot(ddx,ddz)<0.7 && bp.y<player.pos.y+0.4 && bp.y>player.pos.y-1.6){
-        damagePlayerFrom(b, b.dmg); gore.burst(bp.x,bp.y,bp.z,16,0x6b8f3a,5,0.5); gore.burst(bp.x,bp.y,bp.z,6,0x2c4636,4,0.3);
-        b.active=false; b.g.visible=false; continue; } }
-    if(bp.y<=GROUND_Y+0.12){ gore.burst(bp.x,GROUND_Y+0.1,bp.z,14,0x6b8f3a,4,0.4);
-      if(player.alive && Math.hypot(bp.x-player.pos.x,bp.z-player.pos.z)<1.3) damagePlayer(b.dmg*0.5);
-      b.active=false; b.g.visible=false; continue; }
+    const kind=flyShot(b,dt,GRAV,0.7,0.4,1.6), bp=b.g.position; b.g.rotation.x+=b.spin*dt; b.g.rotation.y+=b.spin*0.7*dt;
+    if(kind==='player'){ damagePlayerFrom(b, b.dmg); gore.burst(bp.x,bp.y,bp.z,16,0x6b8f3a,5,0.5); gore.burst(bp.x,bp.y,bp.z,6,0x2c4636,4,0.3); }
+    else if(kind){ gore.burst(bp.x,bp.y,bp.z,14,0x6b8f3a,4,0.4);
+      if(kind==='ground' && player.alive && player.feet<GROUND_Y+1.2 && Math.hypot(bp.x-player.pos.x,bp.z-player.pos.z)<1.3) damagePlayer(b.dmg*0.5); }   // a fröccsenés a földön állót éri el
+    if(kind){ b.active=false; b.g.visible=false; continue; }
     if(b.life>5){ b.active=false; b.g.visible=false; }
   }
 }
@@ -391,10 +386,10 @@ function shamanCast(m){ const b=abolts.find(x=>!x.active)||abolts[0];
 function updateAbolts(dt){ for(const b of abolts){ if(!b.active) continue;
     if(player.alive){ const dx=player.pos.x-b.g.position.x, dy=(player.pos.y-0.3)-b.g.position.y, dz=player.pos.z-b.g.position.z, d=Math.hypot(dx,dy,dz)||1, SPD=9.5, k=Math.min(1,dt*1.6);
       b.vel.x=lerp(b.vel.x,dx/d*SPD,k); b.vel.y=lerp(b.vel.y,dy/d*SPD,k); b.vel.z=lerp(b.vel.z,dz/d*SPD,k); }
-    b.g.position.addScaledVector(b.vel,dt); b.g.rotation.y+=dt*6; b.g.rotation.x+=dt*4; b.life+=dt; const bp=b.g.position;
-    if(player.alive && Math.hypot(bp.x-player.pos.x,bp.z-player.pos.z)<0.85 && Math.abs(bp.y-(player.pos.y-0.4))<1.5){
-      damagePlayerFrom(b, b.dmg); applyWither(TROLL_TYPES.shaman.witherDur); EFX.flash(bp.x,bp.y,bp.z,0x6fe0ff,0.6,2.0,0.3); b.active=false; b.g.visible=false; continue; }
-    if(bp.y<=GROUND_Y+0.1 || b.life>4){ b.active=false; b.g.visible=false; } } }
+    const kind=flyShot(b,dt,0,0.8,1.1,1.9), bp=b.g.position; b.g.rotation.y+=dt*6; b.g.rotation.x+=dt*4;
+    if(kind==='player'){ damagePlayerFrom(b, b.dmg); applyWither(TROLL_TYPES.shaman.witherDur); EFX.flash(bp.x,bp.y,bp.z,0x6fe0ff,0.6,2.0,0.3); }
+    else if(kind==='solid'){ EFX.flash(bp.x,bp.y,bp.z,0x6fe0ff,0.35,1.4,0.2); sparks.burst(bp.x,bp.y,bp.z,8,0x6fe0ff,4,0.4); }   // a fa felfogta: van fedezék
+    if(kind || b.life>4){ b.active=false; b.g.visible=false; } } }
 function resetAbolts(){ for(const b of abolts){ b.active=false; b.g.visible=false; } }
 // HEX gyengítő-nyaláb: egy közös cső (SP-ben egy aktív tether), kamera-tér additív
 const beamTube=(function(){ const g=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1,7), new THREE.MeshBasicMaterial({color:0x36c5ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false})); g.visible=false; g.renderOrder=900; g.frustumCulled=false; scene.add(g); enableBloom(g); return g; })();

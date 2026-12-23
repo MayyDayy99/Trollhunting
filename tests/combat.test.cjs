@@ -32,7 +32,7 @@ function harness() {
     VFX: new Proxy({ PAL: {} }, { get: (t, k) => (k in t ? t[k] : () => null) }),
     FIREBURST: { spawn() {}, update() {}, reset() {} },   // the Blender flipbooks are presentation-only too
     POISONPOOL: { spawn() {}, update() {}, reset() {} }, poisonPool() {}, POISONCLOUD: { spawn() {}, update() {}, reset() {} }, POISONSKULL: { spawn() {}, update() {}, reset() {} }, DUSTPOOF: { spawn() {}, update() {}, reset() {} }, ZAPBURST: { spawn() {}, update() {}, reset() {} },
-    GROUND_Y: 0, SLAM_R: 9, SOLIDS: [], monsters: [], coop: false,
+    GROUND_Y: 0, SLAM_R: 9, SOLIDS: [], SHOTS: [], monsters: [], coop: false,
     player: { pos: new Vec(0, 1.7, 0), feet: 0, alive: true, witherT: 0 },
     camera: { position: new Vec(0, 1.7, 0), getWorldDirection: v => v.set(0, -0.1, -1) },
     STATUS_CFG: { fire: {}, poison: {} }, currentElement: 'fire', perfectShot: false,
@@ -54,6 +54,7 @@ function harness() {
     castBaseSpell: () => { ctx.baseCasts++; return true; }, baseCasts: 0,
     cataReady: () => ctx.cataReadyFlag, cataReadyFlag: false, castCataclysm(el) { ctx.cataCasts.push(el); }, cataCasts: [],
   });
+  vm.runInContext(between('const solidTop=', '/* ---- sepert ütközés vége ---- */'), ctx);
   vm.runInContext(between('let running=false, wave=0', 'function sightBlocked('), ctx);
   vm.runInContext(between('function sightBlocked(', 'function startWave('), ctx);
   vm.runInContext(between('const playerMotion=', 'function updateTurboHud('), ctx);

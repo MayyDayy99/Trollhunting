@@ -68,7 +68,7 @@ const hearthLight=new THREE.PointLight(0xff9448, 0.9, 36, 2); hearthLight.positi
     glow.scale.setScalar(2.6); glow.position.y=1.7; g.add(glow); enableBloom(glow);
     const pool=new THREE.Mesh(new THREE.CircleGeometry(5.2,24), new THREE.MeshBasicMaterial({map:GLOW,color:0xff8a3c,transparent:true,opacity:0.2,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
     pool.rotation.x=-Math.PI/2; pool.position.y=0.035; pool.layers.set(NOBLOOM_LAYER); g.add(pool);
-    scene.add(g); solidCyl(x,z,0.5,{mob:true}); braziers.push({x,z,fl,glow,pool,ph:rand(0,6.28),emb:rand(0,0.3)}); }
+    scene.add(g); solidCyl(x,z,0.5,{mob:true,ar:0.42,atop:GROUND_Y+1.28}); braziers.push({x,z,fl,glow,pool,ph:rand(0,6.28),emb:rand(0,0.3)}); }
 })();
 
 /* --- rúna-kör az oltáron: forgó, lélegző cián pecsét (a VIHAR töltöttségével erősödik) --- */
