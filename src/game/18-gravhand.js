@@ -9,6 +9,7 @@
       amelyik egy másik trollnak repül, azt is meglöki (tűz-/méregzónába lökve megkapja az elemet)
    A kéz Blenderben modellezett, riggelt GLB (tools/vfx/left_hand.*). Ugyanaz a modell ×7 méretben, áttetsző
    VARÁZSKÉZKÉNT a célpontnál is megjelenik, és ugyanazt a mozdulatot végzi. Co-op alatt a régi közelharc marad. */
+/* KIAD: GHAND, gravWeight, GRAVHAND, gravStrike, updateGravHand, resetGravHand */
 I18N.hu.tac.grav={lift:'FELEMELÉS',slam:'DÖNGÖLÉS!',push:'ELLÖKÉS!'};
 I18N.en.tac.grav={lift:'LIFT',slam:'SLAM!',push:'PUSH!'};
 const GRAV_WIN=1.6, GRAV_COL=0xa98cff;
@@ -46,7 +47,7 @@ const GRAVHAND=(function(){
     if(H.actions.Idle){ H.actions.Idle.play(); H.cur=H.actions.Idle; }
   }
   const ready=(!url || !THREE.GLTFLoader) ? Promise.resolve() : Promise.all([0,1].map(i=>new Promise(res=>{
-    new THREE.GLTFLoader().load(url, gltf=>{ try{ setup(gltf, i===1); }catch(_e){} res(); }, undefined, ()=>res()); })));
+    new THREE.GLTFLoader().load(url, gltf=>{ try{ setup(gltf, i===1); }catch(e){ logErr('mágikus kéz',e); } res(); }, undefined, e=>{ logErr('mágikus kéz',e); res(); }); })));
   view.root.position.copy(VIEW_HIDE); view.root.rotation.set(0.32,-0.32,0.12);   // ujjak előre, kicsit felfelé és a kép közepe felé
   function play(H, name){ const a=H.actions[name]; if(!a) return; if(H.cur && H.cur!==a) H.cur.fadeOut(0.06); a.reset().fadeIn(0.05).play(); H.cur=a; }
   // nézet-kéz: becsúszik a kép bal aljára, elvégzi a mozdulatot, kicsit kitart, majd visszacsúszik
@@ -72,7 +73,7 @@ const GRAVHAND=(function(){
   function warm(){ view.root.visible=true; ghost.root.visible=true; ghostMat.opacity=0.4; ghostRune.opacity=0.8; ghost.root.position.set(120,GROUND_Y+1,124); }
   return { ready, gesture, spectral, update, reset, warm, stow(){ view.show=0; }, get shown(){ return view.k>0.3; } };
 })();
-const _gvF=new THREE.Vector3(), _gvA=new THREE.Vector3(), _gvB=new THREE.Vector3();
+const _gvA=new THREE.Vector3(), _gvB=new THREE.Vector3();
 function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közelebbiek előre
   const fx=-Math.sin(player.yaw), fz=-Math.cos(player.yaw), out=[];
   for(const m of monsters){ if(!m.alive || m.dying>0 || coopIsRemote(m)) continue;
@@ -83,7 +84,7 @@ function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közeleb
   out.sort((a,b)=>a[0]-b[0]); return {list:out.slice(0,max).map(e=>e[1]), fx, fz};
 }
 function gravHit(m, dmg, head, src){
-  dmg*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m);
+  dmg*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m)*WITS.block(m,{melee:true,head:!!head,el:currentElement,dmg:dmg/(m.maxHp||1),x:player.pos.x,z:player.pos.z});   // jégpajzs / fej elé kapott kar
   m.hp-=dmg; m.hurtFlash=0.22;
   if(currentElement!=='base' && m.el!==currentElement) applyStatus(m, currentElement, 0);   // a kiválasztott elem negyed erővel ráragad (zónába / reakcióhoz)
   if(m.hp<=0 && m.alive){ killMonster(m, !!head, src||'grav'); return true; }
@@ -147,7 +148,6 @@ function gravStrike(){
   GRAVHAND.gesture(st===1?'Lift':(st===2?'Slam':'Push'));
   if(st===1) gravLift(); else if(st===2) gravSlam(); else gravPush();
 }
-const _gvP=new THREE.Vector3();
 // lebegő troll kalimpálása: karok fent csapkodnak, lábak rúgnak (a TrollGen-trollokon is: ez az animáció UTÁN fut)
 function gravFlail(m, t, k){
   const ph=(m.grav && m.grav.ph)||0;

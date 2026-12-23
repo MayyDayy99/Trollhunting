@@ -1,4 +1,5 @@
 /* ===================== Játékos / FPS kamera ===================== */
+/* KIAD: player, applyCamera, solidCyl, solidBox, shotCyl, shotStrip, OVERHEAD, pushMob, resolveMove, clampToBoundary, groundAt, ceilingAt, slidePlayer, movePlayerY */
 worldSeed(4);
 const player={ pos:new THREE.Vector3(0,1.7,0), yaw:0, pitch:0, hp:100, maxHp:100, alive:true, vy:0, feet:0, onGround:true, jumpReady:true, witherT:0 };   // witherT: sámán-nyaláb gyengítés (sebzés/újratöltés rontás)
 camera.rotation.order='YXZ';
@@ -53,15 +54,14 @@ function _resolvePass(x, z, feet){
   }
   return {x:x, z:z};
 }
-// szörny-kitolás a fa/kő törzsekből (mob:true hengerek) — hogy a trollok ne menjenek át rajtuk
-function pushMob(x, z, r){
-  for(let pass=0; pass<2; pass++){ for(const s of SOLIDS){ if(!s.mob) continue; if(s.bottom>=OVERHEAD) continue;   // a magas fedélzet/híd ALATT a trollok átmennek (nem fal a talajon)
-    if(s.kind==='cyl'){ const dx=x-s.x, dz=z-s.z; let d=Math.hypot(dx,dz); const R=s.r+r;
-      if(d<R){ if(d<1e-4){ x=s.x+R; z=s.z; } else { const k=R/d; x=s.x+dx*k; z=s.z+dz*k; } } }
-    else { const minX=s.minX-r, maxX=s.maxX+r, minZ=s.minZ-r, maxZ=s.maxZ+r;   // mob DOBOZ (platform/rönk): legkisebb-behatolás kitolás
-      if(x>minX && x<maxX && z>minZ && z<maxZ){ const pL=x-minX, pR=maxX-x, pD=z-minZ, pU=maxZ-z; const mn=Math.min(pL,pR,pD,pU);
-        if(mn===pL) x=minX; else if(mn===pR) x=maxX; else if(mn===pD) z=minZ; else z=maxZ; } } } }
-  return {x:x, z:z};
+// szörny-kitolás a fa/kő törzsekből (mob:true testek), hogy a trollok és a farkas ne menjenek át rajtuk; a szűk réseket is kezeli (src/shared/push.js)
+const _pmNear=[];
+function pushMob(x, z, r){ const p={x,z}, m=r+3.2; _pmNear.length=0;
+  for(const s of SOLIDS){ if(!s.mob || s.bottom>=OVERHEAD) continue;   // a magas fedélzet/híd ALATT a trollok átmennek (nem fal a talajon)
+    if(s.kind==='cyl'){ const dx=x-s.x, dz=z-s.z, R=s.r+m; if(dx*dx+dz*dz<R*R) _pmNear.push(s); }
+    else if(x>s.minX-m && x<s.maxX+m && z>s.minZ-m && z<s.maxZ+m) _pmNear.push(s); }
+  if(_pmNear.length) SHARED.pushOut(_pmNear,p,r);
+  return p;
 }
 // több passz: így nem préselhető ÁT két szomszédos test közötti résen
 function resolveMove(x, z, feet){
@@ -164,16 +164,14 @@ function rampUp(x0, z0, dx, dz, steps, mat, posts){
 }
 // A-kilátó: rámpa (26,9)->(19,9) felfelé, majd fedélzet (18,9) tető=4.1
 rampUp(27, 9, -1, 0, 9, woodMat, true);   // FIX: 9 lépcső 27-ről -> a felső lépcsők (3.65 @ x20, 4.1 @ x19) a deck PLAYER_R-falzónáján KÍVÜL/átfedésben vannak, így nem akad el a deck előtt
-const DECK_A = climbStruct(18, GROUND_Y+3.6, 9, 3.4, 0.5, 3.4, woodMat);   // tető 4.1 (a 9. lépcső teteje már 4.1 -> sík átlépés a deckre)
+climbStruct(18, GROUND_Y+3.6, 9, 3.4, 0.5, 3.4, woodMat);   // tető 4.1 (a 9. lépcső teteje már 4.1 -> sík átlépés a deckre)
 // B-kilátó: rámpa (8,26)->(8,19) felfelé, majd fedélzet (8,18) tető=4.1
-rampUp(8, 27, 0, -1, 9, woodMat, true);   // FIX: ld. DECK_A — 9 lépcső 27-ről, hogy a deck előtt ne akadjon el
-const DECK_B = climbStruct(8, GROUND_Y+3.6, 18, 3.4, 0.5, 3.4, woodMat);
+rampUp(8, 27, 0, -1, 9, woodMat, true);   // FIX: ld. A-kilátó — 9 lépcső 27-ről, hogy a deck előtt ne akadjon el
+climbStruct(8, GROUND_Y+3.6, 18, 3.4, 0.5, 3.4, woodMat);
 // KÖTÉL-PALLÓ FÜGGŐHÍD-ÉPÍTŐ: belógó oldalkötelek + korlát + keresztpallók + tartókötelek + végoszlopok.
 // A járható ütközés a pallók alatt enyhén belóg (STEP-tűréssel végigsétálható), a látvány egy igazi rope-bridge.
 // Lejtős hidat is tud (atop != btop) — a belógás a fesztávval nő, a palló-lépcsők STEP alatt maradnak.
-const plankMat=std({color:0x835a32, roughness:.82, bumpMap:SKIN_N, bumpScale:0.015});   // meleg palló-fa
 const ropeMat =std({color:0x5e4326, roughness:.96});      // sodrott kötél
-const postMat =std({color:0x6e4a2c, roughness:.9});       // végoszlop / tartóláb
 function buildRopeBridge(ax,az,atop, bx,bz,btop){
   // PEREM-HORGONY: a hívó a fedélzet-KÖZÉPPONTOKAT adja át, de a híd minden eleme (palló, kötél,
   // végoszlop) a fedélzet SZÉLÉNÉL horgonyzik (E behúzás) -> a kötelek az oszlopoknál érnek véget,

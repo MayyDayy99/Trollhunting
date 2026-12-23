@@ -9,6 +9,8 @@
    Miért: 8 bites, anyagonként tone-mappelt képben a halmozódó effektek fehérre égtek, és a szelektív bloom miatt a teljes
    jelenet kétszer rajzolódott. Itt a tónusgörbe a legvégén fut, ezért a tűz telített marad, a jelenet-pass pedig feleződött.
    ALACSONY fokozat (mobil alap) és HDR-képtelen GPU: közvetlen renderelés, anyagonkénti tone-map — mint eddig. */
+/* KIAD: BLOOM_LAYER, NOBLOOM_LAYER, enableBloom, BLOOM_PASS_U, bloomOn, TONE_GLSL, invToneColor, HDR_U, HDR_OUT, hdrDisplayMat, LIT, FXD, FXS, HDR, HDR_K, setHdr,
+     renderFrame */
 const BLOOM_LAYER = 1;
 const NOBLOOM_LAYER = 2;   // nagy áttetsző rétegek (köd, fény-tócsa): történeti réteg-jelölés, a kamera mindkettőt látja
 const enableBloom = (o)=>{ if(o) o.traverse(c=>c.layers.enable(BLOOM_LAYER)); };
@@ -64,13 +66,14 @@ const LIT=(function(){
   function frame(x,y,z,color,inten,rad){ if(fn>=F.length) return; const l=F[fn++]; C.set(color).convertSRGBToLinear(); l.x=x; l.y=y; l.z=z; l.r=C.r; l.g=C.g; l.b=C.b; l.cur=inten; l.rad=rad; }
   function begin(dt){ fn=0; for(const l of P) if(l.life>0) l.life-=dt; }   // update() elején
   function reset(){ fn=0; for(const l of P) l.life=0; }
-  // a legfontosabb fények kiválasztása és feltöltése
+  // a legfontosabb fények kiválasztása és feltöltése. Ami a képet nem érheti el (a játékos mögött van), nem foglal helyet; ami épp csak belóg, keveset számít.
+  // Ha így is több van, mint hely, a leggyengébbek az utolsó kimaradóhoz közeledve elhalványulnak: se fordulás, se séta közben nem ugrik ki-be egyetlen lámpa fénye sem
   function upload(max){ order.length=0; const cx=camera.position.x, cy=camera.position.y, cz=camera.position.z;
-    const add=(l)=>{ const d=Math.hypot(l.x-cx,l.y-cy,l.z-cz); if(d-l.rad>70 || l.cur<=0.002) return; l.s=l.cur*l.rad/(6+d); order.push(l); };
+    const add=(l)=>{ const d=Math.hypot(l.x-cx,l.y-cy,l.z-cz); if(d-l.rad>70 || l.cur<=0.002) return; const v=RCULL?1+RCULL.inside(l.x,l.y,l.z)/l.rad:1; if(v<=0) return; l.s=l.cur*l.rad/(6+d)*Math.min(1,v); order.push(l); };
     for(const l of P) if(l.life>0){ const k=l.life/l.max; l.cur=l.i*k*k*(3-2*k); add(l); }
     for(let i=0;i<fn;i++) add(F[i]);
     if(order.length>max) order.sort((a,b)=>b.s-a.s);
-    const n=Math.min(max,order.length); for(let i=0;i<n;i++){ const l=order[i]; pos[i].set(l.x,l.y,l.z,l.rad); col[i].set(l.r*l.cur,l.g*l.cur,l.b*l.cur); } return n; }
+    const n=Math.min(max,order.length), cut=order.length>max?order[max].s:0; for(let i=0;i<n;i++){ const l=order[i], k=l.cur*(cut?Math.min(1,(l.s/cut-1)*1.6):1); pos[i].set(l.x,l.y,l.z,l.rad); col[i].set(l.r*k,l.g*k,l.b*k); } return n; }
   return { pulse, frame, begin, reset, upload, pos, col };
 })();
 const FXD=(function(){
@@ -238,7 +241,10 @@ const HDR=bloomAvail ? (function(){
     pass(compMat,up?outRT:null); if(up){ fu.tSrc.value=outRT.texture; fu.uTexel.value.set(1/W,1/H); pass(finMat,null); }
     renderer.autoClear=auto;
   }
-  return { render, setSize, setQuality, get target(){ return sceneRT; }, thr:dnMat.uniforms.uThr };
+  // a menetek shadereinek fordítását indítja el (27-frame-warmup.js), és visszaadja az anyagaikat
+  function compile(){ const L=[[raysMat,raysRT],[dnMat,mips[0]],[upMat,mips[0]],[finMat,null],[compMat,up?outRT:null]]; if(hq) L.push([aoMat,aoRT],[aoBlurMat,aoRT2]);
+    for(const [mat,rt] of L){ quad.material=mat; renderer.setRenderTarget(rt); renderer.compile(quad._mesh,camera); } renderer.setRenderTarget(null); return L.map(l=>l[0]); }
+  return { render, compile, setSize, setQuality, get target(){ return sceneRT; }, thr:dnMat.uniforms.uThr };
 })() : null;
 const HDR_K={ bloom:0.16, rays:0.34, fog:1 };   // hangoló-értékek (#dev: __MR.HDR_K)
 
@@ -246,14 +252,14 @@ const HDR_K={ bloom:0.16, rays:0.34, fog:1 };   // hangoló-értékek (#dev: __M
 function setHdr(on){ bloomOn=!!on && bloomAvail; HDR_U.value=bloomOn?1:0; renderer.toneMapping=bloomOn?THREE.NoToneMapping:THREE.CustomToneMapping; syncFogColor(); syncRenderSize(); }
 
 // egyetlen belépési pont: a frame() és a warmup is ezt hívja
-let _shadowTick=0;
+let _shadowT=0;
 // TELJESÍTMÉNY: a világ-mátrixokat képkockánként EGYSZER frissítjük (renderFrame elején), nem minden render-passban újra
 scene.autoUpdate=false;
 function renderFrame(){
   if(skyGroup) skyGroup.position.copy(camera.position);   // az ég a kamerával utazik (nincs parallaxis)
   scene.updateMatrixWorld();
-  // árnyéktérkép: minden 2. képkockán (a fény iránya fix, így nincs "úszás"; a mozgó trollok árnyéka 1 képkockát késhet)
-  renderer.shadowMap.needsUpdate=((_shadowTick++)&1)===0;
+  // a mozgók árnyéka minden képkockán frissül, 100 Hz fölötti kijelzőn elég minden másodikon (12-render-cull.js)
+  const now=performance.now(); if(now-_shadowT>=9){ _shadowT=now; renderer.shadowMap.needsUpdate=true; }
   camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); if(RCULL) RCULL.update();   // csak az megy a GPU-ra, ami a képen van (12-render-cull.js)
   if(!bloomOn){ renderer.render(scene, camera); return; }
   HDR.render();

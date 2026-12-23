@@ -24,14 +24,17 @@ import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
 
-export function serveDir(dir) {
+// `gate(file, response)`, if given, is asked first for every file: it may wait, or answer by itself (and return true)
+export function serveDir(dir, gate) {
   const base = path.resolve(ROOT, dir);
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'mohas-roham.html';
     const file = path.resolve(base, rel);
     if (!file.startsWith(base) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+    if (gate && await gate(path.basename(file), res)) return;
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
@@ -107,7 +110,7 @@ function pageRanged() {
     m.g.position.set(2, 0, 8 - dist); M.monsters.push(m);
     const joint = () => attack === 'rock' ? m.fists.L : type === 'shaman' ? m.staffCrystal : type === 'wisp' ? m.fists.R : m.jaw;
     let gap = null, wind = 0, rock = null;
-    for (let i = 0; i < 600 && gap == null; i++) {
+    for (let i = 0; i < 1500 && gap == null; i++) {                         // the wolf is there, too, and may keep the troll busy for a while
       if (attack === 'rock' && i === 30) { M.LTAC.coopRock(m, { x: 2, y: 0, z: 8 }, 1.6); rock = m._rock; }
       const flying = new Set((shots[attack] || []).filter(b => b.active));
       keep(); E.t += 1 / 60; M.update(1 / 60, E.t);
@@ -173,6 +176,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
     // net-client.js (co-op) only exists when mp-server serves the game; favicon.ico does not exist at all
     page.on('response', r => { if (r.status() >= 400 && !/\/(favicon\.ico|net-client\.js)$/.test(new URL(r.url()).pathname)) failed.push(`http ${r.status()} ${r.url()}`); });
     page.on('console', msg => {
+      if (/GL_INVALID|WebGL: (INVALID|CONTEXT)/.test(msg.text())) { errors.push('webgl: ' + msg.text()); return; }   // the browser reports a refused draw only as a warning
       if (msg.type() !== 'error') return;
       if (/^Failed to load resource/.test(msg.text())) return;   // real failures are collected from responses above
       errors.push('console: ' + msg.text());

@@ -1,6 +1,7 @@
 /* ============================================================================
    2) KASZTOK — a gameplay-szerep marad, a generátor EZEKEN BELÜL variál
    ========================================================================== */
+/* KIAD: CASTES, TIERS */
 /* A test-arányokon túl minden kaszt saját ARC-RECEPTET kap (face): a tartományokon belül a mag
    szabadon játszik, de a szem, szemöldök, orr és állkapocs mindig összeillő karaktert ad ki.
      cw/ch koponya · fw arcszélesség · mw/ml pofa · jw/jh/jl állkapocs · ex/ey szemhely · er szem · br/bt szemöldök */

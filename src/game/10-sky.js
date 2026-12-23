@@ -2,6 +2,7 @@
    Egyetlen hátoldalas gömb, a kamerával utazik (skyGroup). Rétegek: zenit->horizont gradiens (a horizont = köd-szín),
    hold-oldali derengés + korona, Tejút-sáv, pislákoló csillagok, lassan hullámzó sarki fény, holdsütötte felhőfoszlányok.
    uQ=0 (ALACSONY grafika): csak gradiens + csillagok (olcsó). uStorm: a VIHAR pillanatra az elem színére festi az eget. */
+/* KIAD: shootStar, FCOUNT, fBase, fPos, fSeed, fGeo, SCOUNT, sBase, sPos, sSeed, sGeo */
 skyGroup = new THREE.Group(); scene.add(skyGroup); SKY_U.uHdr=HDR_U;
 (function skyDome(){
   const mat=new THREE.ShaderMaterial({ uniforms:SKY_U, side:THREE.BackSide, depthWrite:false, fog:false, toneMapped:false,

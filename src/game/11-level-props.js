@@ -2,6 +2,7 @@
    ÉSZAK Holdromok (oszlopkör, kristályok, boltív az ösvény fölött) · KELET Vízimalom (forgó kerék, fűzek) · DÉL Trolltábor (tábortűz, sátrak,
    cölöpfal, totemek) · NYUGAT Gombaliget (óriásgombák). Középen romos mellvédek: derékmagasak, a játékos átugrik rajtuk, a troll megkerüli.
    A mozdulatlan részek a közös festett anyagokból készülnek, a 12-world-batch.js egyesíti őket. Minden tárgy ütközője a LÁTHATÓ alakot követi. */
+/* KIAD: MOB_STEPS, mobGround, mobStep, PROPS */
 const MOB_STEPS=[[0,0,3.6,0.18]];   // alacsony emelvények, amikre a trollok fellépnek [x,z,sugár,magasság]
 function mobGround(x,z){ let y=0; for(const s of MOB_STEPS){ const d=Math.hypot(x-s[0],z-s[1]); if(d<s[2]+0.35 && s[3]>y) y=d<s[2]?s[3]:Math.max(y,s[3]*(1-(d-s[2])/0.35)); } return y; }
 // a troll az alacsony emelvényre (oltár, rom) fel-, illetve onnan lelép: legfeljebb 1,6 m/s-mal, tehát nem ugrik. Emelve, lökve és kipattanva a saját íve viszi, a lidérc lebeg.

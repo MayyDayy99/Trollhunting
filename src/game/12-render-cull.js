@@ -1,11 +1,12 @@
 /* ===================== KEVESEBB RAJZOLÁS, UGYANAZ A KÉP =====================
    Mérve (magas fokozat, troll nélküli tisztás): képkockánként ~300 rajzolási hívás és ~900 ezer háromszög, a nagyja olyan munka, ami a képen nem látszik.
      1. weldGeo: a háromszögenként megismételt csúcsok összevonása (index), így a csúcs-shader harmadannyiszor fut.
-     2. ÁLLÓ ÁRNYÉKOK: a fák, sziklák, építmények árnyéka egyszer készül el, külön árnyéktérképbe; frissítéskor ez másolódik át, és csak a mozgók
-        (trollok, rönkök, malomkerék) rajzolódnak rá. A figyelő (watch) a mégis elmozduló tárgyat átteszi a mozgók közé.
+     2. ÁLLÓ ÁRNYÉKOK: a fák, sziklák, építmények árnyéka egyszer készül el, külön árnyéktérképbe; frissítéskor csak a mozgók (trollok, rönkök, malomkerék)
+        rajzolódnak rá, előtte pedig a múltkori árnyékuk helyére visszakerül az álló kép. A figyelő (watch) a mégis elmozduló tárgyat átteszi a mozgók közé.
      3. PÉLDÁNYOK: a fűből, virágból, gombából, nádból, sziklából csak a képmezőben lévő, pár képpontnál nagyobb darabok mennek a GPU-ra.
      4. TROLLOK: az árnyékhoz és távolról ugyanannak a csúcspuffernek egy rövidebb indexlistája rajzolódik (trollLodBuild).
    Fejlesztői A/B: #dev + window.__noCull=true (betöltés előtt) -> a régi, teljes rajzolás. */
+/* KIAD: evenInstanceColors, LOD_ROOM, TROLL_LODS, trollLodBuild, trollLodAdd, trollLodDrop */
 
 // az azonos csúcsok összevonása helyben; visszatérés: ennyi csúccsal lett kevesebb (0: nem érte meg, vagy nem erre való geometria)
 function weldGeo(g){
@@ -63,26 +64,64 @@ RCULL=(function(){
   const off=()=>window.__noCull && location.hash.indexOf('dev')>=0;
   /* ---- 2. álló árnyékok ---- */
   const gl=renderer.getContext(), stat=[], all=[], root={visible:true,layers:new THREE.Layers(),children:stat}, clear0=renderer.clear, nothing=()=>{};
-  root.layers.mask=-1; let ready=false, on=false, dirty=true, keep=null, lastMap=null; const moved=[];
+  root.layers.mask=-1; let ready=false, on=false, dirty=true, keep=null; const moved=[];
   let sm, base;
-  function blit(a,b){ const p=renderer.properties, st=renderer.state, w=a.width, h=a.height; st.bindFramebuffer(gl.READ_FRAMEBUFFER,p.get(a).__webglFramebuffer); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER,p.get(b).__webglFramebuffer);
-    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST); st.bindFramebuffer(gl.READ_FRAMEBUFFER,null); st.bindFramebuffer(gl.FRAMEBUFFER,p.get(b).__webglFramebuffer); }
-  const fromKeep=()=>blit(keep,key.shadow.map);
+  // árnyéktérkép valódi mélység-textúrával; színt nem írunk bele (a színes melléklet csak a keret teljességéhez kell). shade: ebből olvas a fényszámítás, ezért a kártya összehasonlító
+  // mintavevőjét kapcsoljuk rá, és a three.js a mélységet kapja textúraként
+  function shadowTarget(w,shade){ const t=new THREE.WebGLRenderTarget(w,w,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RedFormat}), d=t.depthTexture=new THREE.DepthTexture(w,w,THREE.UnsignedIntType), c=t.texture, r=renderer.getRenderTarget(), free=t.dispose;
+    d.minFilter=d.magFilter=shade?THREE.LinearFilter:THREE.NearestFilter; renderer.setRenderTarget(t);
+    if(shade){ renderer.state.bindTexture(gl.TEXTURE_2D,renderer.properties.get(d).__webglTexture); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL); t.texture=d; }
+    renderer.setRenderTarget(r); t.dispose=function(){ t.texture=c; free.call(t); }; return t; }
+  /* A MOZGÓK ÁRNYÉKA minden képkockán frissül, és ez sem kerül többe, mint korábban a minden második: ami a képen kívül van, és az árnyéka sem lóg be, az kimarad, a kamerára szerelt íj sem
+     vet árnyékot (a talajon úgysem látszott), és az álló térképből csak azok a csempék másolódnak vissza, amikre a múltkor mozgó dolog árnyéka került: ez a menet első rajzolása (tiles). */
+  const TN=16, used=new Int32Array(TN), draw=renderer.renderBufferDirect, _im=new THREE.Matrix4(), _v=new THREE.Vector3(), _w=new THREE.Vector3(); let passes=0;
+  function mark(x,y,z,r){ const e=key.shadow.matrix.elements, u=(e[0]*x+e[4]*y+e[8]*z+e[12])*TN, v=(e[1]*x+e[5]*y+e[9]*z+e[13])*TN, q=r*TN/128+0.02, a=Math.max(0,Math.floor(u-q)), b=Math.min(TN-1,Math.floor(u+q)), c=Math.max(0,Math.floor(v-q)), d=Math.min(TN-1,Math.floor(v+q));
+    if(a<=b) for(let j=c;j<=d;j++) used[j]|=((1<<(b-a+1))-1)<<a; }
+  const longest=q=>Math.sqrt(Math.max(q[0]*q[0]+q[1]*q[1]+q[2]*q[2], q[4]*q[4]+q[5]*q[5]+q[6]*q[6], q[8]*q[8]+q[9]*q[9]+q[10]*q[10]));
+  // csontonként a legtávolabbi csúcs, ami rajta lóg: a leszakadt, elrepülő testrész is így kap jó helyet
+  function reach(o){ const g=o.geometry; if(g.userData.reach) return g.userData.reach; const sk=o.skeleton, R=new Float32Array(sk.bones.length), p=g.attributes.position, I=g.attributes.skinIndex.array, W=g.attributes.skinWeight.array;
+    for(let i=0;i<p.count;i+=3){ _v.fromBufferAttribute(p,i).applyMatrix4(o.bindMatrix); for(let k=0;k<4;k++) if(W[i*4+k]>0){ const b=I[i*4+k]; R[b]=Math.max(R[b],_w.copy(_v).applyMatrix4(sk.boneInverses[b]).length()); } }
+    for(let b=0;b<R.length;b++) if(R[b]) R[b]=R[b]*1.06+0.04; return g.userData.reach=R; }
+  // látszik-e valami, aminek a teteje h magasan van (a test maga vagy az árnyéka): gömb a teteje és az árnyéka csúcsa köré. A fény iránya állandó: 1 m magasság 0,71 m hosszú árnyékot vet
+  const seen=(x,z,h,r)=>{ h=Math.max(0,h-GROUND_Y); return !on || inView(x-0.283*h,GROUND_Y+h/2,z-0.217*h,0.62*h+r); };
+  const spots=[];   // a rajzolandó tárgy gömbjei: x,y,z,sugár
+  function track(o,g){ let vis=false; spots.length=0; const put=(x,y,z,r)=>{ spots.push(x,y,z,r); if(!vis && seen(x,z,y+r,r+0.3)) vis=true; };
+    if(o.isSkinnedMesh){ const B=o.skeleton.bones, R=reach(o); for(let i=0;i<B.length;i++) if(R[i]){ const q=B[i].matrixWorld.elements; put(q[12],q[13],q[14],R[i]*longest(q)); } }
+    else { if(!g.boundingSphere) g.computeBoundingSphere(); const s=g.boundingSphere, at=M=>{ _v.copy(s.center).applyMatrix4(M); put(_v.x,_v.y,_v.z,s.radius*longest(M.elements)); };
+      if(o.isInstancedMesh) for(let i=0;i<o.count;i++) at(_im.fromArray(o.instanceMatrix.array,i*16).premultiply(o.matrixWorld)); else at(o.matrixWorld); }
+    if(vis) for(let i=0;i<spots.length;i+=4) mark(spots[i],spots[i+1],spots[i+2],spots[i+3]); return vis; }
+  // a csempék visszaállítása: a szükségesek a helyükön, a többi a képen kívül; a mélységet az álló térképről olvassa
+  const tiles=(function(){ const p=[], t=[], I=[]; for(let j=0;j<TN;j++) for(let i=0;i<TN;i++){ const n=p.length/3, a=i/TN*2-1, b=j/TN*2-1, d=2/TN; p.push(a,b,0, a+d,b,0, a+d,b+d,0, a,b+d,0); t.push(i,j,i,j,i,j,i,j); I.push(n,n+1,n+2,n,n+2,n+3); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('tile',new THREE.Float32BufferAttribute(t,2)); g.setIndex(I);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})); m.castShadow=true; m.frustumCulled=false; m.layers.mask=-1;
+    m.customDepthMaterial=new THREE.ShaderMaterial({uniforms:{tD:{value:null},uUsed:{value:used}},depthFunc:THREE.AlwaysDepth,colorWrite:false,toneMapped:false,
+      vertexShader:'uniform int uUsed['+TN+']; attribute vec2 tile; void main(){ gl_Position=((uUsed[int(tile.y)]>>int(tile.x))&1)==1?vec4(position.xy,0.0,1.0):vec4(2.0,2.0,2.0,1.0); }',
+      fragmentShader:'uniform highp sampler2D tD; void main(){ gl_FragDepth=texelFetch(tD,ivec2(gl_FragCoord.xy),0).r; }'}); return m; })();
+  const plain=function(cam,sc,g,mat,o,grp){ if(HW_SHADOW) mat.colorWrite=false; draw.call(renderer,cam,sc,g,mat,o,grp); };
+  const tracked=function(cam,sc,g,mat,o,grp){ if(o===tiles){ if((++passes&63)===0) used.fill(-1); mat.uniforms.tD.value=keep.depthTexture; mat.uniformsNeedUpdate=true; draw.call(renderer,cam,sc,g,mat,o,grp); used.fill(0); }   // minden 64. alkalommal az egész, ha valami mégis a számolt helyén kívülre rajzolt volna
+    else if(track(o,g)) plain(cam,sc,g,mat,o,grp); };
+  // az árnyék-menetnek nem kell az egész jelenetet bejárnia: elég, ami alatt van árnyékvető. A lista a jelenet minden bővülésekor, szűkülésekor újra készül
+  let casters=null; for(const f of ['add','remove']){ const g=scene[f]; scene[f]=function(){ casters=null; return g.apply(this,arguments); }; }
+  const has=o=>{ if(o.isMesh && o.castShadow) return true; for(const c of o.children) if(has(c)) return true; return false; };
+  const caster=m=>{ if(m.shOf!==m.iceShell || m.shHas===undefined){ m.shOf=m.iceShell; m.shHas=has(m.g); } return m.shHas; };   // közepes és alacsony fokozaton a troll nem vet árnyékot, csak a jégtömb rajta
+  const hid=[], away=m=>{ if(!caster(m)) return true; if(m.corpse) return false; const p=m.g.position, s=m.g.scale.x||1; return !seen(p.x,p.z,p.y+2.3*s,1.7*s+0.5); };   // egész troll egyben kihagyható; a szétesett testek részei szerteszét hevernek, azokról részenként dől el
   // az árnyéktérkép egy pontja 6 (magas) / 12 cm: a finomabb árnyék-modell csak közelről számít, és az árnyék sosem részletesebb, mint maga a troll a képen
-  function dynamicPass(lights,sc,cam){ const hi=gfxTier==='high'; for(const e of TROLL_LODS) trollLodRange(e,hi&&e.d<12&&e.lv<2?1:2); base.call(sm,lights,sc,cam); for(const e of TROLL_LODS) trollLodRange(e,e.lv); }
+  function dynamicPass(lights,sc,cam){ const hi=gfxTier==='high', cv=camera.visible; for(const e of TROLL_LODS) trollLodRange(e,hi&&e.d<12&&e.lv<2?1:2);
+    for(const m of monsters) if(m.g.visible && away(m)){ m.g.visible=false; hid.push(m.g); } camera.visible=false; renderer.renderBufferDirect=tracked;
+    if(sc===scene){ if(!casters){ const T=new Set(monsters.map(m=>m.g)); casters={visible:true,layers:scene.layers,children:scene.children.filter(o=>T.has(o)||has(o))}; if(ready) casters.children.unshift(tiles); } sc=casters; }
+    try{ base.call(sm,lights,sc,cam); } finally{ renderer.renderBufferDirect=draw; camera.visible=cv; for(const g of hid) g.visible=true; hid.length=0; for(const e of TROLL_LODS) trollLodRange(e,e.lv); } }
   function shadowPass(lights,sc,cam){
-    if(!sm.enabled || (!sm.autoUpdate && !sm.needsUpdate)) return;
-    if(!ready || lights.length!==1 || lights[0]!==key){ dynamicPass(lights,sc,cam); return; }
+    if(!sm.enabled || (!sm.autoUpdate && !sm.needsUpdate)) return; const S=key.shadow, w=S.mapSize.x;
+    if(HW_SHADOW && !S.map){ S.map=shadowTarget(w,true); S.camera.updateProjectionMatrix(); used.fill(-1); }
     try{
-      if(dirty || !key.shadow.map || key.shadow.map!==lastMap){
-        base.call(sm,lights,root,cam); lastMap=key.shadow.map; const w=lastMap.width, h=lastMap.height;
-        if(!keep || keep.width!==w){ if(keep) keep.dispose(); keep=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat}); const r=renderer.getRenderTarget(); renderer.setRenderTarget(keep); renderer.setRenderTarget(r); }
-        blit(lastMap,keep); dirty=false; sm.needsUpdate=true; renderer.clear=nothing; }
-      else renderer.clear=fromKeep;
-      dynamicPass(lights,sc,cam);
-    } finally{ renderer.clear=clear0; } }
+      if(!ready || lights.length!==1 || lights[0]!==key){ dynamicPass(lights,sc,cam); return; }
+      if(dirty || !keep || keep.width!==w){
+        if(!keep || keep.width!==w){ if(keep) keep.dispose(); keep=shadowTarget(w,false); }
+        const map=S.map; S.map=keep; renderer.renderBufferDirect=plain; try{ base.call(sm,lights,root,cam); } finally{ S.map=map; renderer.renderBufferDirect=draw; } dirty=false; used.fill(-1); sm.needsUpdate=true; }
+      renderer.clear=nothing; dynamicPass(lights,sc,cam);
+    } finally{ renderer.clear=clear0; renderer.state.buffers.color.setMask(true); } }
   function hook(){ sm=renderer.shadowMap; base=sm.render; sm.render=shadowPass; }
-  hook(); renderer.domElement.addEventListener('webglcontextrestored',()=>{ hook(); keep=null; dirty=true; });   // elveszett grafikus környezet után a three.js mindent újraépít, az árnyék-rajzolót is
+  hook(); renderer.domElement.addEventListener('webglcontextrestored',()=>{ hook(); keep=key.shadow.map=null; dirty=sm.needsUpdate=true; });   // elveszett grafikus környezet után a three.js mindent újraépít, az árnyék-rajzolót is
   const shown=o=>{ for(let p=o;p;p=p.parent) if(!p.visible) return false; return true; };
   function collect(){ const skip=new Set(); for(const g of swayers) g.traverse(o=>skip.add(o)); if(skyGroup) skyGroup.traverse(o=>skip.add(o)); camera.traverse(o=>skip.add(o)); const trees=new Set(treeCasters);
     scene.traverse(o=>{ if(!o.isMesh || o.isSkinnedMesh || skip.has(o) || Array.isArray(o.material) || !(o.castShadow||trees.has(o)) || !shown(o)) return; if(o.isInstancedMesh?!o.userData.still:!o.frustumCulled) return;
@@ -91,7 +130,7 @@ RCULL=(function(){
       s.matrixWorld.copy(o.matrixWorld); s.layers.mask=o.layers.mask; s.castShadow=true; all.push({o,s,tree:trees.has(o),m:o.matrixWorld.elements.slice()}); });
     sync(); }
   // a fokozat szerint (ALACSONY: a fák nem vetnek árnyékot) kik vannak az álló térképen; az eredeti hálók a képkockánkénti menetből kimaradnak
-  function sync(){ stat.length=0; for(const e of all) if(!e.tree || gfxTier!=='low') stat.push(e.s); for(const e of all) e.o.castShadow=false; dirty=true; }
+  function sync(){ stat.length=0; for(const e of all) if(!e.tree || gfxTier!=='low') stat.push(e.s); for(const e of all) e.o.castShadow=false; dirty=true; casters=null; }
   function watch(){ let ch=false; for(let k=all.length-1;k>=0;k--){ const e=all[k], q=e.o.matrixWorld.elements; let same=shown(e.o); for(let i=0;i<16 && same;i++) if(Math.abs(q[i]-e.m[i])>1e-4) same=false; if(!same){ all.splice(k,1); e.o.castShadow=true; moved.push(e.o); ch=true; } } if(ch) sync(); }
 
   /* ---- 3. példányok kiválogatása ---- */
@@ -99,6 +138,7 @@ RCULL=(function(){
   function planes(){ PM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); const e=PM.elements; for(let i=0;i<5;i++){ const s=i&1?1:-1, r=i<2?0:i<4?1:2; let a,b,c,d; if(i<4){ a=e[3]+s*e[r]; b=e[7]+s*e[4+r]; c=e[11]+s*e[8+r]; d=e[15]+s*e[12+r]; } else { a=e[3]+e[2]; b=e[7]+e[6]; c=e[11]+e[10]; d=e[15]+e[14]; } const l=1/Math.hypot(a,b,c); PL[i*4]=a*l; PL[i*4+1]=b*l; PL[i*4+2]=c*l; PL[i*4+3]=d*l; }
     tk=Math.tan(camera.fov*Math.PI/360)/0.7265; }
   const inView=(x,y,z,r)=>{ for(let i=0;i<20;i+=4) if(PL[i]*x+PL[i+1]*y+PL[i+2]*z+PL[i+3]<-r) return false; return true; };
+  const inside=(x,y,z)=>{ let d=1e9; if(on) for(let i=0;i<20;i+=4) d=Math.min(d,PL[i]*x+PL[i+1]*y+PL[i+2]*z+PL[i+3]); return d; };   // méterben: milyen mélyen van a pont a képmezőben (negatív: ennyivel kívül)
   function add(im,pad){ const n=im.userData.full||im.count, g=im.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); const c=g.boundingSphere.center, r=g.boundingSphere.radius, src=im.instanceMatrix.array.slice(0,n*16), col=im.instanceColor?im.instanceColor.array.slice(0,n*3):null, S=new Float32Array(n*4);
     for(let i=0;i<n;i++){ const o=i*16, m=src; S[i*4]=m[o]*c.x+m[o+4]*c.y+m[o+8]*c.z+m[o+12]; S[i*4+1]=m[o+1]*c.x+m[o+5]*c.y+m[o+9]*c.z+m[o+13]; S[i*4+2]=m[o+2]*c.x+m[o+6]*c.y+m[o+10]*c.z+m[o+14];
       S[i*4+3]=r*Math.max(Math.hypot(m[o],m[o+1],m[o+2]),Math.hypot(m[o+4],m[o+5],m[o+6]),Math.hypot(m[o+8],m[o+9],m[o+10])); }
@@ -132,15 +172,15 @@ RCULL=(function(){
     scene.traverse(o=>{ if(o.isInstancedMesh) weld(o.geometry,o.count); else if(o.isMesh && o.userData._worldBatch) weld(o.geometry,1); });
     dens=densMap(); if(grassIM) addGrass(grassIM,13,0); if(grassFar) addGrass(grassFar,31,12);
     scene.traverse(o=>{ if(o.isInstancedMesh && o.userData.still) add(o); });
-    if(renderer.capabilities.isWebGL2 && gl.blitFramebuffer){ collect(); for(const e of all) weld(e.o.geometry,1); ready=true; } }
+    if(HW_SHADOW){ collect(); for(const e of all) weld(e.o.geometry,1); ready=true; } }
   function start(){ on=grass.length>0; }
   function limit(im,n){ const e=im.userData.cull||grass.find(q=>q.im===im); if(e) e.lim=n; return !!e; }   // a fokozat ritkítása (syncGrassCount)
   // fejlesztői összehasonlítás: minden vissza a teljes rajzolásra
-  function restore(){ on=false; ready=false; for(const e of all) e.o.castShadow=!e.tree||gfxTier!=='low'; for(const e of sets){ e.im.count=e.lim; e.im.visible=true; e.im.instanceMatrix.array.set(e.src); e.im.instanceMatrix.updateRange.count=-1; e.im.instanceMatrix.needsUpdate=true; if(e.col){ e.im.instanceColor.array.set(e.col); e.im.instanceColor.updateRange.count=-1; e.im.instanceColor.needsUpdate=true; } e.vis.fill(2); }
+  function restore(){ on=false; ready=false; casters=null; for(const e of all) e.o.castShadow=!e.tree||gfxTier!=='low'; for(const e of sets){ e.im.count=e.lim; e.im.visible=true; e.im.instanceMatrix.array.set(e.src); e.im.instanceMatrix.updateRange.count=-1; e.im.instanceMatrix.needsUpdate=true; if(e.col){ e.im.instanceColor.array.set(e.col); e.im.instanceColor.updateRange.count=-1; e.im.instanceColor.needsUpdate=true; } e.vis.fill(2); }
     for(const e of grass){ e.im.count=e.lim; e.im.visible=true; e.im.instanceMatrix.array.set(e.src); e.im.instanceMatrix.updateRange.count=-1; e.im.instanceMatrix.needsUpdate=true; e.n=-1; e.id.fill(-1); } for(const e of TROLL_LODS){ e.lv=0; trollLodRange(e,0); } }
   function resume(){ sync(); ready=true; on=true; }
   // renderFrame hívja, a kamera végleges mátrixa után, minden képkockán
   function update(){ if(!on) return; planes(); cullSets(); cullGrass(); trollLods(); if(ready && renderer.shadowMap.needsUpdate) watch(); }
-  const api={ init, start, update, sync, limit, restore, resume, inView:(x,y,z,r)=>!on||inView(x,y,z,r), sets, grass, all, moved, saved:0, get ready(){ return ready; } };
+  const api={ init, start, update, sync, limit, restore, resume, inView:(x,y,z,r)=>!on||inView(x,y,z,r), inside, sets, grass, all, moved, saved:0, get ready(){ return ready; } };
   return api;
 })();

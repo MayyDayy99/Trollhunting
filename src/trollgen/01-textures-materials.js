@@ -1,4 +1,5 @@
 /* --------------------------------------------------- procedurális textúrák -- */
+/* KIAD: GLOW, SKIN_N, M */
 function glowTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);

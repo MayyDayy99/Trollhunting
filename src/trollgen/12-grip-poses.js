@@ -6,6 +6,7 @@
    Mérték: [ki, fel, előre] a vállhoz képest, a teljes karhossz arányában; a "ki" mindkét oldalon a testtől elfelé mutat.
    (A korábbi szög-tábla előjele hibás volt: a becsapódás pillanatában a kar HÁTRAFELÉ lendült, a fegyver a troll mögött járt.)
    ========================================================================== */
+/* KIAD: BOULDER_R, GRIP_PHI, GRIP_V, HAFT_R, twoHanded, weaponScale, GP */
 const BOULDER_R = .56;   // a kő középpontja a tenyértől (egység: a fegyver-skála)
 const GRIP_PHI = 1.15;   // a nyél dőlése az ököl-keretben: ~114° az alkarral, mint a kalapács-fogásnál
 const GRIP_H = [0, Math.cos(GRIP_PHI), Math.sin(GRIP_PHI)], GRIP_V = [0, -Math.sin(GRIP_PHI), Math.cos(GRIP_PHI)];   // nyél-irány (a fegyver feje felé) · az ujjak felőli oldal
@@ -66,6 +67,10 @@ const STANCES = {
   scoop: { L: [[.06, -.90, .42], [.6, .1, -.9], null, [0, -1, .15]] },   // kőhajítás bal kézzel: felvesz a földről – hátralendít – elhajít
   cock:  { L: [[.40, .56, -.30], [.95, -.1, .3], null, [.1, .8, -.6]] },
   fling: { L: [[-.10, .10, .97], [.6, -.6, -.3], null, [0, -.35, .93]] },
+  guard: { R: [[-.34, .40, .58], [.75, -.60, .10], [-.96, .22, .10], [-.35, .92, .05]], L: [[-.30, .44, .56], [.75, -.60, .10], [-.5, .8, .2], [-.35, .92, .05]] },   // karok a fej előtt keresztben (26-troll-ai.js: fejvédés)
+  panic: { R: [[.40, .72, .10], [.9, -.1, -.3], [.15, .75, -.65], [.1, .95, .1]], L: [[.40, .72, .10], [.9, -.1, -.3], [.15, .75, -.65], [.1, .95, .1]] },   // égnek emelt karok, menekülés közben kalimpálnak
+  taunt: { R: [[.34, .78, .12], [.9, -.2, .1], [.05, .92, .38], [.1, .9, .3]], L: [[.42, -.16, .66], [.5, -.8, 0], [0, .3, .95], [-.1, .35, .93]] },   // fegyverrázás, szabad kézzel a célpont felé int
+  brace: { L: [[.02, -.30, .66], [.80, -.55, -.20], null, [0, .55, .83]] },   // bal kar a jégpajzs mögött
   spit:  { R: [[.50, -.62, -.36], [.3, 0, -1], [.2, -.2, .95], [.5, -.8, -.2]], L: [[.50, -.62, -.36], [.3, 0, -1], [.2, -.2, .95], [.5, -.8, -.2]] },
 };
 

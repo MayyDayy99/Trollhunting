@@ -1,11 +1,25 @@
 
 /* ===================== Alap ===================== */
+/* KIAD: GROUND_Y, ARENA_R, SPAWN_R, clamp, lerp, rand, ERRS, ignore, errCount, logErr, stGet, stSet, worldSeed, remap, MOBILE_INPUT, LANG_KEY, I18N, tr
+   ÍRHATÓ: lang, booted, benchOn */
 const GROUND_Y = 0;
 const ARENA_R = 56;       // bejárható holdkör-tisztás (GRANDIÓZUS: ~2.7x terület)
 const SPAWN_R = 58;       // a trollok a ködös fasor mögül jönnek (radar-hatókör is ebből)
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp  = (a,b,t)=>a+(b-a)*t;
 const rand  = (a,b)=>a+Math.random()*(b-a);
+/* HIBANAPLÓ: ami elromlik, de a játék mehet tovább. Helyenként egyszer a konzolra írja, utána csak számolja; az FPS-kijelző a darabszámot, a
+   teljesítményteszt a listát is mutatja. Üres catch nincs a kódban (tests/source-lint.test.mjs): a várható „nem” (a böngésző nem adja az egeret,
+   nincs rezgőmotor) `ignore`, minden más `logErr`. A window.__loopErr az első hibát őrzi, a böngészős teszt attól pirosodik ki. */
+const ERRS=new Map(), ignore=()=>{}, errCount=()=>[...ERRS.values()].reduce((n,r)=>n+r.n,0);
+function logErr(where,e){ const r=ERRS.get(where); if(r){ r.n++; return; }
+  const msg=String((e&&e.message)||e); ERRS.set(where,{n:1,msg}); if(!window.__loopErr) window.__loopErr=where+': '+((e&&e.stack)||msg); console.error('[hiba: '+where+']',e); }
+addEventListener('error',e=>{ if(e.error && !/^\w+-extension:/.test(e.filename||'')){ logErr('váratlan',e.error); bootFail(e.error); } });
+addEventListener('unhandledrejection',e=>logErr('váratlan',e.reason));
+// a böngésző tárolója letiltva vagy tele is lehet (privát ablak): olyankor minden ugyanúgy megy, csak a játék nem emlékszik
+function stGet(k){ try{ return localStorage.getItem(k); }catch(_e){ return null; } }
+let benchOn=false;   // teljesítménymérés fut (28-perf-test.js): közben semmi nem mentődik, és a kontroller sem irányít
+function stSet(k,v){ if(benchOn) return false; try{ localStorage.setItem(k,v); return true; }catch(_e){ return false; } }
 // CO-OP: minden játékosnál UGYANAZ a pálya épül fel. A fák és sziklák helye véletlen, ezért meghívós játékban a világ-építés alatt kötött magú
 // véletlen fut (szakaszonként új maggal, mert a díszek száma telefonon más); a worldSeed(0) adja vissza az igazit. Egyjátékosban nem csinál semmit.
 const COOP_MAP=/[?&]room=[^&]/.test(location.search), realRandom=Math.random;
@@ -21,7 +35,7 @@ const I18N={
   hu:{
     title:'Troll Hunting — íjász túlélő', langButton:'EN', langAria:'Váltás angol nyelvre', langToast:'Magyar nyelv',
     hud:{ wave:'HULLÁM {n}', trolls:'trollok: {n}', score:'pont', hp:'Életerő', reload:'TÖLTÉS…', ult:'VIHAR', ultReady:'VIHAR KÉSZ — R' },
-    loading:{ main:'TROLL HUNTING', sub:'BETÖLTÉS…' },
+    loading:{ main:'TROLL HUNTING', sub:'BETÖLTÉS…', noGl:'A böngésző nem tudja elindítani a 3D-s grafikát (WebGL). Kapcsold be a hardveres gyorsítást a böngésző beállításaiban, majd töltsd újra az oldalt, vagy próbáld meg másik böngészőben.', fail:'Hiba történt a betöltés közben. Töltsd újra az oldalt! Ha megint ezt látod, ez az oka: {e}' },
     mobile:{ shoot:'LŐ', shootAltAria:'Bal oldali lövés', melee:'ÜT', jump:'UGR', sprint:'FUT', ult:'Vihar', pauseAria:'Szünet', fullscreen:'FULL', fullscreenAria:'Teljes képernyő', rotate:'FORD', rotateAria:'Fekvő mód', rotateHint:'Fordítsd fekvőbe a telefont a kényelmes játékhoz.' },
     elements:{ base:'ALAP', fire:'TŰZ', ice:'JÉG', poison:'MÉREG', lightning:'VILLÁM' },
     legend:{ element:'ELEM · SZÍN', type:'TÍPUS · FORMA', neutral:'semleges', grunt:'Mohás Troll', scout:'Fürge Kobold', brute:'Kőbunkó', shard:'Kőszilánk', shaman:'Sámán', spitter:'Köpködő', wisp:'Lidérc' },
@@ -37,14 +51,15 @@ const I18N={
     shop:{ title:'KOVÁCSMŰHELY', points:'PONT', waveDone:'HULLÁM {wave} TELJESÍTVE — VÁSÁROLJ, AMENNYIT BÍRSZ', next:'TOVÁBB → HULLÁM {wave}', foot:'Minden fejlesztés a futamra szól', lanes:{atk:'TÁMADÁS', def:'VÉDELEM', mys:'ELEMI-MISZTIKA'}, locked:'H{wave}-TŐL',
       upgrades:{ dmg:['Szakás Hegy','+15% nyíl-sebzés'], hands:['Fürge Kéz','+15% húzás, -10% töltés'], crit:['Kritikus Lövés','+8% esély / rang: a nyíl ×2 sebzést üt'], drawcap:['Mély Feszítés','+25% max-felhúzás: keményebb, laposabb, távolabb'], multishot:['Megosztott Lövés','+1 nyíl lövésenként (szórás)'], pierce:['Áttörő Hegy','az ALAP nyíl átüt +1 trollon /rang'], elite:['Elit-Vadász','+20% sebzés / rang az ELIT trollok ellen'], ricochet:['Pattanó Nyíl','az ALAP nyíl a legközelebbi trollra pattan +1× /rang'], hp:['Edzett Bőr','+30 max élet (gyógyít is)'], regen:['Moha-gyógyulás','+1.2 élet / mp'], speed:['Fürge Láb','+8% mozgás-sebesség'], orbs:['Gyógyító Gömbök','élet-gömb +20 gyógyítás és 6mp-cel gyorsabb újraéledés / rang'], lifesteal:['Életfaló','ölés gyógyít +4 / fej +8'], lastchance:['Utolsó Esély','1×/futam: a halálos ütést 1 élettel túléled + 2s sérthetetlenség'], ult:['Vihar-Vezeték','+30% VIHAR-töltés'], pontkov:['Pontkovács','+10% pont / rang minden ölésből'], dot:['Maró Méreg','+40% tűz/méreg DoT'], elemradius:['Robbanó Szív','+30% elemi AoE-sugár'], elempower:['Őselem','+20% elemi erő (sebzés+státusz)'], vihar:['Vihar-Mester','a VIHAR csapás-sebzése 8 → 35 → 62'], szilank:['Szilánk-vihar','a FAGYOTT troll halálakor jég-robbanás sebzi a környezőket (2. rang: bármely jeges trollra)'] }
     },
-    over:{ eyebrow:'Elestél', title:'VÉGE', restart:'ÚJRA ▶', stat:'Elért hullám: <b>{wave}</b> &nbsp;·&nbsp; Pont: <b>{score}</b>' },
-    coop:{ waitEyebrow:'CO-OP · VÁRÓTEREM', waitTitle:'VÁRÓTEREM', room:'Szoba:', startTogether:'A csapat együtt indul. Bárki megnyomhatja a STARTOT.', team:'Csapat', start:'START ▶', starting:'INDÍTÁS…', together:'mindenki egyszerre indul', you:'Te', playing:'játszik', copy:'MEGHÍVÓ LINK MÁSOLÁSA', copied:'MÁSOLVA ✓', alone:'még egyedül vagy', reconnect:'CO-OP újracsatlakozva: ', reconnecting:'újracsatlakozás…' },
+    over:{ eyebrow:'Elestél', title:'VÉGE', restart:'ÚJRA ▶', room:'VÁRÓTEREM ▶', stat:'Elért hullám: <b>{wave}</b> &nbsp;·&nbsp; Pont: <b>{score}</b>' },
+    coop:{ waitEyebrow:'CO-OP · VÁRÓTEREM', waitTitle:'VÁRÓTEREM', room:'Szoba:', startTogether:'A csapat együtt indul. Bárki megnyomhatja a STARTOT.', team:'Csapat', start:'START ▶', starting:'INDÍTÁS…', together:'mindenki egyszerre indul', you:'Te', playing:'játszik', copy:'MEGHÍVÓ LINK MÁSOLÁSA', copied:'MÁSOLVA ✓', alone:'még egyedül vagy', reconnect:'CO-OP újracsatlakozva: ', reconnecting:'újracsatlakozás…', reload:'ÚJRATÖLTÉS', newer:'Frissült a játék. Töltsd újra az oldalt, hogy minden működjön.',
+      old:'A szerver régebbi, mint a játék: most nincsenek csapdák, farkasok és trükkös trollok. Frissítés a szerver gépén, az mp-server mappában: npm run update' },
     toast:{ gpuHint:'Az integrált videókártyán fut a játék, ezért csökkentett felbontással megy. Ha van erősebb kártyád: Windows Beállítások → Kijelző → Grafika → böngésző → Nagy teljesítmény', fsUnsupported:'A teljes képernyőt ez a böngésző nem támogatja', fsDenied:'Teljes képernyő: engedélyezd a böngészőben', landscapeRequested:'Fekvő mód kérve', rotatePhone:'Fordítsd fekvőbe a telefont', wave:'HULLÁM {n}', eliteWave:'HULLÁM {n} — ⚔ ELIT HULLÁM! ({count} elit)', wisp:'❄ LIDÉRC felbukkan — lebegő szellem!', heal:'+{n} ÉLET', lastChance:'⭐ UTOLSÓ ESÉLY! 2 mp sérthetetlenség', eliteDown:'⚔ ELIT LEDÖNTVE! +{n}', shamanDown:'SÁMÁN LETERÍTVE!', waveDone:'HULLÁM {n} TELJESÍTVE', headshot:'FEJLÖVÉS!', absorb:'ELNYELTE!', elemHint:'1–5: VÁLTS ELEMI NYILAT — TŰZ · JÉG · MÉREG · VILLÁM', vihar:'VIHAR! ({element})', viharPlain:'VIHAR!', overload:'FAGYTÚLTÖLTÉS!', steam:'GŐZROBBANÁS!', ignite:'MÉRGES GYÚJTÁS!', galvanic:'GALVÁN PERMET!', rot:'FAGYOS ROTHADÁS!' }
   },
   en:{
     title:'Troll Hunting — archer survivor', langButton:'HU', langAria:'Switch to Hungarian', langToast:'English language',
     hud:{ wave:'WAVE {n}', trolls:'trolls: {n}', score:'score', hp:'Health', reload:'RELOADING…', ult:'STORM', ultReady:'STORM READY — R' },
-    loading:{ main:'TROLL HUNTING', sub:'LOADING…' },
+    loading:{ main:'TROLL HUNTING', sub:'LOADING…', noGl:'The browser cannot start 3D graphics (WebGL). Turn on hardware acceleration in the browser settings and reload the page, or try another browser.', fail:'Something went wrong while loading. Reload the page! If you see this again, the cause is: {e}' },
     mobile:{ shoot:'FIRE', shootAltAria:'Left fire button', melee:'HIT', jump:'JUMP', sprint:'RUN', ult:'Storm', pauseAria:'Pause', fullscreen:'FULL', fullscreenAria:'Fullscreen', rotate:'TURN', rotateAria:'Landscape mode', rotateHint:'Rotate your phone to landscape for comfortable play.' },
     elements:{ base:'BASE', fire:'FIRE', ice:'ICE', poison:'POISON', lightning:'LIGHTNING' },
     legend:{ element:'ELEMENT · COLOR', type:'TYPE · SHAPE', neutral:'neutral', grunt:'Mossy Troll', scout:'Swift Kobold', brute:'Stone Brute', shard:'Stone Shard', shaman:'Shaman', spitter:'Spitter', wisp:'Wisp' },
@@ -60,8 +75,9 @@ const I18N={
     shop:{ title:'FORGE', points:'SCORE', waveDone:'WAVE {wave} CLEARED — BUY AS MUCH AS YOU CAN', next:'NEXT → WAVE {wave}', foot:'Upgrades last for this run only', lanes:{atk:'ATTACK', def:'DEFENSE', mys:'ELEMENTAL MYSTICISM'}, locked:'WAVE {wave}+',
       upgrades:{ dmg:['Serrated Tip','+15% arrow damage'], hands:['Quick Hands','+15% draw speed, -10% reload'], crit:['Critical Shot','+8% chance/rank: arrows deal ×2 damage'], drawcap:['Deep Draw','+25% max draw: harder, flatter, farther'], multishot:['Split Shot','+1 extra arrow per shot (spread)'], pierce:['Piercing Tip','BASE arrows pierce +1 troll/rank'], elite:['Elite Hunter','+20% damage/rank against ELITE trolls'], ricochet:['Ricochet Arrow','BASE arrows bounce to the nearest troll +1×/rank'], hp:['Hardened Skin','+30 max health and heals immediately'], regen:['Moss Mending','+1.2 health/sec'], speed:['Fleet Foot','+8% movement speed'], orbs:['Healing Orbs','health orbs heal +20 and respawn 6s faster/rank'], lifesteal:['Life Eater','kills heal +4 / headshots +8'], lastchance:['Last Chance','1×/run: survive a lethal hit at 1 HP + 2s invulnerability'], ult:['Storm Conduit','+30% STORM charge'], pontkov:['Score Smith','+10% score/rank from every kill'], dot:['Corrosive Poison','+40% fire/poison DoT'], elemradius:['Explosive Heart','+30% elemental AoE radius'], elempower:['Primal Element','+20% elemental power (damage + status)'], vihar:['Storm Master','STORM strike damage 8 → 35 → 62'], szilank:['Shard Storm','frozen trolls explode on death and damage nearby enemies (rank 2: any icy troll)'] }
     },
-    over:{ eyebrow:'You fell', title:'GAME OVER', restart:'RETRY ▶', stat:'Wave reached: <b>{wave}</b> &nbsp;·&nbsp; Score: <b>{score}</b>' },
-    coop:{ waitEyebrow:'CO-OP · LOBBY', waitTitle:'LOBBY', room:'Room:', startTogether:'The team starts together. Anyone can press START.', team:'Team', start:'START ▶', starting:'STARTING…', together:'everyone starts at the same time', you:'You', playing:'playing', copy:'COPY INVITE LINK', copied:'COPIED ✓', alone:'no teammates yet', reconnect:'CO-OP reconnected: ', reconnecting:'reconnecting…' },
+    over:{ eyebrow:'You fell', title:'GAME OVER', restart:'RETRY ▶', room:'LOBBY ▶', stat:'Wave reached: <b>{wave}</b> &nbsp;·&nbsp; Score: <b>{score}</b>' },
+    coop:{ waitEyebrow:'CO-OP · LOBBY', waitTitle:'LOBBY', room:'Room:', startTogether:'The team starts together. Anyone can press START.', team:'Team', start:'START ▶', starting:'STARTING…', together:'everyone starts at the same time', you:'You', playing:'playing', copy:'COPY INVITE LINK', copied:'COPIED ✓', alone:'no teammates yet', reconnect:'CO-OP reconnected: ', reconnecting:'reconnecting…', reload:'RELOAD', newer:'The game has been updated. Reload the page so that everything works.',
+      old:'The server is older than the game: no traps, wolves or tricky trolls for now. To update it, on the server machine, in the mp-server folder: npm run update' },
     toast:{ gpuHint:'The game runs on the integrated graphics, so it uses a lower resolution. If you have a stronger GPU: Windows Settings → Display → Graphics → your browser → High performance', fsUnsupported:'This browser does not support fullscreen', fsDenied:'Fullscreen: allow it in your browser', landscapeRequested:'Landscape mode requested', rotatePhone:'Rotate your phone to landscape', wave:'WAVE {n}', eliteWave:'WAVE {n} — ⚔ ELITE WAVE! ({count} elite)', wisp:'❄ WISP appears — a floating spirit!', heal:'+{n} HEALTH', lastChance:'⭐ LAST CHANCE! 2s invulnerability', eliteDown:'⚔ ELITE DOWN! +{n}', shamanDown:'SHAMAN DOWN!', waveDone:'WAVE {n} CLEARED', headshot:'HEADSHOT!', absorb:'ABSORBED!', elemHint:'1–5: SWITCH ELEMENTAL ARROWS — FIRE · ICE · POISON · LIGHTNING', vihar:'STORM! ({element})', viharPlain:'STORM!', overload:'FROST OVERLOAD!', steam:'STEAM BURST!', ignite:'TOXIC IGNITION!', galvanic:'GALVANIC SPRAY!', rot:'FROZEN ROT!' }
   }
 };
@@ -69,8 +85,12 @@ function fmtI18n(s, vars){ return String(s).replace(/\{(\w+)\}/g,function(_,k){ 
 function tr(path, vars){ const parts=path.split('.'); let v=I18N[lang]||I18N.hu; for(const p of parts){ v=v&&v[p]; } if(v==null){ v=I18N.hu; for(const p of parts){ v=v&&v[p]; } } if(v==null) return path; return (typeof v==='string') ? fmtI18n(v, vars) : v; }
 function initLang(){
   const q=new URLSearchParams(location.search).get('lang');
-  if(q==='hu'||q==='en'){ try{ localStorage.setItem(LANG_KEY,q); }catch(_e){} return q; }
-  try{ const saved=localStorage.getItem(LANG_KEY); if(saved==='hu'||saved==='en') return saved; }catch(_e){}
+  if(q==='hu'||q==='en'){ stSet(LANG_KEY,q); return q; }
+  const saved=stGet(LANG_KEY); if(saved==='hu'||saved==='en') return saved;
   return ((navigator.language||'').toLowerCase().startsWith('hu')) ? 'hu' : 'en';
 }
 let lang=initLang();
+// ha a játék betöltés közben áll le (nincs WebGL, hibás bővítmény), a töltőképernyő magától sosem tűnne el: megmondja, mi a teendő
+let booted=false;   // a 27-frame-warmup.js állítja, amikor a menü megjelenik
+function bootFail(e){ const el=document.getElementById('loading'), msg=String((e&&e.message)||e); if(booted||!el) return;
+  el.classList.add('fail'); el.querySelector('.lsub').textContent=tr(/webgl/i.test(msg)?'loading.noGl':'loading.fail',{e:msg}); }

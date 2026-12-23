@@ -3,9 +3,10 @@
 // The map is built by the game client, and every client of a room builds the same one (worldSeed in
 // src/game/00-core.js). Whoever presses START sends the shapes that are solid for trolls (coopMap in
 // src/game/29-coop.js). Without them (an older client) `map` is null and the trolls walk in a straight
-// line, as they always did. The steering mirrors the single-player one in src/game/26-troll-ai.js
-// (detour, unstick) and src/game/12-camera-collision.js (pushMob).
+// line, as they always did. The steering mirrors the single-player one in src/game/26-troll-ai.js (detour, unstick).
 // No I/O and no shared state in here: tests/coop-nav.test.mjs drives the functions directly.
+
+import { pushOut } from '../src/shared/config.js';
 
 const MAX_SHAPES = 800;
 const EDGE       = 55;                               // no troll backs out of the arena further than this
@@ -68,24 +69,8 @@ function blocked(near, x, z, ux, uz, L, r) {
   return false;
 }
 
-function pushOut(near, p, r) {
-  let moved = false;
-  for (let pass = 0; pass < 2; pass++) {
-    for (const s of near) {
-      if (s.r) {
-        const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), R = s.r + r;
-        if (d >= R) continue;
-        if (d < 1e-4) p.x = s.x + R; else { p.x = s.x + dx * R / d; p.z = s.z + dz * R / d; }
-      } else {
-        const l = p.x - (s.minX - r), h = s.maxX + r - p.x, b = p.z - (s.minZ - r), f = s.maxZ + r - p.z, min = Math.min(l, h, b, f);
-        if (min <= 0) continue;
-        if (min === l) p.x -= l; else if (min === h) p.x += h; else if (min === b) p.z -= b; else p.z += f;
-      }
-      moved = true;
-    }
-  }
-  return moved;
-}
+const near = (map, p) => map.walls.filter(s => s.r ? Math.hypot(s.x - p.x, s.z - p.z) < s.r + REACH
+  : Math.hypot(clamp(p.x, s.minX, s.maxX) - p.x, clamp(p.z, s.minZ, s.maxZ) - p.z) < REACH);
 
 const nav = m => m.nav || (m.nav = { near: [], turn: 0, ux: 0, uz: 0, x: 0, z: 0, dodge: 0, side: Math.random() < 0.5 ? -1 : 1,
   look: 0, sees: true, x0: m.pos.x, z0: m.pos.z, t: 0, want: 0, stuck: 0, xl: m.pos.x, zl: m.pos.z, path: 0, pass: 0, ext: 0 });
@@ -138,15 +123,30 @@ export function walk(map, m, ux, uz, step, dist, dt) {
   const n = nav(m), r = bodyR(m);
   if ((n.turn -= dt) <= 0 || ux * n.ux + uz * n.uz < 0) {
     n.turn = LOOK_EVERY; n.ux = ux; n.uz = uz;
-    n.near = map.walls.filter(s => s.r ? Math.hypot(s.x - p.x, s.z - p.z) < s.r + REACH
-      : Math.hypot(clamp(p.x, s.minX, s.maxX) - p.x, clamp(p.z, s.minZ, s.maxZ) - p.z) < REACH);
+    n.near = near(map, p);
     head(n, p, ux, uz, dist, r);
   }
   if (n.pass > 0) n.dodge = 0;
+  if (dist < 2.5) n.path = 0;                        // taking its place beside the player is not pacing up and down in a pocket
   p.x += (n.dodge ? n.x : ux) * step; p.z += (n.dodge ? n.z : uz) * step;
   if (!unstick(n, p, step, dt, r)) pushOut(n.near, p, r);
   const R = Math.hypot(p.x, p.z);
   if (R > EDGE) { p.x *= EDGE / R; p.z *= EDGE / R; }
+}
+
+/** Thrown or jumping: `m` ends up at (x, z), or beside the wall that stands there. */
+export function shift(map, m, x, z) {
+  const p = m.pos, n = nav(m); p.x = x; p.z = z;
+  if (map) { n.near = near(map, p); n.turn = 0; n.pass = 0; pushOut(n.near, p, bodyR(m)); n.x0 = n.xl = p.x; n.z0 = n.zl = p.z; n.t = n.want = n.path = 0; }
+  const R = Math.hypot(p.x, p.z); if (R > EDGE) { p.x *= EDGE / R; p.z *= EDGE / R; }
+}
+
+/** Is there room for a body of radius r at (x, z)? */
+export function free(map, x, z, r) {
+  if (x * x + z * z > 49 * 49) return false;
+  if (!map) return true;
+  const p = { x, z }; pushOut(map.walls, p, r * 0.85);
+  return Math.hypot(p.x - x, p.z - z) < 0.06;
 }
 
 /** After the trolls pushed each other apart: nobody ends up inside a wall. */

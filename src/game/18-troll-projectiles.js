@@ -3,6 +3,8 @@
    m.g / m.head / m.arms). Gerinc-tüskék, zuzmó-csomók, szőrcsomók, szemölcsök,
    halvány világító spórák — hogy a sziluett gazdagabb, kevésbé "fapados" legyen.
    Megosztott anyagokat használ (nincs per-troll material-leak a mesh-eken). */
+/* KIAD: embellishTroll, elementSkin, monsters, TROLL_TYPES, ebombs, _beamTo, shotFrom, trollShots, staffGlow, wbolts, updateWbolts, updateBombs, resetBombs, abolts,
+     updateAbolts, resetAbolts, beamTube, drawBeam, applyWither, updateWither, HPBAR_W, HPBAR_GEO, HPMAT_BG, HPMAT_HI, HPMAT_MID, HPMAT_LO, HPBAR_LINGER, _hpQ */
 const lichenMat = std({color:0x9fb59f, roughness:1});
 const wispCloth = std({color:0x0e2c38, emissive:0x1b6f8c, emissiveIntensity:0.5});   // FÁZIS: opaque szellem-köpeny (shared -> warmup elő-fordítja, disposeMonster nem dobja el)
 function embellishTroll(m){

@@ -1,6 +1,7 @@
 /* ============================================================================
    6) ANIMÁCIÓ — járás / támadás / halál (a demóhoz; a játék sajátját is bírja)
    ========================================================================== */
+/* KIAD: ATK, ATK_POOL, anim */
 const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 /* egyoldalas, sima lebeny — a térd/boka görbékhez (ref: Claude-of-Duty clips.js `lobe`).

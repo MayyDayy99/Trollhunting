@@ -1,4 +1,6 @@
 /* ===================== Aréna / díszlet ===================== */
+/* KIAD: flatDisc, GEN_PROP, GEN_SPOTS, CAVE_FRONT_R, CAVE_FOOT, inCaveFoot, altarRune, hillH, FALLS, flammables, tree, ROCK_SPOTS, rock, swayers, MUSH_STEM, MUSH_CAP,
+     MUSH_RING, MUSH_DOTS */
 worldSeed(1);
 applyStylized(groundMat,'ground');
 /* fekvő korong az origó körül: a legyező közepe NEM a (0,0) pont. Oda születik a játékos, és ott a középső csúcs pontosan a kamera síkjába esne (w=0):

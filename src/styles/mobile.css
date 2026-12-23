@@ -47,10 +47,10 @@ html.touch #fps{left:calc(18px + 200px*var(--u) + env(safe-area-inset-left));top
 html.touch #hpwrap .hprow{margin-bottom:4px;} html.touch #hpwrap .lab{font-size:9px;} html.touch #hpnum{font-size:calc(15px*var(--u));}
 html.touch #hpbar{height:calc(11px*var(--u));} html.touch #dashrow{margin-top:5px;} html.touch #dashrow .dk{font-size:8px;}
 html.touch #dmgpop{top:auto;bottom:-28px;right:auto;left:8px;}
-html.touch #buffs{left:calc(10px + env(safe-area-inset-left));top:calc(14px + 76px*var(--u) + env(safe-area-inset-top));bottom:auto;}
+html.touch #buffs{left:calc(10px + env(safe-area-inset-left));top:calc(14px + 76px*var(--u) + var(--petH,0px) + env(safe-area-inset-top));bottom:auto;}
 html.touch #buffs .bf{font-size:9px;padding:5px 9px;}
-html.touch #coopHud{left:calc(10px + env(safe-area-inset-left));top:calc(14px + 66px*var(--u) + env(safe-area-inset-top));width:calc(200px*var(--u));padding:4px 9px;font-size:10px;background:rgba(8,14,28,.42);} html.touch #coopHud li{height:15px;grid-template-columns:7px minmax(0,1fr) 38%;} html.touch #coopHud .pd{width:7px;height:7px;}
-html.touch body.coop #buffs{top:calc(26px + 66px*var(--u) + 15px*var(--coopn,1) + env(safe-area-inset-top));}
+html.touch #coopHud{left:calc(10px + env(safe-area-inset-left));top:calc(14px + 66px*var(--u) + var(--petH,0px) + env(safe-area-inset-top));width:calc(200px*var(--u));padding:4px 9px;font-size:10px;background:rgba(8,14,28,.42);} html.touch #coopHud li{height:15px;grid-template-columns:7px minmax(0,1fr) 38%;} html.touch #coopHud .pd{width:7px;height:7px;}
+html.touch body.coop #buffs{top:calc(26px + 66px*var(--u) + var(--petH,0px) + 15px*var(--coopn,1) + env(safe-area-inset-top));}
 html.touch #score{left:auto;right:calc(22px + 100px*var(--u) + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));text-align:right;}
 html.touch #score .n{font-size:calc(22px*var(--u));} html.touch #score small{font-size:8px;}
 html.touch #combo{left:auto;right:calc(22px + 100px*var(--u) + env(safe-area-inset-right));top:calc(14px + 44px*var(--u) + env(safe-area-inset-top));text-align:right;transform-origin:right top;}
@@ -95,11 +95,11 @@ html.touch #powlabel{top:calc(50% + 46px);}
 }
 /* ÁLLÓ TELEFON: két sorban a felső HUD (élet · pont · gombok, alatta sorozat · hullám · radar), az elem-gombok pedig a joystick és a LŐ alatt */
 @media (orientation:portrait) and (max-width:640px){
-  html.touch #wave{left:calc(50% + 57px*var(--u));top:calc(16px + 62px*var(--u) + env(safe-area-inset-top));}
-  html.touch #combo{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(20px + 62px*var(--u) + env(safe-area-inset-top));text-align:left;transform-origin:left top;} html.touch #combo .ct{margin-left:0;}
-  html.touch body.coop #combo{top:calc(30px + 66px*var(--u) + 15px*var(--coopn,1) + env(safe-area-inset-top));}
-  html.touch #topstack{top:calc(26px + 134px*var(--u) + env(safe-area-inset-top));width:92vw;} html.touch #topstack #bossbar{width:min(300px,72vw);}
+  html.touch #wave{left:calc(50% + 57px*var(--u));top:calc(16px + 62px*var(--u) + var(--petH,0px) + env(safe-area-inset-top));}
+  html.touch #combo{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(20px + 62px*var(--u) + var(--petH,0px) + env(safe-area-inset-top));text-align:left;transform-origin:left top;} html.touch #combo .ct{margin-left:0;}
+  html.touch body.coop #combo{top:calc(30px + 66px*var(--u) + var(--petH,0px) + 15px*var(--coopn,1) + env(safe-area-inset-top));}
+  html.touch #topstack{top:calc(26px + 134px*var(--u) + var(--petH,0px) + env(safe-area-inset-top));width:92vw;} html.touch #topstack #bossbar{width:min(300px,72vw);}
   html.touch #buffs,html.touch body.coop #buffs{top:46%;}
   html.touch .cg-multi b{font-size:min(30px,7vw);}
-  html.touch .mobile-actions,html.touch #mobileMove{bottom:calc(26px + 58px*var(--u) + env(safe-area-inset-bottom));} html.touch #arsenalHud{bottom:calc(6px + 68px*var(--u) + env(safe-area-inset-bottom));}
+  html.touch .mobile-actions,html.touch #mobileMove{bottom:calc(36px + 58px*var(--u) + env(safe-area-inset-bottom));} html.touch #arsenalHud{bottom:calc(6px + 68px*var(--u) + env(safe-area-inset-bottom));max-width:94vw;} html.touch #cataHud{bottom:calc(46px + 206px*var(--u) + env(safe-area-inset-bottom));}
 }

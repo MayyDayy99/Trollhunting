@@ -1,6 +1,7 @@
 /* ============================================================================
    1) PARAMÉTERTÉR — a "végtelen troll" alkatrész-készlete
    ========================================================================== */
+/* KIAD: PARTS, SKINS, EL_SKIN, NAME_ADJ, NAME_NOUN, BOSS_TITLE */
 const PARTS = {
   nose:   ['bulb', 'hook', 'flat', 'long', 'snout', 'slit'],
   ear:    ['leaf', 'bat', 'droop', 'fin', 'stub'],

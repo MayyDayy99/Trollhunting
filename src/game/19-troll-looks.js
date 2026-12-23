@@ -3,6 +3,9 @@
        kirajzolódik a sziluett. (2) TALÁLAT-VILLANÁS: a troll saját anyagai egy pillanatra kifehérednek (per-troll uniform).
    (3) SEBZÉS-SZÁMOK: a HP-változásból (bármilyen forrás: nyíl, DoT, reakció, co-op szerver) lebegő számok.
    (4) Előbújás-por a barlangszájnál, (5) lélek-szikrák + pont-felirat halálkor. Mind vizuál-only (SP + co-op). */
+/* KIAD: _rimGore, setTrollFlash, updateDmgNums, placeDmgNums, tickDmgNum, trollCollapseDust, trollSpawnFx, trollDeathFx, updateHpBar, makeMonster, TROLLPREP, prepTroll,
+     TROLL_BLOB_GEO, TROLL_BLOB_MAT, severSkin, disposeMonster
+   ÍRHATÓ: dnOn, USE_TROLLGEN */
 const _rimSharedU={value:0}, _rimT={value:0}, _rimZero={value:0}, _rimGore={value:new THREE.Vector3(0.30,0.010,0.016)}, _rimGlow={value:new THREE.Vector3(1,1,1)};
 function _rimKey(){ return 'troll-rim'; }
 function trollRimCompile(sh){
@@ -36,7 +39,7 @@ function trollRimCompile(sh){
 function applyTrollRim(m){
   const flash=[], own=new Set((m.gen&&m.gen._mats)||[]);
   m.g.traverse(o=>{ if(!o.isMesh) return; const mat=o.material; if(!mat||!mat.isMeshStandardMaterial) return;
-    if(o.geometry && o.geometry.attributes.position && !o.geometry.index && !o.geometry.userData._tsm){ try{ smoothNormals(o.geometry,54); }catch(_e){} }   // indexelt primitív (gömb/henger) normáljai már simák   // AA-indie: lágy, élmegtartó árnyalás a trollokon
+    if(o.geometry && o.geometry.attributes.position && !o.geometry.index && !o.geometry.userData._tsm){ try{ smoothNormals(o.geometry,54); }catch(e){ logErr('troll-árnyalás',e); } }   // indexelt primitív (gömb/henger) normáljai már simák   // AA-indie: lágy, élmegtartó árnyalás a trollokon
     if(mat.flatShading){ mat.flatShading=false; mat.needsUpdate=true; }
     if(mat.bumpMap && !mat.userData._bmp){ mat.userData._bmp=1; mat.bumpScale*=(mat.bumpMap===SKIN_N?0.22:0.35); }   // sima árnyalásnál a régi dombortérkép "filcesen" zajos volt
     if(mat.transparent) return;
@@ -180,7 +183,7 @@ var USE_TROLLGEN = true;
 function makeMonster(type, scale, hp, speed, el, seed){
   if(!(USE_TROLLGEN && window.TrollGen)) return makeMonsterLegacy(type, scale, hp, speed, el);
   try { return makeMonsterGen(type, scale, hp, speed, el, seed); }
-  catch(e){ console.error('[TrollGen] build hiba -> legacy rig:', e && e.message);   // hiba, nem figyelmeztetés: a böngészős teszt ettől pirosodik ki
+  catch(e){ logErr('troll építése: '+type,e);   // a régi, egyszerű troll jön helyette
     return makeMonsterLegacy(type, scale, hp, speed, el); }
 }
 /* ELŐRE ÉPÍTETT TROLLOK: egy troll megszobrászása 10-30 ms CPU — idézéskor ez akadás lenne. Ezért a következő trollokat a háttérben,
@@ -193,7 +196,7 @@ function tickTrollPrep(){
   if(!P.next){ const id=pickTrollType(); P.next={id, el:rollMonsterEl(id)}; prepTroll(id, P.next.el); }
   const j=P.jobs.find(q=>!q.gen); if(!j) return;
   try{ if(!j.it){ j.G=TrollGen.describe(j.seed,{caste:j.id, el:j.el, tier:'normal'}); j.it=TrollGen.buildSteps(j.G,3); }
-    TrollGen.setDetail(gfxTier==='low'?1.32:(gfxTier==='medium'?1.12:1)); const r=j.it.next(); if(r.done) j.gen=r.value; }catch(e){ console.error('[TrollGen] előépítés hiba:', e && e.message); P.jobs.splice(P.jobs.indexOf(j),1); }
+    TrollGen.setDetail(gfxTier==='low'?1.32:(gfxTier==='medium'?1.12:1)); const r=j.it.next(); if(r.done) j.gen=r.value; }catch(e){ logErr('troll előépítése: '+j.id,e); P.jobs.splice(P.jobs.indexOf(j),1); }
 }
 function takeTroll(id, el){ const J=TROLLPREP.jobs; let j=J.find(q=>q.gen && q.id===id && q.el===(el||null)) || J.find(q=>q.id===id && q.el===(el||null)); if(!j) return null;
   J.splice(J.indexOf(j),1); if(!j.gen){ if(!j.it) return null; let r; do r=j.it.next(); while(!r.done); j.gen=r.value; } return j; }
@@ -237,19 +240,17 @@ function makeMonsterGen(type, scale, hp, speed, el, seed){
   m.el = (el!==undefined) ? el : (T.el||null);                   // a TrollGen már beépítette az elem-vizuált (tint+aura) a genomból
   // FEJLÖVÉS-GÖMB a VALÓDI fejhez: a genom bodyCY/headCY becslése a kis kasztoknál (scout/shard) elcsúszott,
   // ezért a fej tényleges világ-magasságából számolunk (a legacy rig is így tett).
-  try{ g.updateMatrixWorld(true);
-    const _hp=new THREE.Vector3(); gen.head.getWorldPosition(_hp);
-    m.headCY = _hp.y - g.position.y;                                  // fej-közép a troll gyökeréhez képest (világ-skálán); a sugár a koponyáé (szarv, fül nem számít bele)
-  }catch(_e){}
+  { g.updateMatrixWorld(true); const _hp=new THREE.Vector3(); gen.head.getWorldPosition(_hp);
+    m.headCY = _hp.y - g.position.y; }                                // fej-közép a troll gyökeréhez képest (világ-skálán); a sugár a koponyáé (szarv, fül nem számít bele)
   // FPS: csak a sziluett vessen árnyékot
   g.traverse(o=>{ if(o.isMesh) o.castShadow=false; });
   if(gfxTier==='high') [gen.torso, gen.head, gen.legs&&gen.legs.L, gen.legs&&gen.legs.R, gen.arms&&gen.arms.L, gen.arms&&gen.arms.R]
     .forEach(p=>{ if(p) p.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); });
   { const blob=new THREE.Mesh(TROLL_BLOB_GEO, TROLL_BLOB_MAT); blob.position.y=0.03; blob.scale.setScalar(Math.max(0.6,(gen.bodyR||0.8)/(gen.scale||1)*1.25)); blob.layers.set(NOBLOOM_LAYER); blob.renderOrder=-1; g.add(blob); }   // puha talp-árnyék (minden fokozaton; olcsó)
   attachHpBar(m);
-  try{ applyTrollRim(m); }catch(_e){}   // LÁTVÁNY-TURBÓ: rim-fény + találat-villanás uniformok
+  try{ applyTrollRim(m); }catch(e){ logErr('troll perem-fénye',e); }   // LÁTVÁNY-TURBÓ: rim-fény + találat-villanás uniformok
   if(gen.pose) gen.pose('bind');   // a csont-kötés a szobrászás pózában történik (a két csonthoz kötött határ-csúcsok csak így pontosak)
-  try{ batchTrollMeshes(m); }catch(e){ console.warn('[troll batch] kimarad:', e && e.message); }
+  try{ batchTrollMeshes(m); }catch(e){ logErr('troll-összevonás',e); }
   if(gen.pose) gen.pose('rest');   // FPS: ~100 -> ~25 rajzolási hívás / troll
   return m;
 }

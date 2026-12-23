@@ -1,4 +1,8 @@
 /* ===================== Hullám-rendszer / játékállapot ===================== */
+/* KIAD: RUN, RUNM, SHOP_DEFS, BOW_DEFS, ownedBows, activeBow, dressBow, buyBow, renderBowShop, applyUpgrades, sightBlocked, spellEvents, skyStrike, spellReady,
+     spellTarget, castElementSpell, bossDamageMultiplier, hitWithSpell, resolveSpell, updateSpells, updateArsenalHud, startWave, pickTrollType, rollMonsterEl,
+     spawnMonster, setHp
+   ÍRHATÓ: running, wave, score, toSpawn, spawnTimer, aliveCount, intermission, spawnAngles, eliteToSpawn, shopOpen, equippedBow, spellCd, spellKick */
 let running=false, wave=0, score=0, toSpawn=0, spawnTimer=0, aliveCount=0, intermission=0, spawnAngles=[], eliteToSpawn=0;
 // ===== FEJLESZTÉS-BOLT (Kovácsműhely): 5 hullámonként a SCORE-t költve, PER-RUN (nincs mentés) =====
 let shopOpen=false;
@@ -118,8 +122,6 @@ function sightBlocked(ax,ay,az,bx,by,bz,below){   // ugyanazok a látható alako
 }
 const spellEvents=[];
 // késleltetett, csak-látvány ütemek (mellék-villámcsapások, utórobbanások): előre lefoglalt sor -> nincs futás közbeni foglalás
-const spellFx=[]; for(let i=0;i<12;i++) spellFx.push({on:false,t:0,x:0,z:0,s:1});
-function laterStrike(delay,x,z,s){ for(const q of spellFx){ if(!q.on){ q.on=true; q.t=delay; q.x=x; q.z=z; q.s=s; return; } } }
 // égből lecsapó villám: fényoszlop + vastag, elágazó ív + becsapódási csillag + lökésgyűrű + izzó repedés + szétpattanó szikrák
 function skyStrike(x,z,s){
   const y=GROUND_Y;
@@ -390,8 +392,6 @@ function updateSpells(dt){
     const e=spellEvents[i]; e.delay-=dt;
     if(e.delay<=0){ spellEvents.splice(i,1); resolveSpell(e); }
   }
-  for(const q of spellFx){ if(!q.on) continue; q.t-=dt;
-    if(q.t<=0){ q.on=false; skyStrike(q.x,q.z,q.s); if(AUD.zap) AUD.zap(); if(typeof shake==='number') shake=Math.max(shake,0.14); } }
 }
 let arsenalText='';
 function updateArsenalHud(){
@@ -404,11 +404,11 @@ function updateArsenalHud(){
   if(text!==arsenalText){ arsenalText=text; el.textContent=text; }
 }
 function startWave(n){
-  wave=n; toSpawn=coop?4+n*2:6+n*3; spawnTimer=0; intermission=0;
+  wave=n; toSpawn=coop?0:6+n*3; spawnTimer=0; intermission=0;   // co-opban a szerver küldi a trollokat, a számukat és az irányukat is (29-coop.js)
   eliteToSpawn=(n%5===0 && !coop) ? 2+Math.floor(n/10) : 0;   // ELIT HULLÁM minden 5.-en (SP-only, mint a bolt): w5:2, w10:3, w15:3, w20:4...
   bossPending=(n%10===0 && !coop); if(bossPending){ toSpawn++; eliteToSpawn=Math.max(0,eliteToSpawn-1); }   // TURBÓ: minden 10. hullám élén a TROLL KIRÁLY (SP)
-  waveDmgTaken=0;
-  spawnAngles=[]; if(!coop) spawnAngles=LTAC.begin(n,toSpawn); else for(let i=0;i<toSpawn;i++) spawnAngles.push(CAVES[(Math.random()*CAVES.length)|0].ang);   // FÁZIS 5: barlang-irányok a radar-előrejelzéshez (SP: hullámonként 2–5 barlang, 17-level-tactics.js)
+  waveDmgTaken=0; WITS.wave(n); WOLF.wave(n);
+  spawnAngles=coop?[]:LTAC.begin(n,toSpawn);   // FÁZIS 5: barlang-irányok a radar-előrejelzéshez (hullámonként 2–5 barlang, 17-level-tactics.js)
   setWaveHud(n); AUD.wave(); toast(bossPending?tr('ui.bossWave',{n:n}):(eliteToSpawn?tr('toast.eliteWave',{n:n,count:eliteToSpawn}):tr('toast.wave',{n:n})));
   resetHpOrbs();   // FÁZIS 4: minden hullám frissíti az élet-gömböket (fenntartás)
   startOmen(n);    // ELEM-TAKTIKA: a hullám opcionális ómen-feladata

@@ -1,6 +1,7 @@
 /* ============================================================================
    3) DESCRIBE — a GENOM kisorsolása (determinisztikus, szerializálható)
    ========================================================================== */
+/* KIAD: describe */
 function describe(seed, opts) {
   opts = opts || {};
   const R = RNG(seed);

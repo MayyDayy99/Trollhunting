@@ -6,6 +6,7 @@
    vertex-színt a moha felé húzza. A koincidens vertexek KÖZÖS maszkot kapnak,
    így a nem-indexelt (flat) geometria lapjai nem szakadnak szét.
    ========================================================================== */
+/* KIAD: smoothstep, mossify, mossRel, springStep, hashStr, RNG, hsl */
 function hash2(x, y) {                                  // determinisztikus 2D hash
   let h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return h - Math.floor(h);

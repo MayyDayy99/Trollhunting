@@ -2,8 +2,9 @@
 #  Troll Hunting co-op server — docker-compose
 # =============================================================================
 #  Run:    docker compose up --build
-#  Then:   open http://localhost:8080  (lobby) or .../mohas-roham.html (game)
-#  WS:     ws://localhost:8080/ws
+#  Then:   open http://localhost:8090  (lobby) or .../mohas-roham.html (game)
+#  WS:     ws://localhost:8090/ws
+#  Update: npm run update   (fetches the new version, rebuilds the game and the server, restarts)
 #
 #  TRANSPORT NOTE: this game uses NO camera, so the getUserMedia secure-context
 #  rule does NOT apply. ws:// is fine on localhost. For LAN / cross-origin, put
@@ -15,7 +16,7 @@ services:
     build:
       context: ..                    # repo root: the image builds the game and needs src/shared
       dockerfile: mp-server/Dockerfile
-    image: mohas-roham-mp-server:0.1.0
+    image: mohas-roham-mp-server
     container_name: mohas-roham-mp
     ports:
       # host:container — change the host side to remap (e.g. "9090:8080").

@@ -1,6 +1,7 @@
 /* ============================================================================
    4b) FEGYVERTÁR — íjak és elemi nyilak (a játék makeArrow-jának cseréje)
    ========================================================================== */
+/* KIAD: BOWS, makeBow, ARROW_EL, makeArrowMesh */
 const BOWS = {
   bone:  { name: 'Csontív',  sub: 'agancs + ín',        limb: 0xe6dac2, wrap: 0x5a4030, glow: null },
   rune:  { name: 'Rúnaíj',   sub: 'sötét tölgy + rúna', limb: 0x2f2318, wrap: 0x1c2a3a, glow: 0x36c5ff },

@@ -1,4 +1,6 @@
 /* ===================== Fő ciklus ===================== */
+/* KIAD: clock, update, segDist, pick, easeOutCubic, easeOutBack, easeInOut
+   ÍRHATÓ: prevT */
 const clock=new THREE.Clock(); let prevT=0;
 const fwd=new THREE.Vector3(), right=new THREE.Vector3(), tmp=new THREE.Vector3();
 
@@ -61,6 +63,7 @@ function update(dt,t){
     else slashArc.visible=false;
   }
   else if(slashArc.visible) slashArc.visible=false;
+  if(BOWHANDS.PAT.k>0.01){ const k=BOWHANDS.PAT.k; meleeY-=0.60*k; meleeX+=0.12*k; meleeRotZ-=0.5*k; }   // simogatás közben az íj leereszkedik
   // ÚJRATÖLTÉS present-póz delták (alapból 0; a reload-ág tölti) — a lenti bow-írásokhoz ADDITÍVAN adódnak
   let presentY=0, presentZ=0, presentRotX=0, presentRotZ=0;
   if(drawing && running){ charge=Math.min(RUNM.drawCap, charge+dt*1.5*RUNM.drawMul*(overT>0?1.9:1)*(CARN.frenzy>0?1.5:1));
@@ -197,25 +200,26 @@ function update(dt,t){
         else VFX.spray(x,y,z,6,[0xffffff,0xbfe9ff],5,{up:-0.2,life:0.35,grav:10,w:0.02,len:0.03}); }
       if(a.el==='poison') poisonPool(x,y,z,splashR('poison')*0.5*RUNM.elemRadiusMul);   // méregtócsa = a fél sugarú sebző terület
       if(a.el!=='base'){   // beleállt ELEMI nyíl: FÉL sugarú területi sebzés (FEJLESZTÉS: Robbanó Szív sugár-szorzó; co-op: a szerver birtokolja)
-        if(coop) coop.send({t:'splash_at', x, z, el:a.el, dmg:a.dmg, charge:a.charge});
+        if(coop) coop.sendLand({s:a.cs, x, y, z, g:H.kind==='ground', el:a.el, dmg:a.dmg, charge:a.charge});
         else { elementalSplashAt(x, z, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); if(H.kind==='ground') LTAC.groundHit(a,x,z); } }   // szurok-gyújtás, villám / jég / tűz a vízben
       continue; }
     // szörny-találat: a becsapódás a testfelszín alatt van egy kicsivel (ott marad a beleállt nyíl)
     const hit=H.kind==='troll'?H.m:null, head=H.head, dmgMul=H.mul;
     if(hit) a.g.position.addScaledVector(a.vel, Math.min(0.24,(head?hit.headR:hit.bodyR)*0.4)/(a.vel.length()||1));
-    if(hit){ let dmg=a.dmg*dmgMul;
+    if(hit){ let dmg=a.dmg*dmgMul, _blk=1;
       // TROLLGEN: a nyíl BELEÁLL a trollba (a legközelebbi csonthoz kötve, vele mozog a halálig). Vizuál-only -> SP és co-op egyaránt.
-      if(hit.gen && window.TrollGen && (hit.gen.stuckArrows||[]).length<8){ try{ TrollGen.stickArrow(hit.gen, a.g.position, a.vel, a.el); }catch(_e){} }
+      if(hit.gen && window.TrollGen && (hit.gen.stuckArrows||[]).length<8){ try{ TrollGen.stickArrow(hit.gen, a.g.position, a.vel, a.el); }catch(e){ logErr('beleálló nyíl',e); } }
       if(head) hit._dnHead=true;
       if(RUNM.crit>0 && Math.random()<RUNM.crit){ dmg*=2; hit._dnCrit=true; const _q=a.g.position; EFX.flash(_q.x,_q.y,_q.z,0xffe7b8,0.35,1.8,0.16); }   // FEJLESZTÉS: Kritikus Lövés (×2)
       const _absorbed = a.el!=='base' && hit.el && hit.el===a.el;   // ROSSZ-ELEM BÜNTETÉS: a troll SAJÁT (innate) elemével lőve -> ELNYELI (gyógyul), nem sebződik. Motiválja a sima nyilat / ellen-elemet.
-      if(coopIsRemote(hit)){ hit.hurtFlash=0.15; coopOnLocalHit(hit, head, dmg, a.el, a.charge); } // CO-OP: a szerver dönt sebzés/heal/kill felől; az absorb-tellt a 'absorb' elFx hozza
+      if(coopIsRemote(hit)){ hit.hurtFlash=0.15; coopOnLocalHit(hit, a, head?'h':dmgMul===0.6?'l':'b', dmg); }   // CO-OP: a szerver dönt sebzés / elnyelés / halál felől
       else if(_absorbed){   // SP elnyelés: kis heal + tell, NINCS sebzés / reakció / státusz
         const _heal=Math.min(dmg*0.20, (hit.maxHp||hit.hp)-hit.hp); if(_heal>0) hit.hp=Math.min(hit.maxHp||hit.hp, hit.hp+_heal);
         hit.hurtFlash=0; absorbTell(hit, a.el); }
-      else { const wasStatus=hit.statusEl; const _rz=(hit.resist&&hit.resist[a.el])?hit.resist[a.el]:1; const _dmg=dmg*(hit.frozenSolid>0?1.5:1)*_rz*(hit.elite?RUNM.eliteMul:1)*bossDamageMultiplier(hit); hit.hp-=_dmg; hit.hurtFlash=(_rz>1.3?0.3:0.15);   // törékeny ×1.5 + per-troll resist
+      else { const wasStatus=hit.statusEl; const _rz=(hit.resist&&hit.resist[a.el])?hit.resist[a.el]:1; let _dmg=dmg*(hit.frozenSolid>0?1.5:1)*_rz*(hit.elite?RUNM.eliteMul:1)*bossDamageMultiplier(hit);
+        _blk=WITS.block(hit,{head,el:a.el,dmg:_dmg/(hit.maxHp||1),x:hit.g.position.x-a.vel.x,z:hit.g.position.z-a.vel.z}); _dmg*=_blk; hit.hp-=_dmg; hit.hurtFlash=(_rz>1.3?0.3:0.15);   // jégpajzs / fej elé kapott kar; törékeny ×1.5 + per-troll resist
         if(_rz<0.6){ const _q=a.g.position; for(let i=0;i<4;i++) RP.spawn(_q.x,_q.y,_q.z,rand(-1,1),rand(0,1.5),rand(-1,1),0x8a8f99,0.3,0.02,0.3,1,1); }   // ELLENÁLL: szürke sercegés (rossz elem)
-        const _skip=elementMechanic(a.g.position, a.el, hit, dmg, head, wasStatus, a.charge, a.resonant); if(!_skip) applyStatus(hit, a.el, a.charge); if(head) gainUlt(2); }   // ELEM-REACT: reakció/alap + rezonancia; fejlövés tölti a VIHAR-t
+        const _skip=_blk<0.4||elementMechanic(a.g.position, a.el, hit, dmg, head, wasStatus, a.charge, a.resonant); if(!_skip) applyStatus(hit, a.el, a.charge); if(head) gainUlt(2); }   // ELEM-REACT: reakció/alap + rezonancia; fejlövés tölti a VIHAR-t
       const hp=a.g.position;
       if(!_absorbed){ elementalImpact(hp, a.el, head);   // ELEM: becsapódás-burst (absorbnál KIHAGYVA -> az absorbTell hordozza a "rossz elem" olvasatot)
         const vl=a.vel.length()||1, ix=a.vel.x/vl, iy=a.vel.y/vl, iz=a.vel.z/vl;   // a találat iránya: visszafröccsenő moha-/bőrszilánkok + irányított megrándulás
@@ -224,13 +228,13 @@ function update(dt,t){
       if(head) AUD.head(); else AUD.hit();
       if(head && !_absorbed) callout(tr('toast.headshot'),true);
       if(!a._counted){ a._counted=true; STATS.hits++; }
-      if(!coopIsRemote(hit)) a.hitSet.add(hit);
+      a.hitSet.add(hit);
       const _willDie=(!coopIsRemote(hit) && hit.hp<=0);
       hitMarker(_absorbed?'':(_willDie?'kill':(head?'head':'')));
       if(_willDie){ const vl=a.vel.length()||1; hit._kx={src:'arrow',el:a.el,dx:a.vel.x/vl,dy:a.vel.y/vl,dz:a.vel.z/vl,pow:a.charge,perfect:a.perfect,leg:dmgMul===0.6}; killMonster(hit, head); }
       if(a.el==='lightning' && !coop && !_absorbed) LTAC.conduct(hit,a.dmg);
       let consumed = true;
-      if(a.el==='base' && !coopIsRemote(hit)){
+      if(a.el==='base'){
         if(a.pierceLeft>0){ a.pierceLeft--; consumed=false; sparks.burst(hp.x,hp.y,hp.z,6,0xcfd6df,4,0.3); }   // ÁTÜTÉS: átrepül, sebzi a következőt
         else if(a.ricochetLeft>0){ const nx=findRicochetTarget(a, a.g.position.x, a.g.position.y, a.g.position.z);
           if(nx){ a.ricochetLeft--; consumed=false; const sp=a.vel.length()||30;
@@ -241,13 +245,15 @@ function update(dt,t){
       if(consumed){ a.active=false; a.g.visible=false; }
     }
     if(a.life>6){ a.active=false; a.g.visible=false; }
-    } catch(_e){ if(!window.__loopErr){ window.__loopErr=String((_e&&_e.stack)||_e); console.error('[update arrow-loop caught — game continues; please report this]', _e); } }
+    } catch(e){ logErr('nyilak',e); }
   }
   if(running) updateBombs(dt); if(running) updateWbolts(dt);   // köpködő-bombák + LIDÉRC jég-lövedékek (szünetben befagynak)
   if(running) updateAbolts(dt); updateWither(dt);   // SÁMÁN: arkán lövedékek + gyengítés-csillapodás (a nyaláb-elrejtés mindig fusson)
 
   /* --- szörnyek --- */
   if(running){ updateSpells(dt); updateBossHazards(dt); samplePlayerVelocity(dt); updateTactics(dt,t); }   // ELEM-TAKTIKA: jégfal, kataklizma, páncél, jelek, HUD
+  WOLF.update(dt);     // TÁRS: a farkas döntése és tettei, a trollok esze előtt (26-wolf.js)
+  WITS.update(dt);     // TROLL-ÉSZ: ki kire megy, mikor üt, hová bújik (26-troll-wits.js)
   LTAC.update(dt,t);   // PÁLYA-TAKTIKA: spóragömb, rönkcsapda, szurok, rúnakő, ugrógomba, drótkötél, kőhajítás
   if(running) applyWispAuras();   // LIDÉRC-aura frissítése a monster-loop ELŐTT (hogy a trollAI friss buffot lásson)
   aliveCount=0;
@@ -355,11 +361,13 @@ function update(dt,t){
     if(m.hurtFlash>0){ m.hurtFlash-=dt; const f=m.hurtFlash>0?1:0; for(const e of m.eyes) e.material.emissiveIntensity=2+f*4; setTrollFlash(m, f?Math.min(0.34,m.hurtFlash*2.0):0); }
     else { for(const e of m.eyes) e.material.emissiveIntensity=2; if(m._flashV) setTrollFlash(m,0); }
     updateHpBar(m, dt);   // fej fölötti élet-csík: billboard + szín + sebzés-linger
-    } catch(_e){ if(!window.__loopErr){ window.__loopErr=String((_e&&_e.stack)||_e); console.error('[update monster-loop caught — game continues; please report this]', _e); } }
+    } catch(e){ logErr('trollok',e); }
   }
   if(running) separateMonsters(dt);   // troll-vs-troll szétválás (a torlódás/beszorulás ellen)
   if(running) updateGravHand(dt);   // GRAVITÁCIÓS KÉZ: lebegtetés / döngölés / ellökés a mozgás UTÁN (az AI ne írja felül a magasságot)
   for(const m of monsters) if(m.gen && m.gen.chain) tickFlail(m,dt);   // láncos buzogány: a golyó ingája a kész póz után
+  WITS.draw(dt);   // jégpajzsok a kész pózhoz
+  WOLF.draw(dt);   // a farkas teste, a kijelzője és a szívecskék
 
   /* --- hullám-vezérlés --- */
   if(running && !coopShouldSuppressLocalSpawner()){
@@ -370,7 +378,7 @@ function update(dt,t){
     if(intermission>0){ intermission-=dt; if(intermission<=0) startWave(wave+1); }
     setTrollHud(aliveCount+toSpawn+CARN.packQ.length+SPLITQ.length);
   }
-  else if(running && coop){ setTrollHud(aliveCount); }
+  else if(running && coop){ setTrollHud(aliveCount+toSpawn); }   // toSpawn: ennyit küld még a szerver ebben a hullámban
   if(coop) coopTick(dt); // FIX: peer-szinkron + interpoláció + sendInput szünetben/menüben/halál után is fusson
 
   /* --- effektek --- */
@@ -403,10 +411,12 @@ sGeo.attributes.position.needsUpdate=true;
   /* --- kamera --- */
   applyCamera(); camera.rotation.z=camRoll;
   if(running) GHOST.update(dt);   // szellemnyíl-koszorú: a kamera végleges állásához igazítva
+  BOWHANDS.place(dt);   // simogató kéz a farkas fején
   nockLoopFx(t);   // nyílhegy elem-loop: a kamera végleges állása után (különben gyors fordulásnál leszakad a hegyről)
   if(running){ camera.rotation.x+=(bowKick>0?bowKick*bowKick*0.013:0)+(spellKick>0?Math.sin(spellKick*Math.PI)*0.02:0); }   // elengedés / varázslat: apró, gyorsan lecsengő visszarúgás (a nyíl ekkor már úton van)
-  const menuCam=!running && !startScreen.classList.contains('hide');   // TURBÓ: a főmenü mögött lassan keringő kamera mutatja a tisztást
-  if(menuCam){ const a=t*0.045+0.6; camera.position.set(Math.cos(a)*27, 6.5+Math.sin(t*0.13)*1.2, Math.sin(a)*27); camera.lookAt(0,3.2,0); }
+  const menuCam=!running && (!startScreen.classList.contains('hide') || BENCH.open);   // TURBÓ: a főmenü mögött lassan keringő kamera mutatja a tisztást
+  if(menuCam){ const a=t*0.045+0.6; camera.position.set(Math.cos(a)*21.5, 8.7+Math.sin(t*0.13)*0.6, Math.sin(a)*21.5); camera.lookAt(0,3.2,0); }   // ezen a körön sehol nincs 3 méternél közelebb semmi (kintebb fák lombján és hidakon repülne át)
+  WOLF.portrait(dt,menuCam);   // a Társ lapon a kamera a farkashoz megy
   if(bow.visible===menuCam) bow.visible=!menuCam;
   if(shake>0.002){ const sk=SET.shake?shake:0, tt=idleT;
     // sima, zaj-szerű kamerarázás (5–10 Hz-es szinusz-keverék: nem képkockánként ugráló remegés) + enyhe oldalbillenés; a célzás irányát NEM téríti el

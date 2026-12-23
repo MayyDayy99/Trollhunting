@@ -2,6 +2,7 @@
    A gyors dolgok egy képkocka alatt fél-egy métert tesznek meg, ezért nem a végpontot, hanem a teljes megtett SZAKASZT nézzük,
    és mindig a legközelebbi akadály számít. A testek itt a LÁTHATÓ alakjukkal szerepelnek (ar / atop / abot + a SHOTS lista),
    mert a járás-ütköző szándékosan bővebb: azzal a nyíl a fa mellett, a levegőben állna meg. */
+/* KIAD: solidTop, shotR, SPAN, _slab, solidSpan, SWEEP, sweepSolids, segSphere, flyShot */
 const solidTop=s=>s.atop!=null?s.atop:(s.top>0?s.top:GROUND_Y+5);          // top 0 = magas fal (fa, menhir)
 const solidBot=s=>s.abot!=null?s.abot:(s.bottom||GROUND_Y);
 const shotR=(s,y)=>s.ar==null?s.r:(typeof s.ar==='number'?s.ar:s.r*(s.ar[0]+s.ar[1]*Math.exp(-Math.max(0,y-GROUND_Y)/s.ar[2])));

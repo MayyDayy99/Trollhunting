@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const THREE = require('three');
 const { between, game } = require('./source.cjs');
+const SHARED = require('../src/shared/config.js');
 
 const ctx = () => {
   const c = vm.createContext({ THREE, Math, console, Float32Array, Int32Array, Uint16Array, Uint32Array });
@@ -68,7 +69,7 @@ test('without room for a shorter list the troll simply keeps its full one', () =
 });
 
 test('the CPU never drops a grass tuft that the grass shader would draw', () => {
-  const L = vm.createContext({ Math, Uint8Array, Float32Array, SPLAT_U: { uSplat: {} }, CAVE_FOOT: [0.5, 1.4, 2.3, 3.2, 4.1, 5.0, 5.9].map(ang => ({ ang })), CAVE_FRONT_R: 49.5, GROUND_Y: 0, performance: { now: () => 0 },
+  const L = vm.createContext({ SHARED, Math, Uint8Array, Float32Array, SPLAT_U: { uSplat: {} }, CAVE_FOOT: [0.5, 1.4, 2.3, 3.2, 4.1, 5.0, 5.9].map(ang => ({ ang })), CAVE_FRONT_R: 49.5, GROUND_Y: 0, performance: { now: () => 0 },
     THREE: { DataTexture: class { constructor(d) { this.data = d; } }, RGBAFormat: 0, LinearFilter: 0, ClampToEdgeWrapping: 0 }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, t) => a + (b - a) * t });
   vm.runInContext(between('const LEVEL=(function(){', '\n})();\n') + '\n})();\n' + between('function densMap(', 'function addGrass(') + '\nglobalThis.LEVEL=LEVEL; globalThis.dens=densMap();', L);
   assert.match(game, /gS=step\(h1,sm\.b\*\(0\.42\+0\.95\*cl\)\)/, 'the shader formula this test mirrors');
@@ -76,4 +77,52 @@ test('the CPU never drops a grass tuft that the grass shader would draw', () => 
   let seen = 0; for (let k = 0; k < 60000; k++) { const x = Math.random() * 110 - 55, z = Math.random() * 110 - 55, cl = 0.5 + 0.30 * Math.sin(x * 0.31 + 1.3) * Math.sin(z * 0.27 - 0.7) + 0.22 * Math.sin(x * 0.83 - z * 0.71), want = tex(x / 128 + 0.5, z / 128 + 0.5) * (0.42 + 0.95 * cl);
     const have = L.dens[(((z + 64) * 2) | 0) * 256 + (((x + 64) * 2) | 0)]; if (want > 0) seen++; assert.ok(have >= Math.min(1, want) - 1e-6, `(${x.toFixed(2)},${z.toFixed(2)}): ${have} < ${want}`); }
   assert.ok(seen > 10000);
+});
+
+// ---- a mozgók árnyéka: a visszaállított csempék és a kihagyott tárgyak ----
+const shadowKit = () => {
+  const sun = new THREE.OrthographicCamera(-64, 64, 64, -64, 1, 160); sun.position.set(34, 60, 26); sun.lookAt(0, 0, 0); sun.updateMatrixWorld(); sun.matrixWorldInverse.copy(sun.matrixWorld).invert();
+  const matrix = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sun.projectionMatrix).multiply(sun.matrixWorldInverse), rects = [], drawn = [], camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 400);
+  // the restoring draw: the tiles whose bit is set, as the vertex shader places them (the others are thrown out of the picture)
+  const put = (g, bits) => { const p = g.attributes.position, t = g.attributes.tile; for (let q = 0; q < p.count; q += 4) { const i = t.getX(q), j = t.getY(q); if (!((bits[j] >> i) & 1)) continue; const at = f => [0, 1, 2, 3].map(k => (p[f](q + k) + 1) * 1024); rects.push([Math.min(...at('getX')), Math.min(...at('getY')), Math.max(...at('getX')), Math.max(...at('getY'))]); } };
+  const c = vm.createContext({ THREE, Math, Float32Array, Int32Array, GROUND_Y: 0, HW_SHADOW: true, on: false, camera, key: { shadow: { matrix } }, keep: { depthTexture: {} },
+    renderer: { renderBufferDirect: (cam, sc, g, mat, o) => (g.attributes.tile ? put(g, mat.uniforms.uUsed.value) : drawn.push(o)) } });
+  vm.runInContext(between('const sets=[], PL=', '  function add(im,pad)') + between('const TN=16', '  // az árnyék-menetnek nem kell') + '\nObject.assign(globalThis,{draw3:o=>tracked(null,null,o.geometry,{},o,null),restore:()=>tracked(null,null,tiles.geometry,tiles.customDepthMaterial,tiles,null),planes,used,tiles});', c);
+  const texel = v => { const p = v.clone().applyMatrix4(matrix); return [p.x * 2048, p.y * 2048]; };
+  return { c, rects, drawn, camera, matrix, texel, covered: v => { const [x, y] = texel(v); return x < 0 || y < 0 || x > 2048 || y > 2048 || rects.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]); } };
+};
+const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+test('the still shadow map is put back exactly under what moved: nothing is left out, nothing is copied twice', () => {
+  const r = rng(11);
+  for (let round = 0; round < 40; round++) {
+    const k = shadowKit(), pts = [];
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.4 + r() * 3, 0.4 + r() * 3, 0.4 + r() * 3)); m.position.set(r() * 130 - 65, r() * 9, r() * 130 - 65); m.rotation.set(r() * 6, r() * 6, r() * 6); m.scale.set(0.5 + r(), 0.5 + r() * 2, 0.5 + r()); m.updateMatrixWorld();
+      k.c.draw3(m); const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) pts.push(new THREE.Vector3().fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld)); }
+    k.c.restore(); assert.ok(pts.every(k.covered), `round ${round}`); assert.ok(k.c.used.every(v => v === 0));
+    const area = k.rects.reduce((a, q) => a + (q[2] - q[0]) * (q[3] - q[1]), 0); assert.ok(area < 2048 * 2048 * 0.4, `${(area / 41943.04).toFixed(0)}% copied`);
+    k.rects.forEach((a, i) => k.rects.forEach((b, j) => assert.ok(i === j || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], 'rectangles do not overlap')));
+    k.rects.length = 0; k.c.restore(); assert.equal(k.rects.length, 0, 'nothing moved: nothing to copy');
+  }
+  const k = shadowKit(); for (let i = 0; i < 64; i++) { k.rects.length = 0; k.c.restore(); } assert.equal(k.rects.reduce((a, q) => a + (q[2] - q[0]) * (q[3] - q[1]), 0), 2048 * 2048, 'the whole map once in 64 passes');
+  assert.match(k.c.tiles.customDepthMaterial.vertexShader, /uniform int uUsed\[16\];.*\(uUsed\[int\(tile\.y\)\]>>int\(tile\.x\)\)&1\)==1/, 'the test places the tiles the way the shader does');
+});
+
+test('a torn-off arm takes its shadow with it, wherever it lands', () => {
+  const k = shadowKit(), g = new THREE.CylinderGeometry(0.2, 0.2, 2, 8, 6), p = g.attributes.position, si = [], sw = []; for (let i = 0; i < p.count; i++) { const arm = p.getY(i) > 0 ? 1 : 0; si.push(arm, 0, 0, 0); sw.push(1, 0, 0, 0); }
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const body = new THREE.Bone(), arm = new THREE.Bone(); body.add(arm); arm.position.y = 0.2; const m = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial({ skinning: true })); m.add(body); m.bind(new THREE.Skeleton([body, arm]));
+  m.position.set(5, 1, 8); m.updateMatrixWorld(true); arm.position.set(17, 2, -23); arm.rotation.set(1, 2, 3); m.updateMatrixWorld(true); m.skeleton.update(); k.c.draw3(m); k.c.restore();
+  const v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { m.boneTransform(i, v.fromBufferAttribute(p, i)); assert.ok(k.covered(v.applyMatrix4(m.matrixWorld)), `vertex ${i}`); }
+  assert.ok(k.rects.length >= 2, 'two separate places');
+});
+
+test('a shadow is only skipped when neither the thing nor its shadow is in the picture', () => {
+  const k = shadowKit(), r = rng(5), sun = new THREE.Vector3(34, 60, 26), ndc = new THREE.Vector3(); let skipped = 0, kept = 0; k.c.on = true;
+  for (let i = 0; i < 1500; i++) {
+    k.camera.position.set(r() * 40 - 20, 1.7, r() * 40 - 20); k.camera.rotation.set(-1.2 * r() + 0.3, r() * 6.28, 0, 'YXZ'); k.camera.updateProjectionMatrix(); k.camera.updateMatrixWorld(); k.camera.matrixWorldInverse.copy(k.camera.matrixWorld).invert(); k.c.planes();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.7)); m.position.set(k.camera.position.x + r() * 16 - 8, 1.1 + (r() < 0.2 ? r() * 4 : 0), k.camera.position.z + r() * 16 - 8); m.updateMatrixWorld(); k.drawn.length = 0; k.c.draw3(m); if (k.drawn.length) { kept++; continue; } skipped++;
+    const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) for (const t of [0, 1]) { const v = new THREE.Vector3().fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); v.addScaledVector(sun, -t * v.y / sun.y); const front = v.clone().applyMatrix4(k.camera.matrixWorldInverse).z < -0.1; ndc.copy(v).project(k.camera); assert.ok(!(front && Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1), `case ${i}: a visible ${t ? 'shadow' : 'corner'} was skipped`); }
+  }
+  assert.ok(skipped > 300 && kept > 300, `${skipped} skipped, ${kept} kept`);
 });

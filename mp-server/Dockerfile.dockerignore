@@ -10,4 +10,5 @@
 mp-server/node_modules
 mp-server/.env
 mp-server/public/mohas-roham.html
+mp-server/public/assets
 **/*.md

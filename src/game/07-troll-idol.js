@@ -10,6 +10,7 @@
      fog:false -> mindkét passban ugyanaz a shader-változat.
    - PROPS_READY: a bemelegítés (27-frame-warmup.js) megvárja az összes betöltését, így a shaderek is a
      töltőképernyő alatt fordulnak le, nem az első rápillantáskor. */
+/* KIAD: TROLL_IDOL, PROPS_READY */
 const TROLL_IDOL = { x:-6.5, z:-39.5, h:3.2, r:1.25 };   // r: ütköző sugara (a talapzat ~1.4)
 const OLD_WELL   = { x:11.55, z:7.90, h:2.9 };            // a régi kút helye (07-landmarks.js); ütköző: 12-camera-collision.js
 const ALTAR      = { d:8.4, h:0.30 };                     // a középső emelvény átmérője és legnagyobb magassága (rálépni: alacsony marad)
@@ -45,8 +46,8 @@ function loadGenProp(name, place){
         for(const o of meshes){ o.castShadow = true; o.receiveShadow = true; propGlowLayer(o); }
         scene.add(g);
         resolve(g);
-      }catch(e){ console.warn('[props] '+name, e); resolve(null); }
-    }, undefined, e => { console.warn('[props] '+name+' failed to load', e); resolve(null); });
+      }catch(e){ logErr('modell: '+name,e); resolve(null); }
+    }, undefined, e => { logErr('modell: '+name,e); resolve(null); });
   });
 }
 // --- több helyre kerülő modellek (holdkapu, kidőlt fa, oszlopcsoport, kőhalom, parázstartó, barlangszáj) ---
@@ -81,8 +82,8 @@ function loadGenPropMulti(name, spots, place){
           if(obj) scene.add(obj);
         });
         resolve(list.length);
-      }catch(e){ console.warn('[props] '+name, e); resolve(null); }
-    }, undefined, e => { console.warn('[props] '+name+' failed to load', e); resolve(null); });
+      }catch(e){ logErr('modell: '+name,e); resolve(null); }
+    }, undefined, e => { logErr('modell: '+name,e); resolve(null); });
   });
 }
 const FALLEN_TREE = { a:[-19.34, 4.13], b:[-11.56, 13.14] };   // a régi rönk ütközőinek két vége (12-camera-collision.js): b-nél a gyökérlabda
@@ -174,8 +175,8 @@ const PROPS_READY = (function loadGenProps(){
           out.add(im);   // (izzó-réteg nincs: a kövön nincs rúna, és a gyerek-háló nem lenne példányosítva)
         });
         out.userData.genProp = 'mossRock'; scene.add(out); resolve(out);
-      }catch(e){ console.warn('[props] mossRock', e); resolve(null); }
-    }, undefined, e => { console.warn('[props] mossRock failed to load', e); resolve(null); });
+      }catch(e){ logErr('modell: mossRock',e); resolve(null); }
+    }, undefined, e => { logErr('modell: mossRock',e); resolve(null); });
   });
   return Promise.all([idol, well, altar, rocks, loadGenLandmarks()]);
 })();

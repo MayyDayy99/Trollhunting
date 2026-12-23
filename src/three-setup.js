@@ -12,9 +12,18 @@ import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { LuminosityHighPassShader } from 'three/examples/jsm/shaders/LuminosityHighPassShader.js';
 import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';   // generated props (src/assets/props)
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';   // ... whose geometry is packed (tools/props/pack.mjs)
+
+// The models are packed (tools/props/pack.mjs), and on a web server they are files of their own: a download that fails is tried twice more.
+class GameGLTFLoader extends GLTFLoader {
+  constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); }
+  load(url, onLoad, onProgress, onError, left = 2) {
+    super.load(url, onLoad, onProgress, e => { if (left > 0) setTimeout(() => this.load(url, onLoad, onProgress, onError, left - 1), 700); else if (onError) onError(e); });
+  }
+}
 
 export const THREE = Object.assign({}, THREE_NS, {
   EffectComposer, Pass, FullScreenQuad, RenderPass, ShaderPass, MaskPass, ClearMaskPass,
-  UnrealBloomPass, CopyShader, LuminosityHighPassShader, GammaCorrectionShader, GLTFLoader,
+  UnrealBloomPass, CopyShader, LuminosityHighPassShader, GammaCorrectionShader, GLTFLoader: GameGLTFLoader,
 });
 window.THREE = THREE;

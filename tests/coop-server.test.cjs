@@ -1,14 +1,20 @@
-// The real co-op server (mp-server/server.js) in a child process, with real WebSocket clients:
-// rooms, synchronised start, relayed shots, confirmed hits, and the limits that protect it from a flooding client.
+// The real co-op server (mp-server/server.js) in a child process, with real WebSocket clients: rooms, synchronised start, relayed
+// shots, confirmed hits, lost connections, files, and the limits that protect it from a flooding client.
+// The rules of the fight are in coop-sim.test.mjs, without sockets.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 
 const { game, between } = require('./source.cjs');
+const { BOW, PROTO } = require('../src/shared/config.js');
 
-const SERVER = path.join(__dirname, '..', 'mp-server', 'server.js');
+const SERVER = path.join(__dirname, '..', 'mp-server', 'server.js'), PUBLIC = path.join(path.dirname(SERVER), 'public');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const freePort = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 
@@ -51,27 +57,58 @@ test('two players: shared room, synchronised start, relayed shots, confirmed kil
   b.send({ t: 'start' });
   for (const c of [a, b]) { await c.wait('room_start', m => m.t === 'room_start'); assert.equal((await c.wait('spawn_wave', m => m.t === 'spawn_wave')).wave, 1); }
 
-  a.send({ t: 'player_state', pos: { x: 1, y: 1.7, z: 2 }, yaw: 0.5, pitch: 0.3, hp: 9999 });
-  const seen = await b.wait('player_state', m => m.t === 'player_state' && m.id === wa.id);
-  assert.deepEqual([seen.pos.x, seen.pos.z, seen.pitch, seen.hp], [1, 2, 0.3, 100], 'position and aim are relayed, health stays the server\'s');
+  a.send({ t: 'player_state', pos: { x: 1, y: 1.7, z: 2 }, yaw: 0.5, pitch: 0.3, k: 0.4, el: 'fire', hp: 9999 });
+  const seen = (await b.wait('the new place of A', m => m.t === 'state' && m.players.some(p => p.id === wa.id && p.pos.x === 1))).players.find(p => p.id === wa.id);
+  assert.deepEqual([seen.pos.x, seen.pos.z, seen.pitch, seen.k, seen.el, seen.hp], [1, 2, 0.3, 0.4, 'fire', 100], 'position, aim and element are relayed, health stays the server\'s');
 
-  a.send({ t: 'arrow_fired', from: { x: 'oops', y: 1, z: 1 }, dir: { x: 0, y: 0, z: -1 }, power: 1 });
-  a.send({ t: 'arrow_fired', from: { x: 1, y: 1.6, z: 2 }, dir: { x: 0, y: 0, z: -1 }, power: 7, el: 'fire' });
+  a.send({ t: 'arrow_fired', from: { x: 'oops', y: 1, z: 1 }, dir: { x: 0, y: 0, z: -1 }, charge: 1 });
+  a.send({ t: 'arrow_fired', from: { x: 1, y: 1.6, z: 2 }, dir: { x: 0, y: 0, z: -1 }, charge: 7, el: 'fire' });
   const shot = await b.wait('arrow_fired', m => m.t === 'arrow_fired');
-  assert.deepEqual([shot.id, shot.from.x, shot.power, shot.el], [wa.id, 1, 1, 'fire'], 'a malformed shot is dropped, the power is clamped');
+  assert.deepEqual([shot.id, shot.from.x, shot.charge, shot.el], [wa.id, 1, 1, 'fire'], 'a malformed shot is dropped, the charge is clamped');
 
-  const troll = (await a.wait('a troll', m => m.t === 'state' && m.monsters.length > 0)).monsters[0];
-  await b.wait('the same troll', m => m.t === 'state' && m.monsters.some(x => x.id === troll.id));
-  a.send({ t: 'hit', monsterId: troll.id, headshot: true, dmg: 1e9 });
+  // an honest shot: the flight path is the one of the game (config.js BOW), and it passes where the troll stands
+  const seen1 = await a.wait('a troll', m => m.t === 'state' && m.monsters.length > 0), troll = seen1.monsters[0];
+  await b.wait('the same troll', m => m.t === 'state' && m.monsters.some(x => x.id === troll.id && x.seed === troll.seed));
+  const now = a.of('state').at(-1).monsters.find(m => m.id === troll.id).pos, from = { x: 1, y: 1.65, z: 2 }, v = BOW.v0 + BOW.v1, dx = now.x - from.x, dz = now.z - from.z, h = Math.hypot(dx, dz);
+  let T = h / v; for (let i = 0; i < 6; i++) T = Math.hypot(h, 1.3 - from.y + 0.5 * BOW.gravity * T * T) / v;
+  await sleep(1700);   // the bow has to be drawn again
+  a.send({ t: 'arrow_fired', s: 7, from, dir: { x: dx / T / v, y: (1.3 - from.y + 0.5 * BOW.gravity * T * T) / T / v, z: dz / T / v }, charge: 1, el: 'base' });
+  a.send({ t: 'hit', s: 7, monsterId: troll.id, zone: 'b', dmg: 1e9 }); a.send({ t: 'hit', s: 7, monsterId: troll.id, zone: 'b', dmg: 1e9 });
   for (const c of [a, b]) {
     const hit = await c.wait('hit', m => m.t === 'hit' && m.monsterId === troll.id);
-    assert.deepEqual([hit.id, hit.dmg, hit.killed, hit.score], [wa.id, 999, true, 150]);
+    assert.deepEqual([hit.id, hit.s, hit.dmg, hit.killed, hit.score], [wa.id, 7, BOW.dmg0 + BOW.dmg1, true, 100]);
+    assert.ok((await c.wait('the end of the troll', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'kill'))).fx.some(e => e.k === 'kill' && e.id === troll.id && e.by === wa.id));
   }
   assert.equal(a.of('arrow_fired').length, 0, 'nobody gets their own shot back');
 
-  a.ws.close();
-  assert.equal((await b.wait('peer_left', m => m.t === 'peer_left')).id, wa.id);
+  // the connection of A breaks: with id and token A gets the place back, without the token nobody does
+  const thief = connect(port, { room: 'BK7', name: 'Thief', pid: wa.id, token: 'guess' }), wt = await thief.wait('welcome', m => m.t === 'welcome'); assert.notEqual(wt.id, wa.id); thief.ws.close();
+  const again = connect(port, { room: 'BK7', name: 'Hawk', pid: wa.id, token: wa.token }), back = await again.wait('welcome', m => m.t === 'welcome');
+  assert.deepEqual([back.id, back.phase, back.score, back.proto], [wa.id, 'playing', 100, PROTO]); await until('closing the old socket', () => a.closed);
+
+  again.ws.close();
+  assert.equal((await b.wait('peer_left', m => m.t === 'peer_left' && m.id === wa.id)).id, wa.id);
   b.ws.close();
+});
+
+test('the files of the game: compressed, asked for only once, and nothing from outside of public/', async t => {
+  const { port } = await startServer(t), get = (path, headers = {}) => new Promise((resolve, reject) => http.get({ port, host: '127.0.0.1', path, headers }, res => { const L = []; res.on('data', d => L.push(d)); res.on('end', () => resolve({ status: res.statusCode, head: res.headers, body: Buffer.concat(L) })); }).on('error', reject));
+  const plain = await get('/'), file = fs.readFileSync(path.join(PUBLIC, 'index.html')); assert.equal(plain.status, 200); assert.ok(plain.body.equals(file)); assert.equal(plain.head['content-encoding'], undefined);
+  const zip = await get('/index.html', { 'accept-encoding': 'br, gzip' }); assert.equal(zip.head['content-encoding'], 'gzip'); assert.ok(zip.body.length < file.length / 2 && zlib.gunzipSync(zip.body).equals(file)); assert.equal(Number(zip.head['content-length']), zip.body.length);
+  const same = await get('/', { 'if-none-match': zip.head.etag }); assert.deepEqual([same.status, same.body.length], [304, 0]);
+  for (const p of ['/../server.js', '/..%2fserver.js', '/%2e%2e/server.js', '/net-client.js/../../server.js', '/nothing.js', '/%']) { const r = await get(p); assert.ok(r.status === 403 || r.status === 404, p + ': ' + r.status); assert.ok(!r.body.includes('WebSocketServer')); }
+  assert.deepEqual(JSON.parse((await get('/healthz')).body).proto, PROTO); assert.match(JSON.parse((await get('/api/quickroom')).body).room, /^[A-Z2-9]{4}$/); assert.deepEqual(JSON.parse((await get('/api/rooms')).body), { rooms: [] });
+});
+
+test('the files with a hash in their name are kept by the browser, the page is asked for every time', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coop-public-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); fs.mkdirSync(path.join(dir, 'assets'));
+  fs.writeFileSync(path.join(dir, 'mohas-roham.html'), '<span>BUILD 2026-01-02.3</span>'); fs.writeFileSync(path.join(dir, 'assets', 'well-abc.glb'), Buffer.alloc(3000, 7)); fs.writeFileSync(path.join(dir, 'assets', 'hit-abc.mp3'), 'x');
+  const { port } = await startServer(t, { PUBLIC_DIR: dir }), head = async p => { const r = await fetch(`http://127.0.0.1:${port}${p}`); await r.arrayBuffer(); return [r.status, r.headers.get('content-type'), r.headers.get('cache-control')]; };
+  assert.deepEqual(await head('/mohas-roham.html'), [200, 'text/html; charset=utf-8', 'no-cache']);
+  assert.deepEqual(await head('/assets/well-abc.glb'), [200, 'model/gltf-binary', 'public, max-age=31536000, immutable']);
+  assert.deepEqual(await head('/assets/hit-abc.mp3'), [200, 'audio/mpeg', 'public, max-age=31536000, immutable']);
+  assert.deepEqual((await head('/assets/gone.mp3')).slice(0, 1), [404]);
+  const a = connect(port, { name: 'Hawk' }); assert.equal((await a.wait('welcome', m => m.t === 'welcome')).build, 'BUILD 2026-01-02.3', 'a page left open over an update finds out by the label of the page that is served'); a.ws.close();
 });
 
 test('a flooding client is limited and then closed; the others keep playing', async t => {
@@ -94,68 +131,6 @@ test('a flooding client is limited and then closed; the others keep playing', as
   const before = friend.of('state').length; await until('the game going on', () => friend.of('state').length >= before + 5, 3000);
   assert.equal(friend.closed, false);
   friend.ws.close();
-});
-
-// Joins alone, starts with this map and waits for the first troll; the others are shot as soon as they come out, so that nobody else bites or throws.
-// at(): where the troll is now; go(): the player stands there.
-async function duel(port, room, map) {
-  const c = connect(port, { room, name: room }), { id } = await c.wait('welcome', m => m.t === 'welcome');
-  c.send({ t: 'start', ...(map && { map }) });
-  const troll = (await c.wait('a troll', m => m.t === 'state' && m.monsters.length > 0)).monsters[0], last = () => c.of('state').at(-1);
-  const seen = new Set([troll.id]), alone = () => { for (const m of last().monsters) if (!seen.has(m.id)) { seen.add(m.id); c.send({ t: 'hit', monsterId: m.id, dmg: 999 }); } };
-  alone(); c.ws.addEventListener('message', alone);
-  return Object.assign(c, { id, troll, at: () => last().monsters.find(m => m.id === troll.id).pos, hp: () => last().players.find(p => p.id === id).hp,
-    fx: k => c.of('monster_fx').flatMap(m => m.fx).filter(e => e.k === k), go: (x, z, feet = 0) => c.send({ t: 'player_state', pos: { x, y: feet + 1.7, z }, yaw: 0, pitch: 0 }) });
-}
-
-test('a bite is announced, lands at the announced moment, and can be stepped out of (also with a client that sends no map)', async t => {
-  const { port } = await startServer(t), c = await duel(port, 'BITE');
-  let p = c.at(); c.go(p.x + 1.2, p.z);
-  const swing = await c.wait('a swing', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'swing')), { dur } = swing.fx.find(e => e.k === 'swing');
-  assert.equal(c.hp(), 100, 'nobody is hurt before the strike lands');
-  const hit = await c.wait('the hit', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'hurt')), hurt = hit.fx.find(e => e.k === 'hurt');
-  const took = c.got.slice(c.got.indexOf(swing), c.got.indexOf(hit)).filter(m => m.t === 'state').length / 20;   // the server's own clock: one `state` per tick, 20 a second
-  assert.ok(Math.abs(took - dur) < 0.11, `announced for ${dur} s, landed after ${took} s`);
-  assert.equal(hurt.p, c.id); assert.ok(Math.hypot(hurt.x - p.x, hurt.z - p.z) < 2, 'the hit comes from the troll');
-  await until('losing health', () => c.hp() < 100, 1000);
-
-  const swings = c.fx('swing').length; await until('the next swing', () => c.fx('swing').length > swings);
-  p = c.at(); c.go(p.x + 9, p.z); const hp = c.hp(), hits = c.fx('hurt').length; await sleep(800);
-  assert.deepEqual([c.hp(), c.fx('hurt').length], [hp, hits], 'stepped away in time: not hit');
-  c.ws.close();
-});
-
-test('with a map: no bite through a wall, none from under a deck; whoever camps up there gets rocks that can be dodged', async t => {
-  // thin walls right across the arena, 12 m apart (none runs through a cave mouth, where the trolls come out), and one floor over everything (it only blocks the view from below)
-  const Z = i => i * 12 - 44.68, walls = Array.from({ length: 9 }, (_, i) => [-60, 60, Z(i) - 0.15, Z(i) + 0.15, 3]);
-  const { port } = await startServer(t), [a, b, g] = await Promise.all([duel(port, 'WALL', walls), duel(port, 'DECK', [[90, 90, 0.5, 3]]), duel(port, 'GUARD', [[90, 90, 0.5, 3]])]);
-  // in the third room every troll has its hands full (the client tells, it knows what they look like), and the player camps from the start
-  const full = new Set(); g.ws.addEventListener('message', () => { for (const m of g.of('state').at(-1).monsters) if (!full.has(m.id)) { full.add(m.id); g.send({ t: 'guard', id: m.id }); } });
-  const q = g.at(), campT0 = Date.now(); g.go(q.x - q.x / Math.hypot(q.x, q.z) * 9, q.z - q.z / Math.hypot(q.x, q.z) * 9, 4.1);
-
-  // the player always stands right opposite the troll, behind the nearest wall: close enough to bite, but it must not
-  const w = Z(Math.round((a.at().z + 44.68) / 12)), side = a.at().z < w ? 1 : -1; let close = 0;
-  for (const end = Date.now() + 8000; close < 40 && Date.now() < end; await sleep(40)) {
-    const p = a.at(); a.go(p.x, w + side * 0.6); if (Math.sign(p.z - w) !== -side) break;
-    if (Math.abs(p.z - w) + 0.6 < 2.1) close++;
-    assert.equal(a.fx('swing').length, 0, 'the troll bites through the wall');
-  }
-  assert.equal(close, 40, 'the troll did come close enough to bite');
-  { const p = a.at(); a.go(p.x + 1.2, p.z); } await until('a bite on the same side', () => a.fx('swing').length > 0, 3000);
-
-  // high above the troll: no bite; after a few seconds up there a rock comes, and it only hits who stays
-  const p = b.at(), up = () => b.go(p.x, p.z, 4.1); for (let i = 0; i < 30; i++) { up(); await sleep(50); }
-  assert.equal(b.fx('swing').length, 0, 'the troll bites from under the deck');
-  const u = Math.hypot(p.x, p.z), stay = [p.x - p.x / u * 9, p.z - p.z / u * 9, 4.1]; b.go(...stay);
-  const rock = (await b.wait('a rock', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'rock'), 14000)).fx.find(e => e.k === 'rock');
-  assert.ok(Math.hypot(rock.to.x - stay[0], rock.to.z - stay[1]) < 0.01 && Math.abs(rock.to.y - 4.1) < 1e-6, 'aimed at the feet of the player');
-  await until('the rock hitting the one who stays', () => b.fx('hurt').length === 1, rock.dur * 1000 + 600); const hp = b.hp();
-  await until('the next rock', () => b.fx('rock').length > 1, 12000); b.go(stay[0] + 2.5, stay[1], 4.1); await sleep(b.fx('rock').at(-1).dur * 1000 + 300);
-  assert.equal(b.fx('hurt').length, 1, 'the rock flew past the one who moved'); assert.ok(b.hp() >= hp - 0.01);
-
-  await sleep(Math.max(0, 9000 - (Date.now() - campT0)));
-  assert.deepEqual([g.fx('rock').length, g.fx('swing').length, g.hp()], [0, 0, 100], 'trolls with full hands wait below: no rocks');
-  for (const c of [a, b, g]) c.ws.close();
 });
 
 test('the server takes no more sockets than MAX_CLIENTS', async t => {

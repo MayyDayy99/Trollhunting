@@ -1,4 +1,6 @@
 /* ========================= 1) CINEMATIC FX-RÉTEG ========================= */
+/* KIAD: RP, SMOKE_ATLAS, SMK, VFX, EFX, arrowLight
+   ÍRHATÓ: arrowLightT */
 /* ===================== ELEM-CINEMA — gazdag additív FX-réteg =====================
    A demó-kártyák szépségét hozza a játékba: per-részecske MÉRET + elhalványulás
    (shader-points), táguló lökés-GYŰRŰK, villanás-SPRITE-ok, valódi VILLÁM-ívek

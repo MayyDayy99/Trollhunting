@@ -1,21 +1,24 @@
 /* ===================== TURBÓ: új feliratok (HU/EN) + mentett beállítások + futam-statisztika ===================== */
+/* KIAD: loadJSON, saveJSON, SET_KEY, BEST_KEY, SET, BEST, STATS, SOLIDS, SHOTS, PLAYER_R, STEP, BOUND_R, scene, syncFogColor, MOON_DIR, SKY_U, THINNED, syncTreeShadows,
+     syncGrassCount, camera, renderer
+   ÍRHATÓ: skyGroup, grassIM, grassFar, _treeCastRef, RCULL */
 I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'KITÉRÉS · Q', combo:'sorozat', best:'rekord {n}', boss:'TROLL KIRÁLY',
   bossWave:'HULLÁM {n} — ☠ A TROLL KIRÁLY!', bossDown:'☠ A KIRÁLY ELESETT! +{n}', slam:'FÖLDRENGÉS — UGORJ!', perfect:'TÖKÉLETES!', flawless:'SÉRTETLEN HULLÁM +{n}',
   over:'TÚLTÖLTÉS {n}', inv:'SÉRTHETETLEN {n}', next:'új hullám {n} mp múlva', streaks:['DUPLA','TRIPLA','ÖLDÖKLÉS','MEGÁLLÍTHATATLAN','LEGENDA'],
-  setSens:'Nézet-érzékenység', setFov:'Látószög', setVol:'Hangerő', setInv:'Fordított Y', setNums:'Sebzés-számok', setShake:'Képrázkódás', setFps:'FPS-kijelző',
+  setSens:'Nézet-érzékenység', setFov:'Látószög', setVol:'Hangerő', setInv:'Fordított Y', setNums:'Sebzés-számok', setShake:'Képrázkódás', setFps:'FPS-kijelző', errs:'{n} hiba',
   setHint:'A beállítások a böngészőben megmaradnak. A kontroller csatlakoztatva automatikusan működik.',
   statKills:'leterített troll', statHead:'fejlövés', statAcc:'pontosság', statCombo:'legjobb sorozat', statTime:'túlélt idő', statReact:'elemi reakció',
   newRec:'ÚJ REKORD!', bestLine:'Rekord: <b>{score}</b> pont · <b>{wave}</b>. hullám', mobDash:'KITÉR', vihar2:'VIHAR-TÚLTÖLTÉS!',
-  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> kitérés (rövid sérthetetlenség)</div><div class="mrow desktopctl"><span class="kbd">Jobb gomb</span>/<span class="kbd">F</span> közelharc</div><div class="mrow desktopctl"><span class="kbd">Görgő</span> elem-váltás</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar-jelmagyarázat</div>',
+  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> kitérés (rövid sérthetetlenség)</div><div class="mrow desktopctl"><span class="kbd">Jobb gomb</span>/<span class="kbd">F</span> közelharc</div><div class="mrow desktopctl"><span class="kbd">E</span> a farkasod: küldés, simogatás</div><div class="mrow mobilectl"><span class="kbd">Mancs</span> a farkasod: küldés, simogatás</div><div class="mrow desktopctl"><span class="kbd">Görgő</span> elem-váltás</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar-jelmagyarázat</div>',
   tipPerfect:'<b>Tökéletes lövés:</b> engedd el abban a pillanatban, amikor a célkereszt-gyűrű <b>aranyra</b> vált — +30% sebzés. <b>Sorozat:</b> a gyors egymás utáni ölések pont-szorzót építenek.' };
 I18N.en.ui={ runHint:'RUN', tabSet:'Settings', dash:'DASH', dashKey:'DASH · Q', combo:'streak', best:'best {n}', boss:'TROLL KING',
   bossWave:'WAVE {n} — ☠ THE TROLL KING!', bossDown:'☠ THE KING HAS FALLEN! +{n}', slam:'GROUND SLAM — JUMP!', perfect:'PERFECT!', flawless:'FLAWLESS WAVE +{n}',
   over:'OVERCHARGE {n}', inv:'INVULNERABLE {n}', next:'next wave in {n} s', streaks:['DOUBLE','TRIPLE','RAMPAGE','UNSTOPPABLE','LEGENDARY'],
-  setSens:'Look sensitivity', setFov:'Field of view', setVol:'Volume', setInv:'Invert Y', setNums:'Damage numbers', setShake:'Screen shake', setFps:'FPS counter',
+  setSens:'Look sensitivity', setFov:'Field of view', setVol:'Volume', setInv:'Invert Y', setNums:'Damage numbers', setShake:'Screen shake', setFps:'FPS counter', errs:'errors: {n}',
   setHint:'Settings are saved in your browser. A connected gamepad works automatically.',
   statKills:'trolls slain', statHead:'headshots', statAcc:'accuracy', statCombo:'best streak', statTime:'time survived', statReact:'reactions',
   newRec:'NEW RECORD!', bestLine:'Best: <b>{score}</b> pts · wave <b>{wave}</b>', mobDash:'DASH', vihar2:'STORM OVERCHARGE!',
-  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> dash (brief invulnerability)</div><div class="mrow desktopctl"><span class="kbd">Right click</span>/<span class="kbd">F</span> melee</div><div class="mrow desktopctl"><span class="kbd">Wheel</span> switch element</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar legend</div>',
+  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> dash (brief invulnerability)</div><div class="mrow desktopctl"><span class="kbd">Right click</span>/<span class="kbd">F</span> melee</div><div class="mrow desktopctl"><span class="kbd">E</span> your wolf: attack, stroke</div><div class="mrow mobilectl"><span class="kbd">Paw</span> your wolf: attack, stroke</div><div class="mrow desktopctl"><span class="kbd">Wheel</span> switch element</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar legend</div>',
   tipPerfect:'<b>Perfect shot:</b> release the instant the crosshair ring turns <b>gold</b> — +30% damage. <b>Streak:</b> quick consecutive kills build a score multiplier.' };
 I18N.hu.combat={
   bow:'ÍJAK', equipped:'KÉZBEN', equip:'FELSZEREL', owned:'MEGVÉVE', rank:'MESTERSZINT {n}',
@@ -45,8 +48,8 @@ I18N.en.combat={
     moss:['Living Bough','+20% damage, +45% draw, −28% reload. +1 spread arrow; spell cooldown −1s.'],
     rune:['Runebow','+65% damage, +5% draw, +5% reload. Spells deal +35% damage and recharge 1.5s faster.']}
 };
-function loadJSON(k){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(_e){ return null; } }
-function saveJSON(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_e){} }
+function loadJSON(k){ const v=stGet(k); if(!v) return null; try{ return JSON.parse(v); }catch(e){ logErr('mentés olvasása: '+k,e); return null; } }
+function saveJSON(k,v){ stSet(k,JSON.stringify(v)); }
 const SET_KEY='mr_settings', BEST_KEY='mr_best';
 const SET=Object.assign({ sens:1, fov:(MOBILE_INPUT?80:72), vol:45, invY:false, dmgNums:true, shake:true, fps:false }, loadJSON(SET_KEY)||{});   // telefonon tágabb alap-látószög
 SET.sens=Math.max(0.3,Math.min(2.5,+SET.sens||1)); SET.fov=Math.max(60,Math.min(100,+SET.fov||72)); SET.vol=Math.max(0,Math.min(100,(SET.vol==null?45:+SET.vol)));

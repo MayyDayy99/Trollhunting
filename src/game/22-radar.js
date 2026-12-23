@@ -1,10 +1,10 @@
 /* ===================== Minimap / radar ===================== */
+/* KIAD: drawRadar, buildRadarKey */
 const radarCv=document.getElementById('radar');
 const RADAR_PX=160, RADAR_DPR=2;   // mindig dupla felbontással rajzolunk: nagy kijelzőn felnagyítva (--hz) is éles marad
 radarCv.width=RADAR_PX*RADAR_DPR; radarCv.height=RADAR_PX*RADAR_DPR;
 const rctx=radarCv.getContext('2d'); rctx.scale(RADAR_DPR,RADAR_DPR);
 const R_CENTER=RADAR_PX/2, R_RIM=R_CENTER-8, R_WORLDMAX=SPAWN_R+3;
-function threatCss(m){ return m && m.threat!==undefined ? '#'+m.threat.toString(16).padStart(6,'0') : '#9bd0a0'; }
 // RADAR-JEL: SZÍN = ELEM (semleges = halvány kékesszürke; ugyanaz a paletta, mint az alsó elem-gombok)
 function blipElCss(m){ return (m && m.el && EL[m.el]) ? EL[m.el].ui : '#c3d2ea'; }
 // RADAR-JEL: FORMA = TÍPUS (csak path-t rajzol, a hívó fill+stroke; 7 kitölthető forma, hogy az elem-szín látsszon)
@@ -37,7 +37,7 @@ function drawRadar(t){
     rctx.strokeStyle='rgba(255,'+(next?90:150)+','+(next?60:90)+','+aMul.toFixed(3)+')'; rctx.stroke();
   }
   // a következő hullám irányai (a hullám végén és a szünetben) + a pálya használható csapdái (17-level-tactics.js)
-  if(!coop && LTAC.next && !spawnAngles.length) for(const li of LTAC.next.lanes){ const dx=Math.cos(CAVES[li].ang), dz=Math.sin(CAVES[li].ang), ang=Math.atan2(dx*syaw+dz*cyaw,dx*cyaw-dz*syaw), main=li===LTAC.next.main, k=0.5+0.5*Math.sin(t*3);
+  if(LTAC.next && !spawnAngles.length) for(const li of LTAC.next.lanes){ const dx=Math.cos(CAVES[li].ang), dz=Math.sin(CAVES[li].ang), ang=Math.atan2(dx*syaw+dz*cyaw,dx*cyaw-dz*syaw), main=li===LTAC.next.main, k=0.5+0.5*Math.sin(t*3);
     rctx.beginPath(); rctx.arc(cx,cy,R_RIM,ang-(main?0.24:0.15),ang+(main?0.24:0.15)); rctx.lineWidth=main?5:3; rctx.strokeStyle='rgba(255,70,50,'+(main?0.6+0.4*k:0.45+0.2*k).toFixed(2)+')'; rctx.stroke(); }
   LTAC.icons((x,z,kind,col)=>{ const dx=x-player.pos.x, dz=z-player.pos.z, sx=dx*cyaw-dz*syaw, sy=dx*syaw+dz*cyaw, wd=Math.hypot(sx,sy)||1e-4; let rr=wd/R_WORLDMAX*R_RIM; if(rr>R_RIM-4){ if(kind!=='rune') return; rr=R_RIM-5; }
     const X=cx+sx/wd*rr, Y=cy+sy/wd*rr, c='#'+col.toString(16).padStart(6,'0'); rctx.fillStyle=rctx.strokeStyle=c;
@@ -46,6 +46,8 @@ function drawRadar(t){
     else if(kind==='log'){ rctx.globalAlpha=0.9; rctx.lineWidth=2.2; rctx.beginPath(); rctx.moveTo(X-3.6,Y); rctx.lineTo(X+3.6,Y); rctx.stroke(); }
     else { rctx.globalAlpha=0.9; rctx.beginPath(); rctx.arc(X,Y,2.1,0,6.283); rctx.fill(); }
     rctx.globalAlpha=1; });
+  WOLF.icon((x,z,down)=>{ const dx=x-player.pos.x, dz=z-player.pos.z, sx=dx*cyaw-dz*syaw, sy=dx*syaw+dz*cyaw, wd=Math.hypot(sx,sy)||1e-4, rr=Math.min(R_RIM-4,wd/R_WORLDMAX*R_RIM), X=cx+sx/wd*rr, Y=cy+sy/wd*rr;   // a farkas: kis mancs
+    rctx.fillStyle=down?(Math.sin(t*8)>0?'#ff8a7a':'#7a3a34'):'#8ff0b4'; rctx.beginPath(); rctx.arc(X,Y+0.9,2.3,0,6.283); rctx.fill(); for(const [a,b] of [[-2.7,-1.5],[-0.9,-2.9],[0.9,-2.9],[2.7,-1.5]]){ rctx.beginPath(); rctx.arc(X+a,Y+b,0.95,0,6.283); rctx.fill(); } });
   // szörny-pontok
   for(const mo of monsters){ if(!mo.alive && !(mo.dying>0)) continue;
     const dx=mo.g.position.x-player.pos.x, dz=mo.g.position.z-player.pos.z;

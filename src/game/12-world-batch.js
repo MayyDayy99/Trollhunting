@@ -16,6 +16,7 @@
    Fejlesztői A/B: #dev + window.__noWorldBatch=true (betöltés ELŐTT, pl. addInitScript) -> régi rajzolás. Az összevont hálók ilyenkor
    is elkészülnek, csak nem kerülnek a jelenetbe: a three minden új objektum uuid-jához Math.random-ot húz, így a két mód
    véletlen-sorozata (részecskék, parázs...) azonos marad, és a képek pixelre összevethetők. */
+/* KIAD: worldBatchInfo */
 const WB_CELL=24;   // cella-méret (m): kisebb -> pontosabb culling, több rajzolási hívás (mérve: 16 m 605, 24 m 560, 48 m 494 hívás/képkocka)
 const _wbN=new THREE.Matrix3();
 let worldBatchInfo=null;
@@ -138,4 +139,4 @@ function batchWorldMeshes(){
   for(let i=treeCasters.length-1;i>=0;i--) if(gone.has(treeCasters[i])) treeCasters.splice(i,1);
   worldBatchInfo={ meshes:seen, merged:gone.size, batches:out.length, verts:out.reduce((s,b)=>s+b.mm.geometry.attributes.position.count,0), ms:Math.round(performance.now()-t0) };
 }
-try{ batchWorldMeshes(); }catch(e){ console.warn('[world batch] kimarad:', e && e.message); }
+try{ batchWorldMeshes(); }catch(e){ logErr('pálya-összevonás',e); }

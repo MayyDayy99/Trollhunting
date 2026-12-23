@@ -7,12 +7,11 @@
      core=nyílhegy-emissive · mid=test/láng/folyadék · glow=külső halo
      spark=szikra · deep=korom/árnyék · light=PointLight · status=troll-tint
    ========================================================================== */
+/* KIAD: dsHex, EL */
 function dsHex(name, fallback) {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    if (v && v.charAt(0) === '#') return parseInt(v.slice(1), 16);
-  } catch (_e) {}
-  return fallback;
+  if (typeof document === 'undefined') return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v.charAt(0) === '#' ? parseInt(v.slice(1), 16) : fallback;
 }
 function elToken(e, core, mid, glow, spark, deep, light, status, label) {
   return {

@@ -6,7 +6,7 @@
 #    docker build -f mp-server/Dockerfile -t mohas-roham-mp-server .
 # =============================================================================
 
-# ---- 1) build the single-file game (dist/mohas-roham.html) -------------------
+# ---- 1) build the game for a web server (dist-web/: the page and its files) ---
 FROM node:22-alpine AS game
 WORKDIR /repo
 COPY package.json package-lock.json ./
@@ -14,7 +14,7 @@ RUN npm ci --no-audit --no-fund
 COPY vite.config.js mohas-roham.html ./
 COPY build ./build
 COPY src ./src
-RUN npx vite build
+RUN npm run build:web
 
 # ---- 2) the server ------------------------------------------------------------
 FROM node:22-alpine
@@ -30,7 +30,7 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 # server.js, public/ (lobby + net-client.js), the shared config and the built game
 COPY mp-server/ ./
 COPY src/shared /app/src/shared
-COPY --from=game /repo/dist/mohas-roham.html ./public/mohas-roham.html
+COPY --from=game /repo/dist-web/ ./public/
 
 # Run as the built-in non-root `node` user for safety.
 USER node

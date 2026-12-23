@@ -1,4 +1,12 @@
 /* ===================== HUD ===================== */
+/* KIAD: hpfill, hpghost, hpbarEl, dmgpop, scoreN, powwrap, powfill, powlabel, hurtEl, witherEl, toastEl, startScreen, pauseScreen, overScreen, toast, calloutEl, hpnumEl,
+     hpwrapEl, lowhpEl, dashRow, dashFill, bossBarEl, bossFill, bfOver, radarKeyEl, setRing, reflow, hitMarker, callout, showDmgDir, damagePlayerFrom, combo, comboOnKill,
+     comboReset, DASH_SPEED, dashX, dashZ, dashFxK, tryDash, playerMotion, samplePlayerVelocity, bossHazards, _boulderGeo, _thornGeo, _boulderMat, _thornMat,
+     clearBossHazards, updateBossHazards, chooseBossAttack, beginBossAttack, bossTick, updateTurboHud, padMX, padMY, padJump, padSprint, padOn, padDev, setPadOn,
+     pollGamepad, fpsTick, applySettings, renderOverStats, setWaveHud, setTrollHud, elementName, shopUpgradeName, shopUpgradeEff, setLang, pauseInfo, applyI18n, cross,
+     setCross, updateMobileElementButtons, copyText
+   ÍRHATÓ: dashT, dashCd, moveInX, moveInZ, overT, slowT, fullT, perfectShot, waveDmgTaken, bossPending, bossRef, stormK, legendT, fovTarget, camRoll, landDip,
+     lastShotCd, _waveShown */
 const hpfill=document.getElementById('hpfill'), hpghost=document.getElementById('hpghost'), hpbarEl=document.getElementById('hpbar'), dmgpop=document.getElementById('dmgpop'), waveN=document.querySelector('#wave .n'),
   waveLeft=document.querySelector('#wave .left'), scoreN=document.querySelector('#score .n'),
   powwrap=document.getElementById('powwrap'), powfill=document.getElementById('powfill'), powlabel=document.getElementById('powlabel'),
@@ -326,7 +334,7 @@ let padMX=0, padMY=0, padJump=false, padSprint=false, _padPrev=[], padOn=false, 
 function setPadOn(v){ if(v===padOn) return; padOn=v; dashLabel(); _lastUlt=-1; if(v) showLockHint(false); else padSelect(null); }   // kontroller <-> billentyűzet: a HUD gomb-feliratai követik
 /* a menükben: d-pad / bal kar a gombok közt lép (a térben legközelebbire), A megnyomja, csúszkán a bal-jobb állít, LB/RB a főmenü lapjai, Start = tovább */
 let _padSel=null, _padRep=0, _padDir='';
-const PAD_MAIN={start:'startBtn',pause:'resumeBtn',over:'restartBtn',shop:'shopGoBtn',coopWait:'coopStartBtn'};
+const PAD_MAIN={start:'startBtn',pause:'resumeBtn',over:'restartBtn',shop:'shopGoBtn',coopWait:'coopStartBtn',bench:'benchClose'};
 function padSelect(el){ if(_padSel) _padSel.classList.remove('padsel'); _padSel=el||null; if(el){ el.classList.add('padsel'); el.scrollIntoView({block:'nearest'}); } }
 function padItems(scr){ return [...scr.querySelectorAll('button,.upcard,input[type=range]')].filter(e=>{ if(e.disabled||!e.offsetParent) return false;
   const v=e.closest('.mviewport'); if(!v) return true; const r=e.getBoundingClientRect(), q=v.getBoundingClientRect(); return r.right>q.left+2 && r.left<q.right-2; }); }   // a lapozó épp nem látszó lapjai kimaradnak
@@ -359,7 +367,8 @@ function pollGamepad(dt){
   const dz=(v)=>{ v=v||0; return Math.abs(v)<0.17?0:(v-Math.sign(v)*0.17)/0.83; };
   const B=(i)=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>0.5)), E=(i)=>B(i)&&!_padPrev[i], R=(i)=>!B(i)&&_padPrev[i];
   let act=false; for(let i=0;i<g.buttons.length&&!act;i++) act=B(i); if(act || g.axes.some(v=>Math.abs(v)>0.35)) setPadOn(true);
-  if(!running){ padMX=padMY=0; padJump=false; padTurn=0; padMenu(g,dt,E);
+  if(benchOn){ if(E(1)||E(9)) BENCH.stop(); }   // mérés közben csak megszakítani lehet
+  else if(!running){ padMX=padMY=0; padJump=false; padTurn=0; padMenu(g,dt,E);
   } else {
     padMX=dz(g.axes[0]); padMY=-dz(g.axes[1]);
     const lx=dz(g.axes[2]), ly=dz(g.axes[3]), aim=MOBILE_INPUT?1:touchAimK; padTurn=Math.abs(lx)>0.9?Math.min(1,padTurn+dt*2.5):0;   // végig kitolt kar: gyorsuló fordulás; troll fölött lassabb, finomabb célzás
@@ -369,6 +378,7 @@ function pollGamepad(dt){
     if(E(5)||E(2)||E(6)) meleeSwing();
     if(E(1)) tryDash();
     if(E(3)) fireVihar();
+    if(E(12)) WOLF.act(); if(E(13)) WOLF.call();   // a farkas: fel = küldés / simogatás, le = vissza
     if(E(4)||E(14)||E(15)){ const n=EL_ORDER.length, i=EL_ORDER.indexOf(currentElement), d=E(14)?-1:1; setElement(EL_ORDER[((i+d)%n+n)%n]); }
     if(E(9)) pauseGame();
   }
@@ -382,7 +392,7 @@ function fpsText(n, sum, max, w, h, pr, dpr, small){ const f=Math.round(n/sum), 
 function fpsTick(raw){
   if(document.hidden || !(raw>0 && raw<1)){ FPS.n=FPS.sum=FPS.max=0; return; }
   FPS.n++; FPS.sum+=raw; FPS.max=Math.max(FPS.max,raw); if(FPS.sum<0.5) return;
-  const t=fpsText(FPS.n,FPS.sum,FPS.max,innerWidth,innerHeight,dynPr(),devicePixelRatio||1,MOBILE_INPUT); fpsEl.textContent=t.s; fpsEl.className='on '+t.q; FPS.n=FPS.sum=FPS.max=0;
+  const t=fpsText(FPS.n,FPS.sum,FPS.max,innerWidth,innerHeight,dynPr(),devicePixelRatio||1,MOBILE_INPUT); fpsEl.textContent=t.s+(ERRS.size?'\n'+tr('ui.errs',{n:errCount()}):''); fpsEl.className='on '+t.q; FPS.n=FPS.sum=FPS.max=0;
 }
 /* --- beállítások (érzékenység / látószög / hangerő / kapcsolók) --- */
 function applySettings(save){
@@ -407,13 +417,16 @@ function renderOverStats(){
   if(rec){ rec.classList.toggle('hide',!isRec); rec.textContent=tr('ui.newRec'); }
   showBest();
 }
+// szöveg a vágólapra (meghívó-link, mérési eredmény); ahol a böngésző nem engedi, egy rejtett szövegmezőből, végső esetben a képernyőre írva
+function copyText(s, done){ const old=()=>{ const ta=document.createElement('textarea'); ta.value=s; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){ logErr('másolás',e); } ta.remove(); if(ok) done(); else toast(s.split('\n')[0],6000); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done).catch(old); else old(); }
 function setText(sel, txt){ const el=document.querySelector(sel); if(el) el.textContent=txt; }
 function setHtml(sel, html){ const el=document.querySelector(sel); if(el) el.innerHTML=html; }
 let _waveMax=0, _trollShown=null, _waveShown=-1;
 function setWaveHud(n){ if(waveN) waveN.textContent=tr('hud.wave',{n:n}); _trollShown=null;
   if(n!==_waveShown){ _waveShown=n; _waveMax=0; if(waveEl){ waveEl.classList.remove('pulse'); void waveEl.offsetWidth; waveEl.classList.add('pulse'); } } }
 function setTrollHud(n){   // csak változáskor ír a DOM-ba; a csík a hullám hátralévő trolljait mutatja; szünetben visszaszámlálás
-  const key=(intermission>0 && !coop) ? 'i'+Math.ceil(intermission) : n;
+  const key=intermission>0 ? 'i'+Math.ceil(intermission) : n;
   if(key===_trollShown) return; _trollShown=key;
   if(n>_waveMax) _waveMax=n;
   if(waveLeft) waveLeft.textContent=(typeof key==='string') ? tr('ui.next',{n:Math.ceil(intermission)}) : tr('hud.trolls',{n:n});
@@ -425,7 +438,7 @@ function shopUpgradeEff(d){ if(d.id==='awakening') return tr('combat.masteryEff'
 function setLang(next, save, announce){
   lang=(next==='hu')?'hu':'en';
   document.documentElement.lang=lang;
-  if(save){ try{ localStorage.setItem(LANG_KEY,lang); }catch(_e){} }
+  if(save) stSet(LANG_KEY,lang);
   applyI18n();
   if(announce) toast(tr('langToast'));
 }
@@ -451,6 +464,9 @@ function applyI18n(){
   if(pages[1]) pages[1].innerHTML=tr('menu.elements')+(!coop?'<div class="mtip">'+tr('combat.hint')+'</div>':'');
   if(pages[2]) pages[2].innerHTML=tr('menu.tactics')+'<div class="mtip">'+tr('ui.tipPerfect')+'</div>';
   if(pages[3]) pages[3].innerHTML=tr('lvl.page');
+  if(pages[4]) pages[4].innerHTML=tr('wit.page');
+  if(pages[5]) WOLF.page();
+  if(BENCH.open) BENCH.fill();
   { const g2=pages[0]&&pages[0].querySelector('.mgrid2'); if(g2) g2.insertAdjacentHTML('beforeend',tr('ui.extraKeys')); }
   document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent=tr(e.dataset.i18n); });
   dashLabel(); setText('#mobileDash', tr('ui.mobDash')); setText('#mobileMove .runhint', tr('ui.runHint')); setText('#bossbar .bn', tr('ui.boss'));
@@ -471,7 +487,7 @@ function applyI18n(){
   setText('#shop .shop-foot', tr('shop.foot'));
   setText('#over .eyebrow', tr('over.eyebrow'));
   setText('#over h1', tr('over.title'));
-  setText('#restartBtn', tr('over.restart'));
+  setText('#restartBtn', tr(coopOver?'over.room':'over.restart'));
   const overStat=document.getElementById('overStat'); if(overStat) overStat.innerHTML=tr('over.stat',{wave:wave||0,score:score||0});
   setText('#coopWait .eyebrow', tr('coop.waitEyebrow'));
   setText('#coopWait h1', tr('coop.waitTitle'));
@@ -553,14 +569,8 @@ async function toggleGameFullscreen(){
 }
 async function requestLandscapeMode(){
   await requestGameFullscreen();
-  try{
-    if(screen.orientation && screen.orientation.lock){
-      await screen.orientation.lock('landscape');
-      toast(tr('toast.landscapeRequested'));
-      return;
-    }
-  } catch(_e) {}
-  toast(tr('toast.rotatePhone'));
+  const so=screen.orientation, turned=!!(so && so.lock) && await so.lock('landscape').then(()=>true,()=>false);   // sok böngésző nem engedi: marad a kérés, hogy a játékos fordítsa el
+  toast(tr(turned?'toast.landscapeRequested':'toast.rotatePhone'));
 }
 // joystick-vektor: holtsáv (az ujj apró remegése nem indít el), majd egyenletes kitérés; igaz, ha a szélig tolták (futás)
 function stickVec(dx,dy,lim,o){ const d=Math.hypot(dx,dy), q=Math.max(0,(Math.min(1,d/lim)-0.14)/0.86); o.x=d>0?dx/d*q:0; o.y=d>0?-dy/d*q:0; return q>0.94; }
@@ -601,6 +611,7 @@ function initMobileControls(){
   bindMobileHold(document.getElementById('mobileSprint'),()=>{ mobileSprint=true; },()=>{ mobileSprint=false; });
   bindMobileHold(document.getElementById('mobileDash'),()=>tryDash());
   bindMobileHold(document.getElementById('mobileUlt'),()=>{ if(running) fireVihar(); });
+  bindMobileHold(document.getElementById('mobilePet'),()=>{ if(running) WOLF.act(); });
   bindMobileHold(document.getElementById('mobilePause'),()=>{ if(running) pauseGame(); });
   const fullBtn=document.getElementById('mobileFullscreen'), rotateBtn=document.getElementById('mobileRotate');
   if(fullBtn){ const el=document.documentElement; if(!(el.requestFullscreen||el.webkitRequestFullscreen)) fullBtn.style.display='none';   // iPhone: nincs ilyen, ne legyen halott gomb

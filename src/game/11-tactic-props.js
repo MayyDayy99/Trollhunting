@@ -2,7 +2,8 @@
    Spóragömbök, szurokgödrök, rönkcsapdák, rúnakövek, ugrógombák, drótkötélpályák. Itt csak a látvány és az ütközők épülnek fel, a működés a
    17-level-tactics.js-ben van. Ami áll, az a közös festett anyagokból készül (a 12-world-batch.js összevonja); ami mozog vagy eltűnik, az
    példánymátrix vagy saját háló (frustumCulled=false -> kimarad az összevonásból). Új shader-változat nem kell hozzájuk. */
-const LOG_L=3.3, LOG_Y=4.62, LOG_UP=1.22;   // rönkcsapda: kötélhossz, a forgáspont magassága, a felhúzott szög (rad)
+/* KIAD: LOG_L, LOG_Y, LOG_UP, TPROPS */
+const LOG_L=SHARED.TRAPS.log.len, LOG_Y=SHARED.TRAPS.log.y, LOG_UP=SHARED.TRAPS.log.up;   // rönkcsapda: kötélhossz, a forgáspont magassága, a felhúzott szög (rad)
 const TPROPS=(function(){
   const smoothstep01=k=>{ k=clamp(k,0,1); return k*k*(3-2*k); };
   const {rnd,put,world,tone,block,stoneP,boneP}=PROPS.kit, m4=new THREE.Matrix4(), q4=new THREE.Quaternion(), e4=new THREE.Euler(), p4=new THREE.Vector3(), s4=new THREE.Vector3();
@@ -64,7 +65,7 @@ const TPROPS=(function(){
       // karó az ösvény szélén + a kötél a rönktől a karóig, rajta a csomó
       const side=i%2?-1:1, lz=LOG_L*Math.sin(LOG_UP), ly=LOG_Y-LOG_L*Math.cos(LOG_UP), [gx,gz]=at(side*1.95,lz+1.5), stake=[{geo:tone(taperTube([V3(0,-0.2,0),V3(0.02,0.35,0),V3(0,0.78,0)],t=>0.10*(1-0.35*t),4,7,0.2),0.66,0.56,0.48)}]; put(mergeGeos(stake),envWoodV,gx,0,gz,0); solidCyl(gx,gz,0.18,{mob:true,ar:0.11,atop:GROUND_Y+0.78}); contactBlob(gx,gz,0.5);
       const A=V3(side*0.75,ly-0.38,lz+0.05), B=V3(side*1.95,0.55,lz+1.5), rope=moving(put(mergeGeos([{geo:tone(taperTube([A,A.clone().lerp(B,0.5),B],t=>0.034,3,6),0.80,0.64,0.44)}]),envWoodV,q.x,0,q.z,ry));
-      const K=A.clone().lerp(B,0.36), [kx,kz]=at(K.x,K.z); out.logs.push({x:q.x,z:q.z,ux:q.ux,uz:q.uz,ry,mesh:m,shot,rope,knot:{x:kx,y:K.y,z:kz}}); }); }
+      out.logs.push({x:q.x,z:q.z,ux:q.ux,uz:q.uz,ry,mesh:m,shot,rope,knot:SHARED.logKnot(q,i)}); }); }   // a csomó a kötél 36 %-ánál lóg; a szerver ugyaninnen számolja
 
   /* ---- RÚNAKÖVEK: faragott kő, izzó jel, kőkör; az éppen élőt gyűrű és fényoszlop mutatja ---- */
   { const c=document.createElement('canvas'); c.width=512; c.height=128; const x=c.getContext('2d'); x.strokeStyle='#fff'; x.lineCap='round'; x.lineJoin='round';

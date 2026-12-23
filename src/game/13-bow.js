@@ -1,4 +1,8 @@
 /* ===================== Íj (kamerára szerelt ranger-longbow nézet-modell) ===================== */
+/* KIAD: bow, staveWood, heartWood, backWood, hornMat, gripLeather, Z_TIP, limbU, limbL, bowInlayMat, nock, setString, arrowBodyGeo, arrowBodyMat, nockArrow, seatArrow,
+     BOW_BASE_X, BOW_BASE_Y, BOW_BASE_Z, bowLag, bowAdj, bowTuneEl, applyBowAdj, slashArc, BOW_SKINS, BOSS_PROP_GEOS
+   ÍRHATÓ: FOV_BASE, prevCharge, bowKick, bowKickRot, relTwang, idleT, drawNockIn, drawT, stepPhase, stepWeight, sprintNow, raspFired, swingFired, tapFired, seatFired,
+     bowTune */
 const bow=new THREE.Group();
 // Jobb oldalt, enyhén megdöntve; a belső él (belly) a játékos felé fordul, így a D-ív látszik.
 bow.position.set(0.34,-0.26,-0.62); // állás/tükrözés: BOW_PRESETS + B gomb (lásd lent)
@@ -14,7 +18,6 @@ const stringMat = new THREE.MeshBasicMaterial({color:0xf2f5ff});
 const servingMat= std({color:0xc7d2ec, roughness:.5, metalness:.25}); // nock-pont tekercselés
 
 /* --- a teljes íj-stave fél-profilja (a markolattól a tipig), Z = előre-hajlás (belly) --- */
-const HALF=0.50;                 // fél-magasság (magas longbow sziluett)
 // pontok: [x(oldal), y(fel), z(előre)] — a longbow finom egyszeres D-íve, a tip enyhén előre fordul
 /* KONVENCIÓ: lokális +Z = a JÁTÉKOS (húr) felé, -Z = a CÉL felé.
    Felajzott íj: a két tip a HÚRVONALON ül (z=+0.100) — nyugalomban a húr EGYENES közöttük.
@@ -151,7 +154,7 @@ function seatArrow(z){ const dx=ARROW_REST.x-0.008, dy=ARROW_REST.y-0.060, dz=AR
   nockArrow.position.set(0.008+dx*k, 0.060+dy*k, z+dz*k); nockArrow.rotation.set(Math.atan2(dy,-dz), Math.asin(-dx/l), 0); }
 
 /* --- feszítés/lövés animációs állapot --- */
-const BOW_BASE_X=MOBILE_INPUT?0.40:0.34, BOW_BASE_Y=MOBILE_INPUT?-0.13:-0.10, BOW_BASE_Z=-0.62, BOW_BASE_ROTZ=0.13;   // telefonon az íj jobbra-lejjebb húzódik (kevesebbet takar)
+const BOW_BASE_X=MOBILE_INPUT?0.40:0.34, BOW_BASE_Y=MOBILE_INPUT?-0.13:-0.10, BOW_BASE_Z=-0.62;   // telefonon az íj jobbra-lejjebb húzódik (kevesebbet takar)
 let FOV_BASE=SET.fov; camera.fov=FOV_BASE; camera.updateProjectionMatrix();   // TURBÓ: állítható látószög (beállítások)
 let prevCharge=0, bowKick=0, bowKickRot=0, relTwang=0, idleT=0, drawNockIn=1, drawT=0;
 let stepPhase=0, stepWeight=0;

@@ -3,6 +3,8 @@
    TAC_CHAIN_WIN mp-en belül MÁS elemmel váltod ki, ELEMI LÁNC épül (×1.25 / ×1.5 / ×2) + pontbónusz.
    Az elitek és a Troll Király ELEMI PÁNCÉLT kapnak (0.3× sebzés), amit csak a jelzett reakció tör át.
    Minden hullám (3.-tól) kap egy opcionális ÓMEN-feladatot. A co-op szerver a saját, régi számaival fut. */
+/* KIAD: CHAIN, CATA, OMEN, waveBaseHp, tacticReaction, giveArmor, breakArmor, startOmen, cataAdd, cataReady, resetTactics, ICEWALL, MARKS, castCataclysm, reactFx, GHOST,
+     castBaseSpell, updateTactics */
 I18N.hu.tac={ chain:'LÁNC ×{n}', armor:'ELEMI PÁNCÉL — törd át: {r} ({p})', armorBroken:'PÁNCÉL ÁTTÖRVE! +{n}',
   omen:'ÓMEN · {n}× {r} · {k}/{n} → +{p}', omenDone:'ÓMEN TELJESÍTVE! +{p}',
   cata:'KATAKLIZMA {n}%', cataReady:'KATAKLIZMA KÉSZ — TELJES HÚZÁS', cataCast:{fire:'TŰZLAVINA!',ice:'GLECCSER!',poison:'DÖGVÉSZ!',lightning:'ÉGSZAKADÁS!'},
@@ -24,7 +26,7 @@ function tacNow(){ return performance.now()*0.001; }
 function chainLive(){ return CHAIN.n>0 && tacNow()-CHAIN.t<TAC_CHAIN_WIN; }
 function chainMulOf(n){ return n>=4?2:n===3?1.5:n===2?1.25:1; }
 // a hullám SIMA trolljának alap-életereje (a spawn-görbe véletlen nélkül) — a kataklizma ehhez méri magát
-function waveBaseHp(n){ return 24+n*8+Math.max(0,n-5)*3+6*Math.max(0,n-20)+0.35*Math.pow(Math.max(0,n-25),2); }
+function waveBaseHp(n){ return SHARED.waveHp(n); }   // közös a szerverrel (src/shared/config.js)
 /* Egy reakció elsülésekor hívja az elementMechanic (SP). Visszaadja a reakció sebzés-szorzóját, közben
    lépteti a láncot, tölti a kataklizmát, számolja az ómen-feladatot és — ha ez a páncél kulcsa — áttöri a páncélt. */
 function tacticReaction(rid, el, m){
@@ -123,7 +125,7 @@ const ICEWALL=(function(){
           if(c){ const div=c.normalized?(c.array instanceof Uint16Array?65535:(c.array instanceof Uint8Array?255:1)):1, a=new Float32Array(c.count*3);   // RGBA -> RGB (ugyanaz a shader-változat, mint a kódos tüskéé)
             for(let i=0;i<c.count;i++){ a[i*3]=c.getX(i)/div; a[i*3+1]=c.getY(i)/div; a[i*3+2]=c.getZ(i)/div; } g.setAttribute('color',new THREE.BufferAttribute(a,3)); }
           KINDS[k].body.geometry=g; KINDS[k].rim.geometry=g; });
-      }catch(_e){} res(); }, undefined, ()=>res()); }); })();
+      }catch(e){ logErr('jégfal-modell',e); } res(); }, undefined, e=>{ logErr('jégfal-modell',e); res(); }); }); })();
   const S=[]; for(let i=0;i<CAP;i++) S.push({on:false,i, x:0,z:0,h:1,r:0.3,ry:0,tx:0,tz:0, delay:0,age:0,state:0,k:0, wall:null,solid:null,glacier:false,main:false,final:false,burstT:-1,life:0});
   const walls=[], dummy=new THREE.Object3D(); dummy.rotation.order='XZY';
   function alloc(glacier){
@@ -310,7 +312,7 @@ function castCataclysm(el, px, pz, fx, fz, arrowDmg){
     dmg:1.2*waveBaseHp(wave)*RUNM.elemPowerMul, arrowDmg, hit:new Set(), tick:0, k:0, t:0};
   callout(tr('tac.cataCast.'+el)+(wide?' ×2':''),true);
   slowT=Math.max(slowT,0.5); shake=Math.max(shake,0.6);
-  const col=EL[el].fx; EFX.flash(px+fx*6,GROUND_Y+2,pz+fz*6,col,0.6,9,0.4,0.35);   // a villanás előtted, nem a szemedbe if(EFX.light) EFX.light(px,GROUND_Y+3,pz,col,9,0.6);
+  const col=EL[el].fx; EFX.flash(px+fx*6,GROUND_Y+2,pz+fz*6,col,0.6,9,0.4,0.35); if(EFX.light) EFX.light(px,GROUND_Y+3,pz,col,9,0.6);   // a villanás előtted, nem a szemedbe
   if(AUD.spell) AUD.spell(el,3);
 }
 function cataHit(R, m){

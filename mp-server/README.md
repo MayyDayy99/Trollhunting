@@ -1,145 +1,115 @@
-# Mohás Roham — Co-op Multiplayer Server (skeleton)
+# Mohás Roham: co-op server
 
-A **prep/scaffolding** server that turns the single-file archery game
-*Mohás Roham* (first-person bow vs. waves of mossy trolls, Three.js r128) into a
-**2–4 player co-op wave-survival** game: several archers share one arena and
-fight the same wave together.
+2–4 archers in one arena, against the same waves of trolls. This server
 
-It:
+- serves the game and its lobby over HTTP,
+- keeps the rooms (4-character code, invite link, quick play) and talks to the players over a WebSocket at `/ws`,
+- **runs the whole fight** 20 times a second: waves, trolls and their tactics, hits and damage, health, the STORM
+  meter, the traps of the map and everybody's wolf. The browsers send what their player does and draw what comes back.
 
-- serves the game's static files over HTTP,
-- runs a WebSocket endpoint at `/ws` with a **room/lobby manager**
-  (create/join/leave by 4-char room code, max 4 players),
-- runs a **~20 Hz server tick** that broadcasts a consolidated `state` frame,
-- implements a documented **message protocol** and a clear **authority model**,
-- **simulates** the waves, the trolls, their attacks and the elemental reactions; every client draws the same ones.
-
-**Single-player is 100% intact and offline.** Co-op is strictly opt-in via
-`?room=CODE` (see `INTEGRATION.md`). The server hosts the **built** single-file
-game (`dist/mohas-roham.html`): the Docker image builds it, or run
-`npm run build:mp` in the repository root before `npm start`.
+**Single-player does not need it.** Without `?room=CODE` in the address the game never connects anywhere and runs offline.
 
 ---
 
-## Run locally (Node 22)
+## Run it
+
+### With Docker
 
 ```bash
-npm install && npm run build:mp   # in the repository root: builds the game into public/
 cd mp-server
-npm install
-npm start
+docker compose up -d --build
 ```
 
-Then open:
+- **Lobby:** http://localhost:8090
+- **Game (co-op):** http://localhost:8090/mohas-roham.html?room=ABCD
+- **Health:** http://localhost:8090/healthz
 
-- **Lobby:** http://localhost:8080
-- **Game (single-player):** http://localhost:8080/mohas-roham.html
-- **Game (co-op):** http://localhost:8080/mohas-roham.html?room=ABCD
-- **Health:** http://localhost:8080/healthz
-- **WebSocket:** `ws://localhost:8080/ws`
+The image builds the game itself, so the page and the server always belong together. `docker compose down` stops it.
+For friends outside your network there is an opt-in Cloudflare tunnel, see the end of `docker-compose.yml`.
 
-`npm run dev` runs it with `node --watch` for auto-restart.
-
-### Quick WS smoke test (no browser)
+### Update it
 
 ```bash
-node --input-type=module -e "import('ws').then(({WebSocket:W})=>{const s=new W('ws://localhost:8080/ws');s.on('open',()=>s.send(JSON.stringify({t:'join',name:'tester'})));s.on('message',m=>console.log(m.toString()));});"
+cd mp-server
+npm run update      # git pull --ff-only && docker compose up -d --build
 ```
 
-You should see `hello`, then `welcome`, then periodic `state` frames.
+The restart ends the running games; the players keep their results on the screen and are back in the waiting room with one
+click. A page that was open during the update says that it has to be reloaded, and if the server is the older one, the
+waiting room says so and names the command above.
 
-### Limits (environment variables)
+### Without Docker (Node 22)
+
+```bash
+npm install && npm run build:mp   # in the repository root: builds the game into mp-server/public/
+cd mp-server && npm install
+npm start                         # http://localhost:8080
+```
+
+`npm run dev` restarts it after every change of the source. After `npm run build:mp` a running server serves the new game
+at once, but new rules in `src/shared/` need a restart.
+
+### Settings (environment variables)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `PORT`, `HOST` | `8080`, `0.0.0.0` | Where it listens. |
+| `HOST_IP` | – | LAN address for the invite links, if players open the lobby as `localhost`. |
+| `TICK_HZ` | `20` | Steps and state frames per second. |
 | `MSG_RATE` | `80` | Messages per second one socket may send on average (an honest client needs well under 50). |
 | `MSG_BURST` | `400` | Messages it may send at once, e.g. the backlog after a short network stall. |
 | `MAX_CLIENTS` | `400` | Open sockets on this server; more are refused with `503`. |
+| `DEBUG` | – | `1`: logs every claim of a client that was refused, and why. |
 
-Messages above the limit are dropped, and a socket that keeps flooding is closed. A socket that does not join a
-room within 15 seconds is closed too. `tests/coop-server.test.cjs` checks this against the running server.
-
----
-
-## Run via Docker
-
-```bash
-cd mp-server
-docker compose up --build
-```
-
-Same URLs as above (host port `8080`). The compose file sets `restart:
-unless-stopped` and a `/healthz` healthcheck (visible in `docker ps`).
-Stop with `docker compose down`.
+Messages above the limit are dropped, and a socket that keeps flooding is closed. A socket that does not join a room within
+15 seconds is closed too.
 
 ---
 
-## Authority model
+## Who decides what
 
-**Hybrid**, server-authoritative for the *shared* world, client-owned for
-*local feel*:
-
-| Concern | Owner | Notes |
+| What | Who | How |
 |---|---|---|
-| Wave lifecycle (which wave, when, how many) | **Server** | single source of truth |
-| Monster spawns (id, pos, hp, speed) | **Server** | server rolls them |
-| Monster movement and attacks | **Server** | walks around the obstacles of the map (`nav.js`); announces every attack before it lands, the clients play the animation |
-| The map | **Client** | every client of a room builds the same one; START sends its obstacles to the server |
-| Scoring (kills confirmed/awarded) | **Server** | 100 / 150 (headshot), matches SP |
-| Player liveness (down/revive/room over) | **Server** | emits `player_down` |
-| Own transform (pos/yaw/pitch/hp) | **Client** | sent up, relayed to peers |
-| Own shots (`arrow_fired`) | **Client** | fired locally for 0-latency feel |
-| Hit resolution | **Client-told → server-validated** | server lightly validates + scores; TODO: server-side ray re-sim for real anti-cheat |
+| Waves: when, how many, from which caves | server | announced ahead (`plan`), so that lanterns and radar show the way |
+| Trolls: kind, element, path, tactics, attacks | server | `trolls.js`, `nav.js` and the shared brain (`src/shared/brain.js`); every blow is announced before it lands |
+| Hits, damage, elements, reactions, score | server | see below |
+| Health, healing orbs, the STORM meter, bloodlust | server | sent back in `state` |
+| Spore pods, log traps, tar, stream, runestones | server | the client only says "my arrow hit this trap" |
+| Wolves: where they are, what they bite | server | the same rules as alone (`src/shared/pet.js`); fetch, call and stroke are requests |
+| The map | client | every client of a room builds the same one; START sends its obstacles to the server |
+| Own movement and aim, moment of the shot | client | without delay; the server checks what is possible |
 
-**Why:** co-op PvE has low cheating incentive, so we optimise for
-responsiveness (clients own transform + shots) while keeping the parts that
-*must* agree — waves, spawns, score — on the server so every archer sees the
-same battle.
-
----
-
-## Message protocol
-
-JSON over WebSocket. Every frame is `{ "t": <type>, ... }`.
-`C->S` = client→server, `S->C` = server→client.
-
-| Type | Dir | Payload | Purpose |
-|---|---|---|---|
-| `join` | C→S | `{ room?, name?, max? }` | join (or create) a room; omit `room` to auto-create |
-| `hello` | S→C | `{ message }` | greeting on connect |
-| `welcome` | S→C | `{ id, room, you, players[], wave, score, max, tickHz, authority }` | join accepted + snapshot |
-| `peer_joined` | S→C | `{ player:{id,name} }` | another archer joined |
-| `peer_left` | S→C | `{ id }` | an archer left |
-| `player_state` | C→S | `{ pos, yaw, pitch, hp, alive }` | your transform |
-| `player_state` | S→C | `{ id, pos, yaw, pitch, hp, alive }` | a peer's relayed transform |
-| `start` | C→S | `{ map? }` | start for everybody in the waiting room; `map`: what is solid for trolls (shapes: `readMap` in `nav.js`). Without it (older client) they walk straight through everything |
-| `guard` | C→S | `{ id }` | this troll has no free hand to throw rocks (only the clients know its looks) |
-| `room_state` / `room_start` | S→C | `{ players[], phase }` / `{ room, wave }` | waiting room / synchronised start |
-| `spawn_wave` | S→C | `{ wave, toSpawn }` | server starts a wave (authoritative) |
-| `monster_fx` | S→C | `{ fx:[{k,...}] }` | what the trolls do, e.g. `swing` (a strike lands in `dur` seconds), `warn` (a shot is aimed there), `rock`, `hurt` (who was hit, from where), elemental reactions. Display only: the damage is the server's |
-| `arrow_fired` | C→S | `{ from, dir, power }` | you fired |
-| `arrow_fired` | S→C | `{ id, from, dir, power }` | a peer fired (render it) |
-| `hit` | C→S | `{ monsterId, headshot, dmg }` | your arrow hit a monster |
-| `hit` | S→C | `{ id, monsterId, headshot, dmg, killed, score }` | server-confirmed hit |
-| `player_down` | S→C | `{ id }` | a player went down (authoritative) |
-| `chat` | C↔S | `{ text }` / `{ id, name, text }` | text chat |
-| `state` | S→C | `{ tick, wave, score, players[], monsters[] }` | ~20 Hz heartbeat/state |
-| `error` | S→C | `{ code, message }` | protocol/validation errors |
-
-Full inline docs live at the top of `server.js`.
+**A hit** is a claim: "my arrow no. 7 hit troll m12 in the head". The server knows when, from where, in which direction and
+how strongly arrow 7 was shot, and where every troll stood in the last three seconds. It accepts the claim if the arrow can
+have been there, works out the damage itself and uses each arrow only as often as an arrow can hit. Shots faster than the bow
+allows, invented hits, damage or healing come to nothing. An honest hit is not refused even with a delay of 0.3 s and stalls
+in the connection (`tests/coop-sim.test.mjs`).
 
 ---
 
-## Transport / security note
+## Messages
 
-This game uses **no camera**, so the `getUserMedia` secure-context requirement
-(which forced HTTPS in the sibling *sword-duel* project) **does not apply here**.
+JSON over WebSocket, `{ "t": <type>, ... }`. All fields are described at the top of `server.js`; both sides name their version
+in `proto` (`src/shared/config.js`).
 
-- `ws://` works fine on `http://localhost` for development.
-- For **LAN / cross-origin / production**, put the server behind a TLS
-  terminator (nginx / Caddy / cloud LB) and use **`wss://`**. Also serve the
-  page over `https://` — browsers block `ws://` from an `https://` page as mixed
-  content. `net-client.js` auto-picks `wss://` when the page is `https://`.
+| Client → server | |
+|---|---|
+| `join` | room code (or `quick`), name, a secret token to get the place back after a lost connection, the wolf |
+| `player_state` | where I am, where I look, how far the bow is drawn, which element |
+| `arrow_fired`, `hit`, `trap`, `land` | arrow no. `s` was shot; it hit a troll, a trap, or landed there |
+| `melee`, `ult`, `pet` | a blow with the bow, the STORM, an order to the wolf |
+| `start`, `respawn`, `chat`, `guard` | START for everybody (with the obstacles of the map), back into the running game, text, "this troll has no free hand for a rock" |
+
+| Server → client | |
+|---|---|
+| `hello`, `welcome` | greeting; everything a new player needs, with the `build` label of the game served here |
+| `room_state`, `room_start` | who is in the room; the game starts |
+| `spawn_wave`, `plan` | a wave starts; where the next one will come from |
+| `state` | 20 times a second: players, trolls, wolves, score, how many are still to come |
+| `monster_fx` | what is to be seen and heard: blows, spells, deaths, traps, tricks of the trolls, wolves. Display only |
+| `hit`, `arrow_fired`, `player_down`, `peer_joined`, `peer_left`, `chat`, `error` | |
+
+A client from before protocol 2 is still let in, but it cannot use the traps and does not draw the wolves.
 
 ---
 
@@ -147,42 +117,22 @@ This game uses **no camera**, so the `getUserMedia` secure-context requirement
 
 | Path | What |
 |---|---|
-| `server.js` | HTTP static server + WS room manager + 20 Hz tick with the wave and troll simulation. Protocol & authority docs inline. |
-| `nav.js` | How the trolls get around the obstacles of the map and what they can see (pure functions, `tests/coop-nav.test.mjs`). |
-| `package.json` | Node 22, single dep `ws`, `npm start`. |
-| `Dockerfile` | `node:22-alpine`, non-root, `EXPOSE 8080`, `/healthz` healthcheck. |
-| `docker-compose.yml` | Port map, `restart: unless-stopped`, healthcheck. |
-| `public/index.html` | Lobby page (create/join room → launches game with `?room=`). |
-| `public/mohas-roham.html` | The built game (generated by `npm run build:mp` / the Docker build; not in git). |
-| `public/net-client.js` | Browser networking: `connectCoop()` + hooks. |
-| `INTEGRATION.md` | How the game opts into co-op via `?room=` without touching single-player. |
+| `server.js` | HTTP, WebSocket, rooms, limits, the tick. The protocol is documented at its top. |
+| `sim.js` | One game: messages, waves, steps, what goes into `state`. No sockets and no clock in it, so tests can run whole waves in a moment. |
+| `trolls.js`, `nav.js` | The trolls: kinds, spawning; how they get around the obstacles and what they see. |
+| `combat.js` | Arrows, hits, elements, reactions, zones, the STORM. |
+| `traps.js`, `pets.js` | Traps and runestones of the map; the wolves. |
+| `public/index.html` | Lobby: create or join a room. |
+| `public/net-client.js` | The browser's end of the connection: `connectCoop()` with hooks, reconnects by itself. |
+| `public/mohas-roham.html`, `public/assets/` | The built game: the page, and its code, models, pictures and sounds (made by `npm run build:mp` or the Docker build, not in git). The names in `assets/` contain a hash, so browsers keep those files and download only what an update has changed. |
+| `../src/shared/` | Rules and numbers the game and the server have in common. |
+
+Tests (`npm test` in the repository root): `coop-sim` (the rules), `coop-server` (sockets, rooms, limits), `coop-nav` (paths),
+`coop-client` (both ends speak the same protocol, every effect has its picture).
 
 ---
 
-## Done / TODO for full netcode
+## Behind a domain
 
-### Done
-- [x] HTTP static serving (lobby + game + client stub) with path-traversal guard.
-- [x] WebSocket endpoint at `/ws` with JSON line protocol.
-- [x] Room/lobby manager: create/join/leave by code, max-players cap (2–4).
-- [x] ~20 Hz server tick broadcasting a consolidated `state` frame (heartbeat).
-- [x] Server-authoritative waves, trolls, melee, spells and `player_down`; the
-      trolls walk around obstacles, do not bite or shoot through them, and throw
-      rocks at players who camp on a deck.
-- [x] Clients draw the peers and the server's trolls, interpolated, with their
-      attack animations.
-- [x] Relay of client-owned `player_state` and `arrow_fired` to peers.
-- [x] Light server-side `hit` validation + co-op scoring (100/150) when a
-      monster exists.
-- [x] WS ping/pong dead-socket sweep; graceful shutdown; `/healthz`.
-- [x] Documented authority model + message protocol.
-- [x] Dockerfile + docker-compose with healthcheck and restart policy.
-- [x] Client stub (`connectCoop`) with `onWelcome/onState/sendInput/sendShot`
-      and friends; auto-reconnect; input throttling.
-
-### TODO
-- [ ] **Server-authoritative hit detection** (re-simulate the arrow ray
-      server-side) to replace the client-told `hit` for anti-cheat.
-- [ ] Lobby niceties: ready-up, room list, host migration.
-- [ ] Persistence/metrics if desired (none today — fully in-memory).
-- [ ] `wss://` reverse-proxy config sample for LAN/production.
+`ws://` is fine on `http://localhost`. On the internet put the server behind a TLS terminator (nginx, Caddy, a tunnel):
+browsers block `ws://` from an `https://` page, and `net-client.js` switches to `wss://` by itself on one.

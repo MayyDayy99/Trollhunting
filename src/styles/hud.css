@@ -107,7 +107,7 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 #dashfill{height:100%;width:100%;background:linear-gradient(90deg,#3a8fc0,var(--cyan));}
 #dashrow.ready #dashfill{box-shadow:0 0 8px var(--cyan);}
 #dashrow.ready .dk{color:var(--cyan);}
-#buffs{position:fixed;left:18px;bottom:112px;z-index:6;display:flex;flex-direction:column;gap:5px;pointer-events:none;}
+#buffs{position:fixed;left:18px;bottom:calc(112px + var(--petH,0px));z-index:6;display:flex;flex-direction:column;gap:5px;pointer-events:none;}
 #buffs .bf{font:700 11px/1 var(--f-body);letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border-radius:999px;color:#061018;
   background:linear-gradient(90deg,var(--gold),#fff);box-shadow:0 0 16px rgba(255,210,122,.5);display:none;white-space:nowrap;}
 #buffs .bf.on{display:block;}
@@ -160,11 +160,18 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 #dashfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;
   background:radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(127,226,255,.30) 78%, rgba(220,245,255,.5) 100%);}
 #loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%, #16242e, #070b10 80%);transition:opacity .5s;}
-#loading.hide{opacity:0;pointer-events:none;}
+#loading.hide{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s,visibility 0s .5s;}
 #loading .ltitle{font:700 40px/1 var(--f-disp);letter-spacing:.14em;background:linear-gradient(90deg,#7fe2ff,#fff,#ffd27a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
 #loading .lsub{margin-top:12px;font:600 12px var(--f-body);color:#7fb0c8;letter-spacing:.3em;}
-#loadbarwrap{margin:18px auto 0;width:280px;height:6px;border-radius:6px;background:rgba(120,160,200,.18);overflow:hidden;}
+#loading.fail .lsub{max-width:min(520px,86vw);margin:18px auto 0;font:500 15px/1.55 var(--f-body);color:#ffd9a0;letter-spacing:.01em;}
+#loading.fail #loadbarwrap{display:none;}
+#loadbarwrap{position:relative;margin:18px auto 0;width:280px;height:6px;border-radius:6px;background:rgba(120,160,200,.18);overflow:hidden;}
 #loadbar{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,#36c5ff,#7fe2ff);transition:width .12s;box-shadow:0 0 10px rgba(54,197,255,.7);}
+/* végigfutó fény: akkor is látszik, hogy dolgozik, amikor egy lépés hosszabb (a transzformációt a böngésző a játék főszála nélkül is mozgatja) */
+#loadbarwrap::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(214,244,255,.55),transparent);transform:translateX(-100%);animation:loadsweep 1.5s ease-in-out infinite;}
+#loading.hide #loadbarwrap::after{animation:none;}
+@media (prefers-reduced-motion:reduce){ #loadbarwrap::after{animation:none;} }
+@keyframes loadsweep{to{transform:translateX(100%);}}
 
 /* központi felirat (hullám / fejlövés) + kisebb sorozat-kiáltás alatta */
 #toast{position:fixed;left:50%;top:24%;transform:translateX(-50%) scale(.6);opacity:0;z-index:7;max-width:92vw;
@@ -205,8 +212,8 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 /* --- Főmenü: lapozható ismertető (Alapok / Elemek / Taktika / Pálya / Beállítások) — a JÁTÉK gomb mindig látszik --- */
 .menucard{max-width:640px;padding:30px 30px 26px;}
 .menucard .tagline{margin:4px 0 10px;}
-.mtabs{display:flex;gap:6px;justify-content:center;margin:8px 0 0;}
-.card button.mtab{font:800 12px/1 inherit;letter-spacing:.14em;text-transform:uppercase;padding:9px 16px;border-radius:999px;
+.mtabs{display:flex;gap:3px;justify-content:center;margin:8px -8px 0;}
+.card button.mtab{font:800 12px/1 inherit;letter-spacing:.08em;text-transform:uppercase;padding:9px 12px;border-radius:999px;
   background:transparent;color:#7d92b8;box-shadow:none;border:1px solid transparent;transition:color .15s, background .15s, border-color .15s;}
 .card button.mtab:hover{color:#c3d4f0;filter:none;}
 .card button.mtab.on{color:#7fe2ff;border-color:rgba(127,226,255,.35);background:rgba(127,226,255,.07);}
@@ -233,6 +240,7 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
   border-left:3px solid var(--c);font:600 13px/1.45 inherit;color:#bccbe6;}
 .el b{color:var(--c);font-weight:900;white-space:nowrap;letter-spacing:.03em;}
 .el span{flex:1;}
+@media (max-width:480px){ .el{flex-wrap:wrap;gap:3px 10px;} .el span{flex:1 1 100%;} }   /* keskeny telefonon a cím külön sorba kerül */
 .rchips{display:flex;flex-wrap:wrap;gap:7px;}
 .rchip{font:600 12.5px/1.3 inherit;color:#bccbe6;background:rgba(22,34,58,.55);border:1px solid rgba(180,200,240,.14);
   border-radius:999px;padding:8px 12px;}
@@ -243,6 +251,8 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 /* CO-OP várószoba */
 #coopWaitCode{color:var(--cyan);letter-spacing:.18em;}
 #coopWait .keys{margin:12px 0 14px;}
+#coopNote{margin:12px auto 14px;max-width:440px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,176,80,.42);background:rgba(70,38,8,.42);} #coopNote.hide{display:none;}
+#coopNote p{margin:0;font:600 13px/1.45 var(--f-body);color:#ffdca8;overflow-wrap:anywhere;} .card #coopNote button.gfxbtn{margin:9px 0 0;}
 #coopWaitList{list-style:none;margin:6px auto 20px;padding:0;width:max-content;min-width:180px;max-width:100%;text-align:left;}
 #coopWaitList li{display:flex;align-items:center;gap:8px;padding:3px 0;font:700 15px/1.3 var(--f-body);color:var(--ink-soft);}
 #coopWaitList li .pd{width:8px;height:8px;border-radius:50%;background:#5fe0ff;flex:none;box-shadow:0 0 6px rgba(95,224,255,.7);}

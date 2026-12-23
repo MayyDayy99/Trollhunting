@@ -1,4 +1,5 @@
 /* ===================== Nyíl-lövedékek (pool) ===================== */
+/* KIAD: GRAV, JUMP_V, arrows, ARROW_GEO, fireArrow, HIT_CHIPS, arrowThud, findRicochetTarget, orientArrow, arrowSweep, plantArrow */
 const GRAV=9.2;
 const JUMP_V=5.2;
 const arrows=[];
@@ -37,7 +38,7 @@ function fireArrow(charge, yawOff){
   a.hitSet.clear(); a._counted=false;
   orientArrow(a);
   AUD.twang(charge);
-  coopOnShot(start, fwd, charge); // CO-OP: relay this shot to peers (no-op offline)
+  coopOnShot(a, start, fwd, charge);   // CO-OP: a szerver ettől tudja, hogy ez a nyíl úton van (a sorszáma: a.cs)
 }
 const _orientLook=new THREE.Vector3();
 const HIT_CHIPS=[0x5f9168,0x3c5a3e,0x86a878,0x4a3a2a];   // találatkor lepattanó moha / bőr / kéreg

@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Troll Hunting — íjász túlélő</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='32' height='32' rx='7' fill='%230f1c2a'/%3E%3Cpath d='M11 4c10 4 10 20 0 24' stroke='%23d9a566' stroke-width='3'/%3E%3Cpath d='M11 4 7 16l4 12' stroke='%23cfe6ff' stroke-width='1.2'/%3E%3Cpath d='M7 16h18m-5-4 5 4-5 4' stroke='%237fe2ff' stroke-width='2.4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./src/styles/hud.css">
 <link rel="stylesheet" href="./src/styles/carnage.css">
 <link rel="stylesheet" href="./src/styles/shop.css">
@@ -50,6 +51,7 @@
     <button id="mobileSprint" class="mobile-btn">FUT</button>
     <button id="mobileDash" class="mobile-btn">KITÉR</button>
     <button id="mobileUlt" class="mobile-btn ult">Vihar</button>
+    <button id="mobilePet" class="mobile-btn"></button>
   </div>
   <button id="mobilePause" class="mobile-btn" aria-label="Szünet">II</button>
   <button id="mobileFullscreen" class="mobile-btn" aria-label="Teljes képernyő">FULL</button>
@@ -69,7 +71,7 @@
 <div id="callout"></div>
 <div id="chainHud" hidden><span class="pips"></span><b></b><i class="t"><i></i></i></div>
 <div id="omenHud" hidden></div>
-<div id="loading"><div style="text-align:center"><div class="ltitle">TROLL HUNTING</div><div class="lsub">BETÖLTÉS…</div><div id="loadbarwrap"><div id="loadbar"></div></div><div style="margin-top:10px;font:600 10px/1 ui-monospace,Consolas,monospace;color:#44608a;letter-spacing:.14em">BUILD 2026-12-23.1</div></div></div>
+<div id="loading"><div style="text-align:center"><div class="ltitle">TROLL HUNTING</div><div class="lsub">BETÖLTÉS…</div><div id="loadbarwrap"><div id="loadbar"></div></div><div style="margin-top:10px;font:600 10px/1 ui-monospace,Consolas,monospace;color:#44608a;letter-spacing:.14em"><span id="build">BUILD 2026-12-23.3</span></div></div></div>
 
 <div id="start" class="screen">
   <div class="card menucard">
@@ -82,7 +84,9 @@
       <button class="mtab" data-pg="1">Elemek</button>
       <button class="mtab" data-pg="2">Taktika</button>
       <button class="mtab" data-pg="3">Pálya</button>
-      <button class="mtab" data-pg="4">Beállítások</button>
+      <button class="mtab" data-pg="4">Trollok</button>
+      <button class="mtab" data-pg="5">Társ</button>
+      <button class="mtab" data-pg="6">Beállítások</button>
     </div>
     <div class="mpager">
       <button class="mnav" id="mPrev" aria-label="Előző oldal">‹</button>
@@ -137,7 +141,11 @@
 
           <section class="mpage"></section><!-- 4 · PÁLYA (17-level-tactics.js) -->
 
-          <section class="mpage" data-static="1"><!-- 5 · BEÁLLÍTÁSOK -->
+          <section class="mpage"></section><!-- 5 · TROLLOK (26-troll-wits.js) -->
+
+          <section class="mpage" id="petPage"></section><!-- 6 · TÁRS (26-wolf.js) -->
+
+          <section class="mpage" data-static="1"><!-- 7 · BEÁLLÍTÁSOK -->
       <div class="setgrid">
         <label class="setrow"><span data-i18n="ui.setSens">Nézet-érzékenység</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><b data-setv="sens"></b></label>
         <label class="setrow"><span data-i18n="ui.setFov">Látószög</span><input type="range" data-set="fov" min="60" max="100" step="1"><b data-setv="fov"></b></label>
@@ -148,6 +156,7 @@
           <button class="gfxbtn setchip" data-tog="shake" data-i18n="ui.setShake">Képrázkódás</button>
           <button class="gfxbtn setchip" data-tog="gore" data-i18n="ui.setGore">Vér</button>
           <button class="gfxbtn setchip" data-tog="fps" data-i18n="ui.setFps">FPS-kijelző</button>
+          <button class="gfxbtn setchip" id="benchBtn" data-i18n="bench.btn">Teljesítménymérés · 20 mp</button>
         </div>
       </div>
             <div class="mtip dim" data-i18n="ui.setHint">A beállítások a böngészőben megmaradnak. Kontroller csatlakoztatva automatikusan működik.</div>
@@ -157,7 +166,7 @@
       </div>
       <button class="mnav" id="mNext" aria-label="Következő oldal">›</button>
     </div>
-    <div class="mdots"><span class="on"></span><span></span><span></span><span></span><span></span></div>
+    <div class="mdots"><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 
     <div class="mstart">
       <div class="gfxrow">
@@ -227,11 +236,30 @@
   </div>
 </div>
 
+<!-- teljesítménymérés (28-perf-test.js): futás közben a csík, utána az eredmény lapja -->
+<div id="benchbar" class="hide"><span></span><i><i></i></i><button id="benchStop" data-i18n="bench.stop">MÉGSE</button></div>
+<div id="bench" class="screen hide">
+  <div class="card benchcard">
+    <div class="eyebrow" data-i18n="bench.title">Teljesítménymérés</div>
+    <h1 id="benchHead"></h1>
+    <p id="benchText"></p>
+    <div class="benchgrid" id="benchGrid"></div>
+    <div class="benchinfo" id="benchInfo"></div>
+    <div class="setchips">
+      <button class="gfxbtn on" id="benchApply"></button>
+      <button class="gfxbtn" id="benchCopy" data-i18n="bench.copy">EREDMÉNY MÁSOLÁSA</button>
+      <button class="gfxbtn" id="benchAgain" data-i18n="bench.again">ÚJRA</button>
+    </div>
+    <button id="benchClose" data-i18n="bench.close">VISSZA A MENÜBE</button>
+  </div>
+</div>
+
 <div id="coopWait" class="screen hide">
   <div class="card">
     <div class="eyebrow">CO-OP · VÁRÓTEREM</div>
     <h1>VÁRÓTEREM</h1>
     <p>Szoba: <b id="coopWaitCode">----</b></p>
+    <div id="coopNote" class="hide"></div>
     <button class="gfxbtn coopInvite">MEGHÍVÓ LINK MÁSOLÁSA</button>
     <div class="keys">A csapat együtt indul. Bárki megnyomhatja a STARTOT.</div>
     <div class="brief-h">Csapat (<span id="coopWaitCount">1</span>)</div>

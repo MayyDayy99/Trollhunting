@@ -1,7 +1,7 @@
 /* MÉSZÁRLÁS-HUD (24-carnage.js): többszörös ölés, kivégzés-lista, vérdíj, VÉRSZOMJ-csík, képernyőre fröccsenő vér */
 #carnage, #frenzy{opacity:0;transition:opacity .35s;pointer-events:none;}
 body.ingame #carnage, body.ingame #frenzy{opacity:1;}
-body.coopgame #carnage, body.coopgame #frenzy{display:none;}
+body.coopgame:not(.frenzy) #frenzy{display:none;}   /* co-opban a vérszomjat csak rúna adja: a csík addig látszik, amíg tart */
 .cg-multi{position:fixed;left:50%;top:55%;transform:translateX(-50%);z-index:7;text-align:center;visibility:hidden;white-space:nowrap;}
 .cg-multi b{display:block;font:700 clamp(28px,4vw,54px)/1 var(--f-disp);letter-spacing:.10em;color:#ffe3c4;text-shadow:0 0 2px #2a0305,0 0 26px rgba(255,60,30,.75),0 4px 18px #000;}
 .cg-multi span{display:block;margin-top:5px;font:600 11px/1 var(--f-body);letter-spacing:.30em;text-transform:uppercase;color:var(--cream);text-shadow:var(--ts-hud);}
@@ -38,4 +38,37 @@ html.touch #topstack{top:calc(74px*var(--u) + env(safe-area-inset-top));gap:6px;
 html.touch #topstack .ts-top{gap:4px;min-height:0;}
 html.touch #topstack #toast{font-size:clamp(15px,5.4vh,24px);} html.touch #topstack #bossbar .bn{font-size:10px;margin-bottom:3px;} html.touch #topstack #bossbar .bt{height:8px;}
 html.touch #topstack #bossbar.on ~ .cg-bounty{display:none;} /* főellenségnél a vérdíj helyet ad */
-#topstack .cg-bounty{opacity:0;} body.ingame #topstack .cg-bounty{opacity:1;} body.coopgame #topstack .cg-bounty{display:none;}
+#topstack .cg-bounty{opacity:0;} body.ingame #topstack .cg-bounty{opacity:1;} body.coopgame .cg-bounty{display:none;}
+
+/* ===================== TÁRS: A FARKAS (26-wolf.js) ===================== */
+/* sor az életerő-panel alján: név + szint, életerő, és hogy most mit tenne az E */
+#petrow{display:none;align-items:center;gap:7px;margin-top:9px;font:700 10px/1 var(--f-body);letter-spacing:.05em;color:var(--ink-soft);}
+body.haspet #petrow{display:flex;}
+#petrow svg{width:15px;height:15px;display:block;fill:#8ff0b4;}
+#petrow .pn{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25;}
+#petrow .pb{flex:1;min-width:24px;height:6px;border-radius:4px;background:rgba(8,14,28,.78);overflow:hidden;}
+#petrow .pb i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#3aa56f,#9ff0c0);transition:transform .2s;}
+#petrow.low .pb i{background:linear-gradient(90deg,#c9321f,#ff9a5a);}
+#petrow.down .pb i{background:linear-gradient(90deg,#6d7690,#b9c8e6);} #petrow.down svg{fill:#ff8a7a;animation:hpLow 1s ease-in-out infinite;} #petrow.down .pn{color:#ff9a8a;}
+#petrow .pa{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:82px;color:var(--gold);white-space:nowrap;}
+#petrow .pa b{font:700 10px/1 var(--f-disp);color:#fff;border:1px solid var(--line-strong);border-radius:4px;padding:2px 4px;}
+body.haspet{--petH:26px;} html.touch body.haspet{--petH:calc(18px*var(--u));}   /* ennyivel lesz magasabb az életerő-panel: a mellette lévők arrébb húzódnak */
+/* mancs gomb: a gyűrű a farkas életereje */
+#mobilePet{--hp:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+html.touch body.haspet #mobilePet{display:flex;}
+html.touch #mobilePet{right:calc(179px*var(--u));bottom:calc(24px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u));font-size:calc(7.5px*var(--u));letter-spacing:0;}
+#mobilePet svg{width:46%;height:46%;fill:#a9f5c6;} #mobilePet span{max-width:120%;white-space:nowrap;}
+#mobilePet::before{content:'';position:absolute;inset:-3px;border-radius:50%;pointer-events:none;background:conic-gradient(#8ff0b4 calc(var(--hp)*1%),rgba(255,255,255,.10) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));}
+#mobilePet.dim{opacity:.6;} #mobilePet.hot{background:radial-gradient(circle at 38% 30%,rgba(255,255,255,.55),rgba(255,130,160,.42) 60%,rgba(160,50,80,.35));} #mobilePet.hot svg{fill:#fff;}
+html.touch #petrow{margin-top:5px;font-size:calc(9px*var(--u));} html.touch #petrow .pa{display:none;} html.touch #petrow svg{width:calc(13px*var(--u));height:calc(13px*var(--u));}
+/* menüoldal */
+.petcard{display:flex;align-items:center;gap:14px;margin:2px 0 12px;}
+.petpaw{flex:none;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 38% 30%,rgba(143,240,180,.28),rgba(22,34,58,.55) 72%);border:1px solid rgba(143,240,180,.35);}
+.petpaw svg{width:28px;height:28px;fill:#8ff0b4;}
+.petid{flex:1;min-width:0;} .petid label{display:flex;align-items:center;gap:10px;font:600 12px/1 var(--f-body);color:var(--ink-faint);}
+#petName{flex:1;min-width:0;max-width:190px;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1px solid var(--line-strong);background:rgba(8,14,28,.6);color:var(--ink);font:700 15px/1.1 var(--f-disp);letter-spacing:.03em;outline:none;cursor:text;-webkit-user-select:text;user-select:text;}
+#petName:focus{border-color:var(--cyan);} #petName::placeholder{color:var(--ink-muted);}
+.petlv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:9px 0 5px;font:700 12.5px/1.2 var(--f-disp);color:var(--gold);} .petlv i{font:600 11.5px/1.2 var(--f-body);font-style:normal;color:var(--ink-faint);}
+.petxp{height:6px;border-radius:4px;background:rgba(120,150,200,.18);overflow:hidden;} .petxp i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3aa56f,#ffd27a);}
+.petchips{justify-content:flex-start;margin:0 0 12px;} .card .petchips button.gfxbtn{padding:9px 11px;letter-spacing:.02em;} .card button.gfxbtn:disabled{opacity:.45;cursor:default;}
