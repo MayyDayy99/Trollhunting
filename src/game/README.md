@@ -71,6 +71,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 26-wolf, 26-wolf-model, 26-wolf-pose | a farkas társ (`WOLF`): viselkedés a `src/shared/pet.js` szerint, modell, mozgás |
 | 27-frame-warmup | képkocka-ciklus, shader-előmelegítés |
 | 28-dev-shot | `?shot=1` fejlesztői képernyőkép-mód |
+| 28-perf-test | teljesítménymérés a Beállításokban (`BENCH`): ugyanaz a 20 mp minden gépen, a végén szöveges ítélettel és másolható számokkal |
 | 29-coop, 29-coop-fx, 29-coop-avatar | co-op (csak `?room=KÓD` esetén); a szerver eseményeinek látványa és hangja (`COOP_FX`); a társ íjász-figurája |
 | 30-game-flow | játékállapot, menü, bolt-logika, `#dev` hook |
 

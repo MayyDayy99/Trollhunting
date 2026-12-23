@@ -85,6 +85,16 @@ have been there, works out the damage itself and uses each arrow only as often a
 allows, invented hits, damage or healing come to nothing. An honest hit is not refused even with a delay of 0.3 s and stalls
 in the connection (`tests/coop-sim.test.mjs`).
 
+## Coming late, and lost connections
+
+- A page joins the room when its loading screen is over. Until then nobody sees that player, and no troll attacks them. If a run
+  is already going on, they are in it at once.
+- When a connection breaks during a run, the server keeps the place, the health, the STORM meter and the wolf for 20 seconds.
+  Meanwhile the archer is out of the picture and nobody can hurt them. If they were the last one standing, the world waits.
+- The page reconnects by itself every 1.5 seconds, also when the connection dies without a word (nothing heard for 4 seconds).
+  Whoever is back within the 20 seconds goes on as if nothing had happened, later as a new archer with full health and an empty meter.
+- Closing the page frees the place at once. In a full room a newcomer gets the place of somebody whose connection was lost.
+
 ---
 
 ## Messages
@@ -123,7 +133,7 @@ A client from before protocol 2 is still let in, but it cannot use the traps and
 | `combat.js` | Arrows, hits, elements, reactions, zones, the STORM. |
 | `traps.js`, `pets.js` | Traps and runestones of the map; the wolves. |
 | `public/index.html` | Lobby: create or join a room. |
-| `public/net-client.js` | The browser's end of the connection: `connectCoop()` with hooks, reconnects by itself. |
+| `public/net-client.js` | The browser's end of the connection: `connectCoop()` with hooks, reconnects by itself, also when the server falls silent. |
 | `public/mohas-roham.html`, `public/assets/` | The built game: the page, and its code, models, pictures and sounds (made by `npm run build:mp` or the Docker build, not in git). The names in `assets/` contain a hash, so browsers keep those files and download only what an update has changed. |
 | `../src/shared/` | Rules and numbers the game and the server have in common. |
 

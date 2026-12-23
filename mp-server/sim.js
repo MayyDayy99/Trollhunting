@@ -7,7 +7,7 @@
 //   nav.js     walls: walking around them, seeing past them          src/shared/brain.js  what a troll wants to do
 import { Brain, MODES, planWave, nearestWater, laneStep, PROTO, WITHER } from '../src/shared/config.js';
 import { readMap, walk, settle, sees, free, shift } from './nav.js';
-import { EYE, UNKNOWN, clamp, num, element, vec, fighting, feetOf, fx, say, revive, hurt, drain, under, stepPlayer, arrowFired, arrowHit, meleeHit, takeShot, storm, splash, stepStatus, stepZones, reap } from './combat.js';
+import { EYE, UNKNOWN, clamp, num, element, vec, standing, lost, fighting, feetOf, fx, say, revive, hurt, drain, under, stepPlayer, arrowFired, arrowHit, meleeHit, takeShot, storm, splash, stepStatus, stepZones, reap } from './combat.js';
 import { spawnTroll, remember } from './trolls.js';
 import { Traps } from './traps.js';
 import { petOptions, bringPet, placePet, petCommand, stepPets, hurtPet, petView } from './pets.js';
@@ -16,6 +16,7 @@ const LIVE = 14;                     // so many trolls at the same time
 const INTERMISSION = 3;              // s of calm between two waves
 const HIGH = 2.4;                    // m: feet above this are out of reach from the ground (decks, bridges)
 const FIELD = 62;                    // m: nobody is further from the altar than this
+const KEEP = 20;                     // s: the place of an archer whose connection was lost is kept this long
 const SPEED = 11, RESERVE = 45;      // m/s an archer can keep up (sprint, dash, zip line), and metres that may arrive at once after a hiccup
 const TOP_SPEED = 14;                // m/s of a dashing scout
 
@@ -24,12 +25,13 @@ const SWING = {
   grunt: { wind: 0.45, rest: 0.40, cd: 1.5, dmg: 12 }, brute: { wind: 0.50, rest: 0.60, cd: 2.0, dmg: 16, kb: 3.2 },
   scout: { wind: 0.30, rest: 0.20, cd: 0.6, dmg: 8 }, shard: { wind: 0.30, rest: 0.15, cd: 1.0, dmg: 8 }, wisp: { wind: 0.40, rest: 0.20, cd: 1.0, dmg: 8 },
 };
-// Shots land where the target stood when the wind-up began. back/come: closer or further than this it moves; from-to: here it shoots.
+// Shots land where the target stood when the wind-up began: `wind` seconds in the hand, then they fly. back/come: closer or further than this it moves; from-to: here it shoots.
 const CAST = {
-  shaman: { fx: 'cast', y: 2.0, up: 0.3, back: 5, backV: 1, come: 14, comeV: 1, from: 5.5, to: 15.5, wind: 1.1, r: 2.6, dmg: 8, wave: 0.4, cd: 3.2, col: 0x6fe0ff },
-  wisp: { fx: 'wbolt', y: 1.2, up: 0.4, back: 6, backV: 0.7, come: 13, comeV: 1, from: 2.2, to: 14, wind: 0.8, r: 2.4, dmg: 8, wave: 0.4, cd: 2.4, col: 0x9becff },
-  spitter: { fx: 'sbomb', y: 1.5, up: 0.2, back: 8, backV: 0.9, come: 13, comeV: 0.8, from: 7, to: 16, wind: 0.7, r: 1.4, dmg: 10, wave: 0.5, cd: 2.6, col: 0x9acb3a },
+  shaman: { fx: 'cast', y: 2.0, up: 0.3, back: 5, backV: 1, come: 14, comeV: 1, from: 5.5, to: 15.5, wind: 0.7, r: 2.6, dmg: 8, wave: 0.4, cd: 3.2, col: 0x6fe0ff },
+  wisp: { fx: 'wbolt', y: 1.2, up: 0.4, back: 6, backV: 0.7, come: 13, comeV: 1, from: 2.2, to: 14, wind: 0.45, r: 2.4, dmg: 8, wave: 0.4, cd: 2.4, col: 0x9becff },
+  spitter: { fx: 'sbomb', y: 1.5, up: 0.2, back: 8, backV: 0.9, come: 13, comeV: 0.8, from: 7, to: 16, wind: 0.45, r: 1.4, dmg: 10, wave: 0.5, cd: 2.6, col: 0x9acb3a },
 };
+const flight = d => clamp(d / 26, 0.3, 0.6);   // seconds in the air
 const BEAM = { near: 5, drop: 5.5, dps: 6, hz: 4 }, MEND = { cd: 4, r: 7, hp: 18 };
 // Whoever camps on a deck gets rocks thrown at them. who: share of the damage by type.
 const ROCK = { after: 3.5, near: 6.5, far: 13, pose: 1.5, wind: 1.02, speed: 12.5, r: 1.3, dmg: 6, wave: 0.35, who: { grunt: 1, brute: 1.35, scout: 0.7 } };
@@ -41,7 +43,7 @@ const cm = v => Math.round(v * 100) / 100;
 export function makeGame(rnd = Math.random) {
   const room = {
     rnd, players: new Map(), now: 0, tick: 0, phase: 'lobby', map: null, covers: [], out: [], fx: [],
-    monsters: [], minds: [], zones: [], rocks: [], puffs: [], rockCd: 0,
+    monsters: [], minds: [], zones: [], rocks: [], shots: [], puffs: [], rockCd: 0,
     wave: 0, score: 0, waveToSpawn: 0, spawnTimer: 0, waveTimer: 0, intermission: false, plan: null, next: null, lastMain: -1,
   };
   room.brain = new Brain(rnd); room.traps = new Traps(room);
@@ -53,7 +55,7 @@ export function makeGame(rnd = Math.random) {
 
 /** o: { id, name, pet, touch } plus whatever the caller wants to keep on the player (its socket). */
 export function addPlayer(room, o) {
-  const p = { pos: { x: 0, y: EYE, z: 0 }, yaw: 0, pitch: 0, draw: 0, el: 'base', vx: 0, vz: 0, reach: RESERVE, movedAt: room.now, ...o };
+  const p = { pos: { x: 0, y: EYE, z: 0 }, yaw: 0, pitch: 0, draw: 0, el: 'base', vx: 0, vz: 0, reach: RESERVE, movedAt: room.now, lostT: 0, ...o };
   revive(room, p); p.playing = false;                               // plays from START (or `respawn`) on
   p.foe = { id: p.id, p, x: 0, z: 0, fx: 0, fz: -1, feet: 0, aim: null, easy: !!o.touch, vx: 0, vz: 0 };
   p.aim = { k: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
@@ -61,14 +63,20 @@ export function addPlayer(room, o) {
   return p;
 }
 export function removePlayer(room, p) { room.players.delete(p.id); }
+/** Who is here right now: everybody except those whose connection was lost. */
+export const present = room => [...room.players.values()].filter(p => !lost(p));
+/** The connection broke in the middle of a run: the place, the health and the wolf are kept for KEEP seconds. Until then nobody sees or attacks this
+    archer. Returns false if there is nothing to keep: in the lobby, or before the first START. */
+export function playerLost(room, p) { if (room.phase !== 'playing' || !p.playing) return false; p.lostT = KEEP; return true; }
+export function playerBack(room, p) { p.lostT = 0; p.freeT = Math.max(p.freeT, 1); p.movedAt = room.now; }   // freeT: they went on walking while nobody heard of it
 
 function clear(room) {
-  room.monsters = []; room.minds.length = 0; room.zones = []; room.rocks = []; room.puffs = []; room.rockCd = 0;
+  room.monsters = []; room.minds.length = 0; room.zones = []; room.rocks = []; room.shots = []; room.puffs = []; room.rockCd = 0;
   Object.assign(room, { wave: 0, waveToSpawn: 0, spawnTimer: 0, waveTimer: 0, intermission: false, plan: null, next: null, lastMain: -1 });
   room.brain.reset(); room.traps.reset();
 }
 export const rosterMsg = (room, code) => ({ t: 'room_state', room: code ?? room.code, phase: room.phase, max: room.max, wave: room.wave,
-  players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, playing: !!p.playing, pet: p.pet })) });
+  players: present(room).map(p => ({ id: p.id, name: p.name, playing: !!p.playing, pet: p.pet })) });
 
 /** START: anybody in the lobby may press it, everybody begins at the same moment. */
 export function start(room, map) {
@@ -150,15 +158,18 @@ function landed(room, p, msg) {
 export function step(room, dt, now) {
   room.now = Math.max(room.now, now); room.tick++;
   if (room.phase !== 'playing') return;
+  for (const p of room.players.values()) if (lost(p) && (p.lostT -= dt) <= 0) removePlayer(room, p);
   const P = [...room.players.values()];
-  if (!P.some(fighting)) {   // everybody is down or gone: back to the lobby, START begins a new run
-    room.phase = 'lobby'; clear(room); for (const p of P) p.playing = false; say(room, rosterMsg(room)); return;
+  if (!P.some(standing)) {   // everybody is down or gone: back to the lobby, START begins a new run
+    room.phase = 'lobby'; clear(room); for (const p of P) if (lost(p)) removePlayer(room, p); else p.playing = false;
+    say(room, rosterMsg(room)); return;
   }
+  if (!P.some(fighting)) return;   // the last one standing has lost the connection: the world waits for them
   for (const p of P) { stepPlayer(room, p, dt); p.upT = room.map && fighting(p) && p.pos.y - EYE > HIGH ? p.upT + dt : 0; }
   stepWave(room, dt);
   for (const m of room.monsters) { stepStatus(m, dt); if (m.push) fly(room, m, dt); }
   reap(room);
-  room.traps.terrain(); stepPets(room, dt); think(room, P, dt);
+  stepShots(room, dt); room.traps.terrain(); stepPets(room, dt); think(room, P, dt);
   for (const m of room.monsters) if (m.hp > 0) act(room, m, dt);
   separate(room.monsters); for (const m of room.monsters) if (!(m.frozenSolid > 0)) settle(room.map, m);
   stepRocks(room, dt); stepPuffs(room, P, dt); room.traps.step(dt); stepZones(room, dt);
@@ -259,10 +270,10 @@ function cast(room, m, a, dt) {
   const C = CAST[m.type], q = m.mind, { f, d, seen } = a, rnd = room.rnd; m.castTimer -= dt;
   if (m.casting > 0) {
     if ((m.casting -= dt) <= 0) {
-      m.casting = 0; m.castTimer = C.cd * (0.85 + rnd() * 0.3);
-      for (const at of m.aims) {
-        const p = under(room, at, C.r); if (p && hurt(room, p, C.dmg + room.wave * C.wave, m.pos) && m.type === 'shaman') p.witherT = Math.max(p.witherT, WITHER.dur);
-        fx(room, { k: C.fx, id: m.id, from: { x: m.pos.x, y: C.y, z: m.pos.z }, to: { x: at.x, y: at.y + C.up, z: at.z } });
+      const late = m.casting; m.casting = 0; m.castTimer = C.cd * (0.85 + rnd() * 0.3) + m.aims[0].fly;
+      for (const { at, fly } of m.aims) {   // from here on it flies by itself, whatever happens to the troll
+        const from = { x: m.pos.x, y: C.y, z: m.pos.z }, to = { x: at.x, y: cm(at.y + C.up), z: at.z };
+        room.shots.push({ C, at, t: fly + late, dmg: C.dmg + room.wave * C.wave, wither: m.type === 'shaman', hit: { k: C.fx, id: m.id, from, to, r: C.r } }); fx(room, { k: 'shot', f: C.fx, id: m.id, to, dur: cm(fly + late) });
       }
     }
   } else if (q.go) { if (q.pace > 0 || q.v) go(room, m, a, 1, dt); }
@@ -276,8 +287,15 @@ function cast(room, m, a, dt) {
   m.casting = C.wind; m.aims = []; const n = m.type === 'spitter' && room.wave > 10 ? 2 : 1;
   for (let k = 0; k < n; k++) {   // the second bomb goes beside the target
     const s = k ? (rnd() < 0.5 ? 1 : -1) * (0.1 + rnd() * 0.12) : 0, c = Math.cos(s), v = Math.sin(s), at = { x: cm(m.pos.x + a.dx * c - a.dz * v), y: cm(feetOf(f.p).y), z: cm(m.pos.z + a.dx * v + a.dz * c) };
-    m.aims.push(at); fx(room, { k: 'warn', id: m.id, ...at, dur: C.wind, col: C.col });
+    const fly = flight(d); m.aims.push({ at, fly }); fx(room, { k: 'warn', id: m.id, ...at, dur: cm(C.wind + fly), fly: cm(fly), col: C.col });
   }
+}
+function stepShots(room, dt) {
+  room.shots = room.shots.filter(s => {
+    if ((s.t -= dt) > 0) return true;
+    const p = under(room, s.at, s.C.r); if (p && hurt(room, p, s.dmg, s.hit.from) && s.wither) p.witherT = Math.max(p.witherT, WITHER.dur);
+    fx(room, s.hit); return false;
+  });
 }
 function shaman(room, m, a, dt) {
   const { f, d } = a;   // from close up a ray that weakens
@@ -350,9 +368,9 @@ function trollView(m) {
 }
 
 /** The regular frame of a tick. */
-export const stateMsg = room => ({ t: 'state', tick: room.tick, wave: room.wave, score: room.score, left: room.waveToSpawn, players: [...room.players.values()].map(playerView), monsters: room.monsters.map(trollView),
-  pets: [...room.players.values()].filter(p => p.wolf && p.playing).map(petView) });
+export const stateMsg = room => ({ t: 'state', tick: room.tick, wave: room.wave, score: room.score, left: room.waveToSpawn, players: present(room).map(playerView), monsters: room.monsters.map(trollView),
+  pets: present(room).filter(p => p.wolf && p.playing).map(petView) });
 
 const hello = room => ({ traps: room.traps.snapshot(), plan: room.plan && { n: room.plan.n, main: room.plan.main, lanes: room.plan.lanes }, next: room.next });
 /** Everything somebody needs who has just joined. */
-export const welcomeMsg = (room, p) => ({ t: 'welcome', proto: PROTO, id: p.id, you: playerView(p), players: [...room.players.values()].map(playerView), monsters: room.monsters.map(trollView), wave: room.wave, score: room.score, phase: room.phase, authority: 'server', ...hello(room) });
+export const welcomeMsg = (room, p) => ({ t: 'welcome', proto: PROTO, id: p.id, you: playerView(p), players: present(room).map(playerView), monsters: room.monsters.map(trollView), wave: room.wave, score: room.score, phase: room.phase, authority: 'server', ...hello(room) });

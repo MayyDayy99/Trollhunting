@@ -119,7 +119,7 @@ function warmup(done){
     RCULL.start();
     }catch(e){ logErr('bemelegítés: takarítás',e); }
     booted=true; if(loadingEl) loadingEl.classList.add('hide');
-    done(); AUD.prefetch();
+    done(); AUD.prefetch(); coopConnect();
   })();
 }
 Promise.all([PROPS_READY, FIREBURST.ready, POISONPOOL.ready, DUSTPOOF.ready, ZAPBURST.ready, POISONCLOUD.ready, POISONSKULL.ready, ICEWALL.ready, GRAVHAND.ready, BOWHANDS.ready, SMOKE_ATLAS.ready]).then(() => warmup(frame));   // a generált tereptárgyak (07), a Blender flipbook- és füst-atlaszok (15) is készen legyenek, mire a shaderek lefordulnak

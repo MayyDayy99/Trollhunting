@@ -9,6 +9,7 @@
 .card h1{font-family:var(--f-disp);font-weight:700;letter-spacing:.07em;filter:drop-shadow(0 4px 22px rgba(54,197,255,.28));}
 .card button{font-family:var(--f-disp);font-weight:700;letter-spacing:.12em;}
 #startBtn,#resumeBtn,#restartBtn,#shopGoBtn,#coopStartBtn{position:relative;overflow:hidden;}
+#coopStartBtn:disabled{background:rgba(127,160,220,.13);color:var(--ink-soft);box-shadow:none;cursor:default;filter:none;transform:none;}   /* kapcsolódás, betelt szoba: csak kiírja, mire várunk */
 #startBtn::after,#restartBtn::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:btnSheen 3.2s ease-in-out infinite;}
 @keyframes btnSheen{0%,55%{left:-60%;}100%{left:130%;}}
 .card button.gfxbtn,.card button.mtab{font-family:var(--f-body);}

@@ -31,6 +31,8 @@ The game aims for a steady 60 FPS: when the graphics card cannot keep up it lowe
 render resolution in small steps. On Medium and High a sharp filter scales the finished picture
 back up; the HUD always stays at full resolution. **Settings → FPS counter** shows what your own
 machine does: frame rate, internal resolution and the slowest frame of the last half second.
+**Settings → Performance test · 20 s** plays the same fight on every machine, says in plain words how
+smoothly the game runs there and which graphics setting suits it, and gives the numbers to copy.
 
 Longer draw = stronger, faster arrow **and** stronger elemental effect.
 Headshots deal double damage. Release the instant the crosshair ring turns
@@ -255,4 +257,5 @@ props, and world-space painted materials (mossy rock, grooved bark, wood
 grain, worn dirt paths in the ground). Trolls are generated with higher
 tessellation (rounded limbs, bevelled brow plates) and a painted, mottled skin
 shader; grass blades are curved, mushrooms spotted, litter leaf-shaped. Co-op: a dependency-light Node
-(`ws`) server at ~20 Hz, buffered entity interpolation, pid+token reconnect.
+(`ws`) server at ~20 Hz, buffered entity interpolation, and the place in the
+fight is kept for 20 s when a connection breaks.
