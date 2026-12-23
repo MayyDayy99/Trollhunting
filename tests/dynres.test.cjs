@@ -14,7 +14,7 @@ function machine({ fixed, fill, cpu = 4, hz = 60, hdr = true, dpr = 1, hitch = 0
   const sizes = [];
   const c = vm.createContext({
     Math, parseFloat, MOBILE_INPUT: false, running: true, document: { hidden: false }, devicePixelRatio: dpr, innerWidth: 2560, innerHeight: 1440, bloomOn: hdr,
-    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
+    stGet: k => store[k] ?? null, stSet: (k, v) => { store[k] = v; },
     clamp: (x, a, b) => Math.max(a, Math.min(b, x)), toast() {}, tr: s => s, scene: { traverse() {} },
     HDR: { setSize: (w, h) => sizes.push([Math.floor(w), Math.floor(h)]) },
     renderer: {

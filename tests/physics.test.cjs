@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { between } = require('./source.cjs');
+const SHARED = require('../src/shared/config.js');
 
 class Vec {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
@@ -17,7 +18,7 @@ const FPS = [20, 30, 60, 144];
 
 function world(solids = '') {
   const ctx = vm.createContext({
-    Math, THREE: { Vector3: Vec },
+    Math, SHARED, THREE: { Vector3: Vec },
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, t) => a + (b - a) * t,
     GROUND_Y: 0, BOUND_R: 54.5, PLAYER_R: 0.42, STEP: 0.55, GRAV: 9.2, JUMP_V: 5.2,
     SOLIDS: [], SHOTS: [], monsters: [], dashT: 0, dashX: 0, dashZ: 0,
@@ -175,6 +176,33 @@ test('the player cannot walk through a troll, shoves small ones, and is blocked 
   // fölé ugorva nem lök oldalra; befagyott troll nem mozdul
   const c = world(), m = troll(0, 0, 0, { frozenSolid: 2 }); c.monsters.push(m); c.player.pos.z = 0.5; c.player.feet = 2.5; run(c, 'bumpTrolls(1/60)'); assert.equal(c.player.pos.z, 0.5);
   c.player.feet = 0; for (let i = 0; i < 60; i++) run(c, 'bumpTrolls(1/60)'); assert.ok(Math.abs(m.g.position.z) < 0.03); assert.ok(c.player.pos.z > 0.95);
+});
+
+test('a troll that presses into a gap narrower than itself stops at its mouth, wherever it comes from', () => {
+  const gaps = {
+    'two columns': 'solidCyl(-1.15,0,0.5,{mob:true}); solidCyl(1.15,0,0.5,{mob:true});', 'big and small': 'solidCyl(-2,0,1.6,{mob:true}); solidCyl(0.9,0.2,0.4,{mob:true});',
+    'two boxes': 'solidBox(-2,0,1.5,1.2,{mob:true}); solidBox(1.6,0.3,1.4,1.6,{mob:true});', 'deck beside a step': 'solidBox(0,1.8,1.9,1.8,{mob:true}); solidBox(0,-0.7,1.8,0.5,{mob:true});',
+    'column in front of a box': 'solidBox(0,2,2,1,{mob:true}); solidCyl(0.2,0.1,0.5,{mob:true});', 'three posts': 'solidCyl(-1,0,0.4,{mob:true}); solidCyl(1,0,0.4,{mob:true}); solidCyl(0,1.3,0.4,{mob:true});',
+  };
+  for (const [name, code] of Object.entries(gaps)) for (const r of [0.41, 0.72, 0.99, 1.22]) {
+    const c = world(code), solids = run(c, 'SOLIDS');
+    for (let k = 0; k < 24; k++) {
+      const a = k * Math.PI / 12 + 0.07, ux = Math.cos(a) * 0.08, uz = Math.sin(a) * 0.08; let p = { x: -ux * 75, z: -uz * 75 };
+      for (let i = 0; i < 115; i++) {
+        const q = run(c, `pushMob(${p.x + ux},${p.z + uz},${r})`), step = Math.hypot(q.x - p.x, q.z - p.z); p = { x: q.x, z: q.z };
+        const deep = Math.max(...solids.map(s => SHARED.reach(s, p.x, p.z, r)));
+        assert.ok(deep < 0.046, `${name}, r ${r}, direction ${k}: ${deep.toFixed(2)} m inside a wall`); assert.ok(step < 0.25, `${name}, r ${r}, direction ${k}: jumped ${step.toFixed(2)} m`);
+      }
+    }
+  }
+});
+
+test('a troll that is let go inside a wall comes out on the nearest side', () => {
+  const c = world('solidBox(0,0,3,1,{mob:true}); solidCyl(4,0,1.4,{mob:true});');
+  for (const [x, z, X, Z] of [[0.5, 0.6, 0.5, 1.72], [-2.7, 0.1, -3.72, 0.1], [4, 0.9, 4, 2.12]]) {
+    const q = run(c, `pushMob(${x},${z},0.72)`); assert.ok(Math.hypot(q.x - X, q.z - Z) < 0.06, `${x},${z} -> ${q.x.toFixed(2)},${q.z.toFixed(2)}`);
+  }
+  const free = run(c, 'pushMob(-9,3,0.72)'); assert.equal(free.x, -9); assert.equal(free.z, 3);
 });
 
 test('trolls walk around long obstacles instead of pushing against them', () => {

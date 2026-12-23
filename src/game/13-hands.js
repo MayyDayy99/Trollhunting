@@ -43,7 +43,7 @@ const BOWHANDS=(function(){
   function add(host, geo){ for(const g of [geo, sleeve()]){ const m=new THREE.Mesh(g,mat); m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true; host.add(m); } }
   const S=1/0.9; grip.scale.setScalar(S); grip.position.set(-0.036*S,-0.018,0.080*S);   // a tenyér a markolathoz simul
   const _t=new THREE.Vector3(), _x=new THREE.Vector3(), _z=new THREE.Vector3(), _m=new THREE.Matrix4(), ELBOW0=new THREE.Vector3(-0.12,-0.44,-0.14), ELBOW1=new THREE.Vector3(0.02,-0.36,0.24); let rel=1;
-  const ready=(!url || !THREE.GLTFLoader) ? Promise.resolve() : new Promise(res=>{ new THREE.GLTFLoader().load(url, gltf=>{ try{ add(grip,bake(gltf.scene,'grip')); add(pull,bake(gltf.scene,'hook')); add(pat,bake(gltf.scene,'pat')); pat.children[1].scale.set(0.86,0.86,1.9); pat.children[1].position.z=-0.153; grip.visible=true; }catch(e){ console.error('[íj-kezek]',e); } res(); }, undefined, ()=>res()); });
+  const ready=(!url || !THREE.GLTFLoader) ? Promise.resolve() : new Promise(res=>{ new THREE.GLTFLoader().load(url, gltf=>{ try{ add(grip,bake(gltf.scene,'grip')); add(pull,bake(gltf.scene,'hook')); add(pat,bake(gltf.scene,'pat')); pat.children[1].scale.set(0.86,0.86,1.9); pat.children[1].position.z=-0.153; grip.visible=true; }catch(e){ logErr('íjas kezek',e); } res(); }, undefined, e=>{ logErr('íjas kezek',e); res(); }); });
   /* a húzó kéz: a nyíl végével együtt jön fel, a húrral hátramegy; elengedéskor továbblendül hátra és kicsúszik a képből. Az íj végleges állása UTÁN hívandó. */
   function update(dt, holding, k, busy){
     if(holding){ rel=0; bow.updateMatrix(); if(drawNockIn<1) _t.set(0,0,0.775).applyEuler(nockArrow.rotation).add(nockArrow.position); else _t.copy(nock.position); _t.applyMatrix4(bow.matrix); }

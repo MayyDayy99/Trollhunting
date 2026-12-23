@@ -123,7 +123,7 @@ const ICEWALL=(function(){
           if(c){ const div=c.normalized?(c.array instanceof Uint16Array?65535:(c.array instanceof Uint8Array?255:1)):1, a=new Float32Array(c.count*3);   // RGBA -> RGB (ugyanaz a shader-változat, mint a kódos tüskéé)
             for(let i=0;i<c.count;i++){ a[i*3]=c.getX(i)/div; a[i*3+1]=c.getY(i)/div; a[i*3+2]=c.getZ(i)/div; } g.setAttribute('color',new THREE.BufferAttribute(a,3)); }
           KINDS[k].body.geometry=g; KINDS[k].rim.geometry=g; });
-      }catch(_e){} res(); }, undefined, ()=>res()); }); })();
+      }catch(e){ logErr('jégfal-modell',e); } res(); }, undefined, e=>{ logErr('jégfal-modell',e); res(); }); }); })();
   const S=[]; for(let i=0;i<CAP;i++) S.push({on:false,i, x:0,z:0,h:1,r:0.3,ry:0,tx:0,tz:0, delay:0,age:0,state:0,k:0, wall:null,solid:null,glacier:false,main:false,final:false,burstT:-1,life:0});
   const walls=[], dummy=new THREE.Object3D(); dummy.rotation.order='XZY';
   function alloc(glacier){

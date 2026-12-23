@@ -94,7 +94,7 @@ const moonFill=new THREE.PointLight(0x88aaff,0.4,120,2); moonFill.position.set(-
    HDR-lánccal a vászon mindig a fokozat teljes felbontásán marad, csak a belső célok kisebbek: a kész képet a felnagyító pass (02-render-hdr.js) viszi fel élesen. ---- */
 const DYN_KEY='mr_dynres', DYN_MIN=0.5;
 let gfxBasePr=1, dynScale=1;
-try{ const v=parseFloat(localStorage.getItem(DYN_KEY)); if(v>=DYN_MIN && v<=1) dynScale=v; }catch(_e){}
+{ const v=parseFloat(stGet(DYN_KEY)); if(v>=DYN_MIN && v<=1) dynScale=v; }
 function dynPr(){ return Math.max(0.5, gfxBasePr*dynScale); }
 const GFX_PR=MOBILE_INPUT?{low:1.0,medium:1.15,high:1.25}:{low:1.0,medium:1.5,high:1.5};   // a fokozat legnagyobb képpont-sűrűsége
 // PONT-RÉSZECSKÉK mérete a kép magasságához kötve: 2K-n, 4K-n és telefonon is ugyanakkorák a világhoz képest (eddig fix képpontban, így nagy kijelzőn fele akkorák voltak)
@@ -135,13 +135,13 @@ function dynResTick(raw, cpu){
   setDynScale(next); if(!DYN.sinceUp) DYN.cool=0.15;
   if(GPU_INTEGRATED && dynScale<0.8 && !DYN.hinted){ DYN.hinted=true; toast(tr('toast.gpuHint'), 8000); }
 }
-function setDynScale(v){ dynScale=v; DYN.cool=0.4; syncRenderSize(); try{ localStorage.setItem(DYN_KEY, v.toFixed(2)); }catch(_e){} }
+function setDynScale(v){ dynScale=v; DYN.cool=0.4; syncRenderSize(); stSet(DYN_KEY, v.toFixed(2)); }
 // a HDR-láncban az effekt-fényeket az összerakó pass számolja (LIT), ezért a megfelelő three.js pontfényeket ott kikapcsoljuk:
 // eggyel-kettővel kevesebb fény MINDEN anyag shaderében. A fény-szám csak fokozat-váltáskor változik (akkor úgyis újrafordul minden).
 const FORWARD_FX_LIGHTS=[];
 function syncHdrLights(){ for(const l of FORWARD_FX_LIGHTS) l.visible=!bloomOn; }
 const GFX_KEY='mr_gfx';
-let gfxTier=(function(){ try{ return localStorage.getItem(GFX_KEY)||(MOBILE_INPUT?'low':'high'); }catch(_e){ return MOBILE_INPUT?'low':'high'; } })();
+let gfxTier=stGet(GFX_KEY)||(MOBILE_INPUT?'low':'high');
 function applyGraphics(tier, save){
   const T={ low:   {soft:false, sm:1024, bloom:false},
             medium:{soft:false, sm:1024, bloom:true },
@@ -158,7 +158,7 @@ function applyGraphics(tier, save){
     if(key.shadow.map){ key.shadow.map.dispose(); key.shadow.map=null; } renderer.shadowMap.needsUpdate=true;   // új méretű árnyéktextúra kikényszerítése
     scene.traverse(o=>{ const mm=o.material; if(!mm) return; (Array.isArray(mm)?mm:[mm]).forEach(x=>x.needsUpdate=true); });   // shader-újrafordítás az új árnyéktípushoz
   }
-  if(save){ try{ localStorage.setItem(GFX_KEY,tier); }catch(_e){} }
+  if(save) stSet(GFX_KEY,tier);
   document.querySelectorAll('[data-gfx]').forEach(b=>b.classList.toggle('on', b.dataset.gfx===tier));   // csak a grafika-gombok: a beállítás-kapcsolók is .gfxbtn-ek, azok állapotát nem szabad felülírni
 }
 applyGraphics(gfxTier,false);

@@ -194,7 +194,7 @@
       const rv = document.getElementById('reveal'), inp = document.getElementById('inviteLink'), rc = document.getElementById('revealCode');
       if (rv && rv.classList.contains('show') && inp && rc && rc.textContent.trim()) inp.value = inviteUrl(rc.textContent.trim());
     }
-  }).catch(() => {});
+  }).catch(() => { /* no answer: the invite link keeps the address of this page */ });
 
   // Navigate into the game for this room.
   function launch(room) { location.href = gameUrl(room); }

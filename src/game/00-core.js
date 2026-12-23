@@ -6,6 +6,17 @@ const SPAWN_R = 58;       // a trollok a ködös fasor mögül jönnek (radar-ha
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp  = (a,b,t)=>a+(b-a)*t;
 const rand  = (a,b)=>a+Math.random()*(b-a);
+/* HIBANAPLÓ: ami elromlik, de a játék mehet tovább. Helyenként egyszer a konzolra írja, utána csak számolja; az FPS-kijelző a darabszámot, a
+   teljesítményteszt a listát is mutatja. Üres catch nincs a kódban (tests/source-lint.test.mjs): a várható „nem” (a böngésző nem adja az egeret,
+   nincs rezgőmotor) `ignore`, minden más `logErr`. A window.__loopErr az első hibát őrzi, a böngészős teszt attól pirosodik ki. */
+const ERRS=new Map(), ignore=()=>{}, errCount=()=>[...ERRS.values()].reduce((n,r)=>n+r.n,0);
+function logErr(where,e){ const r=ERRS.get(where); if(r){ r.n++; return; }
+  const msg=String((e&&e.message)||e); ERRS.set(where,{n:1,msg}); if(!window.__loopErr) window.__loopErr=where+': '+((e&&e.stack)||msg); console.error('[hiba: '+where+']',e); }
+addEventListener('error',e=>{ if(e.error && !/^\w+-extension:/.test(e.filename||'')){ logErr('váratlan',e.error); bootFail(e.error); } });
+addEventListener('unhandledrejection',e=>logErr('váratlan',e.reason));
+// a böngésző tárolója letiltva vagy tele is lehet (privát ablak): olyankor minden ugyanúgy megy, csak a játék nem emlékszik
+function stGet(k){ try{ return localStorage.getItem(k); }catch(_e){ return null; } }
+function stSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(_e){ return false; } }
 // CO-OP: minden játékosnál UGYANAZ a pálya épül fel. A fák és sziklák helye véletlen, ezért meghívós játékban a világ-építés alatt kötött magú
 // véletlen fut (szakaszonként új maggal, mert a díszek száma telefonon más); a worldSeed(0) adja vissza az igazit. Egyjátékosban nem csinál semmit.
 const COOP_MAP=/[?&]room=[^&]/.test(location.search), realRandom=Math.random;
@@ -21,7 +32,7 @@ const I18N={
   hu:{
     title:'Troll Hunting — íjász túlélő', langButton:'EN', langAria:'Váltás angol nyelvre', langToast:'Magyar nyelv',
     hud:{ wave:'HULLÁM {n}', trolls:'trollok: {n}', score:'pont', hp:'Életerő', reload:'TÖLTÉS…', ult:'VIHAR', ultReady:'VIHAR KÉSZ — R' },
-    loading:{ main:'TROLL HUNTING', sub:'BETÖLTÉS…' },
+    loading:{ main:'TROLL HUNTING', sub:'BETÖLTÉS…', noGl:'A böngésző nem tudja elindítani a 3D-s grafikát (WebGL). Kapcsold be a hardveres gyorsítást a böngésző beállításaiban, majd töltsd újra az oldalt, vagy próbáld meg másik böngészőben.', fail:'Hiba történt a betöltés közben. Töltsd újra az oldalt! Ha megint ezt látod, ez az oka: {e}' },
     mobile:{ shoot:'LŐ', shootAltAria:'Bal oldali lövés', melee:'ÜT', jump:'UGR', sprint:'FUT', ult:'Vihar', pauseAria:'Szünet', fullscreen:'FULL', fullscreenAria:'Teljes képernyő', rotate:'FORD', rotateAria:'Fekvő mód', rotateHint:'Fordítsd fekvőbe a telefont a kényelmes játékhoz.' },
     elements:{ base:'ALAP', fire:'TŰZ', ice:'JÉG', poison:'MÉREG', lightning:'VILLÁM' },
     legend:{ element:'ELEM · SZÍN', type:'TÍPUS · FORMA', neutral:'semleges', grunt:'Mohás Troll', scout:'Fürge Kobold', brute:'Kőbunkó', shard:'Kőszilánk', shaman:'Sámán', spitter:'Köpködő', wisp:'Lidérc' },
@@ -45,7 +56,7 @@ const I18N={
   en:{
     title:'Troll Hunting — archer survivor', langButton:'HU', langAria:'Switch to Hungarian', langToast:'English language',
     hud:{ wave:'WAVE {n}', trolls:'trolls: {n}', score:'score', hp:'Health', reload:'RELOADING…', ult:'STORM', ultReady:'STORM READY — R' },
-    loading:{ main:'TROLL HUNTING', sub:'LOADING…' },
+    loading:{ main:'TROLL HUNTING', sub:'LOADING…', noGl:'The browser cannot start 3D graphics (WebGL). Turn on hardware acceleration in the browser settings and reload the page, or try another browser.', fail:'Something went wrong while loading. Reload the page! If you see this again, the cause is: {e}' },
     mobile:{ shoot:'FIRE', shootAltAria:'Left fire button', melee:'HIT', jump:'JUMP', sprint:'RUN', ult:'Storm', pauseAria:'Pause', fullscreen:'FULL', fullscreenAria:'Fullscreen', rotate:'TURN', rotateAria:'Landscape mode', rotateHint:'Rotate your phone to landscape for comfortable play.' },
     elements:{ base:'BASE', fire:'FIRE', ice:'ICE', poison:'POISON', lightning:'LIGHTNING' },
     legend:{ element:'ELEMENT · COLOR', type:'TYPE · SHAPE', neutral:'neutral', grunt:'Mossy Troll', scout:'Swift Kobold', brute:'Stone Brute', shard:'Stone Shard', shaman:'Shaman', spitter:'Spitter', wisp:'Wisp' },
@@ -71,8 +82,12 @@ function fmtI18n(s, vars){ return String(s).replace(/\{(\w+)\}/g,function(_,k){ 
 function tr(path, vars){ const parts=path.split('.'); let v=I18N[lang]||I18N.hu; for(const p of parts){ v=v&&v[p]; } if(v==null){ v=I18N.hu; for(const p of parts){ v=v&&v[p]; } } if(v==null) return path; return (typeof v==='string') ? fmtI18n(v, vars) : v; }
 function initLang(){
   const q=new URLSearchParams(location.search).get('lang');
-  if(q==='hu'||q==='en'){ try{ localStorage.setItem(LANG_KEY,q); }catch(_e){} return q; }
-  try{ const saved=localStorage.getItem(LANG_KEY); if(saved==='hu'||saved==='en') return saved; }catch(_e){}
+  if(q==='hu'||q==='en'){ stSet(LANG_KEY,q); return q; }
+  const saved=stGet(LANG_KEY); if(saved==='hu'||saved==='en') return saved;
   return ((navigator.language||'').toLowerCase().startsWith('hu')) ? 'hu' : 'en';
 }
 let lang=initLang();
+// ha a játék betöltés közben áll le (nincs WebGL, hibás bővítmény), a töltőképernyő magától sosem tűnne el: megmondja, mi a teendő
+let booted=false;   // a 27-frame-warmup.js állítja, amikor a menü megjelenik
+function bootFail(e){ const el=document.getElementById('loading'), msg=String((e&&e.message)||e); if(booted||!el) return;
+  el.classList.add('fail'); el.querySelector('.lsub').textContent=tr(/webgl/i.test(msg)?'loading.noGl':'loading.fail',{e:msg}); }

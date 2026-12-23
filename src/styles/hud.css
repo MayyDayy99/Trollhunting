@@ -163,6 +163,8 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 #loading.hide{opacity:0;pointer-events:none;}
 #loading .ltitle{font:700 40px/1 var(--f-disp);letter-spacing:.14em;background:linear-gradient(90deg,#7fe2ff,#fff,#ffd27a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
 #loading .lsub{margin-top:12px;font:600 12px var(--f-body);color:#7fb0c8;letter-spacing:.3em;}
+#loading.fail .lsub{max-width:min(520px,86vw);margin:18px auto 0;font:500 15px/1.55 var(--f-body);color:#ffd9a0;letter-spacing:.01em;}
+#loading.fail #loadbarwrap{display:none;}
 #loadbarwrap{margin:18px auto 0;width:280px;height:6px;border-radius:6px;background:rgba(120,160,200,.18);overflow:hidden;}
 #loadbar{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,#36c5ff,#7fe2ff);transition:width .12s;box-shadow:0 0 10px rgba(54,197,255,.7);}
 

@@ -355,7 +355,7 @@ function coopResync(info){
 /* hívónév: gépenként egyszer sorsolt, megmarad — így a csapattársak megkülönböztethetők (eddig mindenki "Archer" volt) */
 function coopMyName(){
   const N=['Sólyom','Hiúz','Farkas','Bagoly','Medve','Róka','Karvaly','Borz','Szarvas','Holló','Vidra','Nyest']; let n=null;
-  try{ n=localStorage.getItem('mr_name'); if(!n){ n=N[Math.floor(Math.random()*N.length)]; localStorage.setItem('mr_name',n); } }catch(_e){}
+  n=stGet('mr_name'); if(!n){ n=N[Math.floor(Math.random()*N.length)]; stSet('mr_name',n); }
   return (n||N[0]).slice(0,24);
 }
 /* a pálya állása a szervertől: csapdák, rúnakő, a mostani és a következő hullám iránya */

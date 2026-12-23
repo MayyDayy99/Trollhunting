@@ -1,8 +1,10 @@
 // Gameplay numbers that the browser game AND the co-op server (mp-server/server.js) must agree on.
 // Pure data: the game reads it as `SHARED` (see vite.config.js), the server imports it.
 // Change a value here and both sides change together.
-// level.js: the map (paths, stream, traps); brain.js: how the trolls think; pet.js: the wolf. All are part of `SHARED` as well.
+// level.js: the map (paths, stream, traps); brain.js: how the trolls think; pet.js: the wolf; push.js: bodies against walls.
+// All are part of `SHARED` as well.
 export * from './level.js';
+export * from './push.js';
 export * from './brain.js';
 export * from './pet.js';
 

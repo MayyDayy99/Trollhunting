@@ -166,7 +166,7 @@ function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage
   if(m.typeId==='shaman'){ addScore(Math.round(60*RUNM.scoreMul)); callout(tr('toast.shamanDown'),true); }
   const _pts=Math.round((headshot?150:(m.typeId==='shard'||m.runt?40:100))*RUNM.scoreMul*_cm*carnageScore(m,exec,src));
   addScore(_pts);
-  try{ trollDeathFx(m, coop?0:_pts, headshot); }catch(_e){}
+  try{ trollDeathFx(m, coop?0:_pts, headshot); }catch(e){ logErr('halál-effekt',e); }
   if(!coop && toSpawn<=0 && !CARN.packQ.length && !SPLITQ.length && !monsters.some(o=>o.alive)) slowT=0.6;   // a hullám UTOLSÓ trollja: rövid lassított felvétel   // GAZDASÁG: a szilánk (brute-osztódás) csak 40 pont — különben a split rejtett bevétele 100%-olhatóvá tenné a katalógust
   if(RUNM.lifesteal>0) setHp(player.hp + (headshot?8:4)*RUNM.lifesteal);   // FEJLESZTÉS: Életfaló (ölés gyógyít, fej dupla)
 }

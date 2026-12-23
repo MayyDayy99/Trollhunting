@@ -383,7 +383,7 @@ function fpsText(n, sum, max, w, h, pr, dpr, small){ const f=Math.round(n/sum), 
 function fpsTick(raw){
   if(document.hidden || !(raw>0 && raw<1)){ FPS.n=FPS.sum=FPS.max=0; return; }
   FPS.n++; FPS.sum+=raw; FPS.max=Math.max(FPS.max,raw); if(FPS.sum<0.5) return;
-  const t=fpsText(FPS.n,FPS.sum,FPS.max,innerWidth,innerHeight,dynPr(),devicePixelRatio||1,MOBILE_INPUT); fpsEl.textContent=t.s; fpsEl.className='on '+t.q; FPS.n=FPS.sum=FPS.max=0;
+  const t=fpsText(FPS.n,FPS.sum,FPS.max,innerWidth,innerHeight,dynPr(),devicePixelRatio||1,MOBILE_INPUT); fpsEl.textContent=t.s+(ERRS.size?'\n'+tr('ui.errs',{n:errCount()}):''); fpsEl.className='on '+t.q; FPS.n=FPS.sum=FPS.max=0;
 }
 /* --- beállítások (érzékenység / látószög / hangerő / kapcsolók) --- */
 function applySettings(save){
@@ -426,7 +426,7 @@ function shopUpgradeEff(d){ if(d.id==='awakening') return tr('combat.masteryEff'
 function setLang(next, save, announce){
   lang=(next==='hu')?'hu':'en';
   document.documentElement.lang=lang;
-  if(save){ try{ localStorage.setItem(LANG_KEY,lang); }catch(_e){} }
+  if(save) stSet(LANG_KEY,lang);
   applyI18n();
   if(announce) toast(tr('langToast'));
 }
@@ -556,14 +556,8 @@ async function toggleGameFullscreen(){
 }
 async function requestLandscapeMode(){
   await requestGameFullscreen();
-  try{
-    if(screen.orientation && screen.orientation.lock){
-      await screen.orientation.lock('landscape');
-      toast(tr('toast.landscapeRequested'));
-      return;
-    }
-  } catch(_e) {}
-  toast(tr('toast.rotatePhone'));
+  const so=screen.orientation, turned=!!(so && so.lock) && await so.lock('landscape').then(()=>true,()=>false);   // sok böngésző nem engedi: marad a kérés, hogy a játékos fordítsa el
+  toast(tr(turned?'toast.landscapeRequested':'toast.rotatePhone'));
 }
 // joystick-vektor: holtsáv (az ujj apró remegése nem indít el), majd egyenletes kitérés; igaz, ha a szélig tolták (futás)
 function stickVec(dx,dy,lim,o){ const d=Math.hypot(dx,dy), q=Math.max(0,(Math.min(1,d/lim)-0.14)/0.86); o.x=d>0?dx/d*q:0; o.y=d>0?-dy/d*q:0; return q>0.94; }

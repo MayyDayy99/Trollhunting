@@ -18,7 +18,7 @@ const AUD=(function(){
   function decode(ab){ return new Promise((res,rej)=>{ const p=ctx.decodeAudioData(ab,res,rej); if(p&&p.catch) p.catch(rej); }); }   // callback-forma: régi Safari is
   function loadSfx(){
     for(const name in SFX_SRC){ const list=buf[name]=[];
-      for(const url of SFX_SRC[name]) fetch(url).then(r=>r.arrayBuffer()).then(decode).then(b=>{ list.push(b); if(BEDS[name]) bed(name,BEDS[name].want,1.5); }).catch(()=>{}); } }   // data: URL is működik; a háttér-réteg dekódolás után azonnal indul, ha kérték
+      for(const url of SFX_SRC[name]) fetch(url).then(r=>r.arrayBuffer()).then(decode).then(b=>{ list.push(b); if(BEDS[name]) bed(name,BEDS[name].want,1.5); }).catch(e=>logErr('hang: '+name,e)); } }   // data: URL is működik; a háttér-réteg dekódolás után azonnal indul, ha kérték
   function unlock(){ if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; ctx=new AC();
     master=ctx.createGain(); master.gain.value=vol; master.connect(ctx.destination);
@@ -27,11 +27,13 @@ const AUD=(function(){
   // MINTA lejátszása a master-en át (így a hangerő-beállítás érvényes). o.vary: ±5% hangmagasság; o.rate: fix sebesség;
   // o.max: egyszerre szóló példányok (a legrégebbi gyorsan elhalkul); o.cd: minimális szünet két indítás közt.
   // Igazat ad, ha a minta szól (vagy a cooldown nyelte el) -> ilyenkor a szintetizált tartalék NEM szól.
+  // elhalkítás és leállítás a hangszál idejében (t); a régi Safari hibát dob, ha a hang közben magától véget ért
+  function halt(s,g,t,tau,end){ try{ if(g) g.gain.setTargetAtTime(0,t,tau); s.stop(end); }catch(e){ logErr('hang leállítása',e); } }
   function play(name,g,o){ const list=buf[name]; if(!ctx||!list||!list.length) return false;
     o=o||{}; const t=ctx.currentTime;
     if(o.cd && lastT[name]!=null && t-lastT[name]<o.cd) return true;
     const v=live[name]||(live[name]=[]), max=o.max||3;
-    while(v.length>=max){ const old=v.shift(); try{ old.g.gain.setTargetAtTime(0,t,0.012); old.s.stop(t+0.06); }catch(_e){} }
+    while(v.length>=max){ const old=v.shift(); halt(old.s,old.g,t,0.012,t+0.06); }
     let i=(Math.random()*list.length)|0; if(list.length>1 && i===lastIdx[name]) i=(i+1)%list.length;   // ne ugyanaz a variáns kétszer egymás után
     if(list.length>=5){ const r=recent[name]||(recent[name]=[]); let n=0; while(r.indexOf(i)>=0 && n++<list.length) i=(i+1)%list.length; r.push(i); if(r.length>Math.min(4,list.length-1)) r.shift(); }   // sok variánsnál az utolsó 4 egyike se ismétlődjön
     lastIdx[name]=i;
@@ -48,9 +50,9 @@ const AUD=(function(){
     if(g>0 && !B.src && list && list.length){ const s=ctx.createBufferSource(), ga=ctx.createGain(), b=list[0], lp=loopSpan(b); s.buffer=b; s.loop=true; s.loopStart=lp[0]; s.loopEnd=lp[1]; ga.gain.value=0.0001;
       s.connect(ga).connect(master); s.start(t,lp[0]); B.src=s; B.g=ga; }
     if(B.g){ B.g.gain.cancelScheduledValues(t); B.g.gain.setValueAtTime(Math.max(0.0001,B.g.gain.value),t); B.g.gain.linearRampToValueAtTime(Math.max(0.0001,g),t+(fade||1));
-      if(g<=0){ const s=B.src, gg=B.g; B.src=null; B.g=null; try{ s.stop(t+(fade||1)+0.05); }catch(_e){} } } }
+      if(g<=0){ const s=B.src; B.src=null; B.g=null; halt(s,null,t,0,t+(fade||1)+0.05); } } }
   function stop(name,fade){ const v=live[name]; if(!ctx||!v) return; const t=ctx.currentTime;
-    while(v.length){ const r=v.shift(); try{ r.g.gain.setTargetAtTime(0,t,fade||0.03); r.s.stop(t+(fade||0.03)*5); }catch(_e){} } }
+    while(v.length){ const r=v.shift(); halt(r.s,r.g,t,fade||0.03,t+(fade||0.03)*5); } }
   const HIT_EL={fire:'hitFire', ice:'hitIce', poison:'hitPoison', lightning:'hitLightning'};
   function tone(f,t0,dur,type,g,glide){ const o=ctx.createOscillator(),ga=ctx.createGain(); o.type=type||'sine';
     o.frequency.setValueAtTime(f,t0); if(glide) o.frequency.exponentialRampToValueAtTime(Math.max(1,glide),t0+dur);
@@ -80,7 +82,7 @@ const AUD=(function(){
     if(Math.abs(L.v-g)>0.002){ L.v=g; L.g.gain.setTargetAtTime(Math.max(0.0001,g),ctx.currentTime,0.25); } }
   const ok=()=>ctx;
   return {
-    unlock, sleep(on){ if(ctx){ const p=on?ctx.suspend():ctx.resume(); if(p&&p.catch) p.catch(()=>{}); } },
+    unlock, sleep(on){ if(ctx){ const p=on?ctx.suspend():ctx.resume(); if(p&&p.catch) p.catch(ignore); } },
     setVol(v){ vol=v; if(master) master.gain.value=v; },
     music(on){ bed('music',on?0.26:0,on?2.5:1.6); },   // játék közben szól, vereségnél elhalkul
     amb(on){ bed('amb',on?0.42:0,on?2:1.5); },
@@ -190,7 +192,7 @@ function showLockHint(on){ lockHint.style.opacity=on?'1':'0'; }
 const POINTERLOCK_SUPPORTED=!!cv.requestPointerLock;
 let lockRetryT=null, lockTry=0;
 function requestLock(){ if(!POINTERLOCK_SUPPORTED){ showLockHint(running); return; }
-  try{ const r=cv.requestPointerLock(); if(r&&typeof r.then==='function') r.catch(()=>{}); }catch(_){} }
+  try{ const r=cv.requestPointerLock(); if(r&&typeof r.then==='function') r.catch(ignore); }catch(_e){ showLockHint(running); } }
 function ensureLock(){ const f=document.activeElement; if(f&&f!==document.body&&f.blur) f.blur();   // játék közben ne maradjon fókuszban menügomb
   if(MOBILE_INPUT||padOn){ showLockHint(false); return; } if(!running||locked) return; requestLock(); clearTimeout(lockRetryT); lockTry=0;   // kontrollerrel nincs szükség egérzárra
   const again=()=>{ if(running&&!locked&&lockTry++<8){ requestLock(); lockRetryT=setTimeout(again,260); } }; lockRetryT=setTimeout(again,260); }   // Esc után a böngésző bő egy másodpercig nem ad új egérzárat: addig próbáljuk
@@ -239,8 +241,8 @@ let uiScale=1;   // mobil UI-lépték (--u): alacsony/keskeny telefonon kisebb g
 function setUiScale(){ uiScale=clamp(Math.min(innerHeight/430, innerWidth/880),0.70,1.08); const st=document.documentElement.style; st.setProperty('--u',uiScale.toFixed(3));
   st.setProperty('--hz',(MOBILE_INPUT?1:clamp(Math.min(innerWidth/1920, innerHeight/1000),1,2.4)).toFixed(3)); }   // nagy asztali kijelző: a HUD és a menük 1080p fölött a képernyővel együtt nőnek (hud.css)
 setUiScale(); addEventListener('resize',setUiScale);
-function buzz(ms){ if(MOBILE_INPUT && navigator.vibrate){ try{ navigator.vibrate(ms); }catch(_e){} }   // rezgő visszajelzés: Android-telefon, illetve a kontroller markolata (a Képrázkódás kapcsoló ezt is némítja)
-  const v=padOn&&SET.shake&&padDev&&padDev.vibrationActuator; if(v&&v.playEffect){ const t=Array.isArray(ms)?90:ms, p=v.playEffect('dual-rumble',{duration:40+t*3,weakMagnitude:Math.min(1,0.25+t*0.012),strongMagnitude:Math.min(1,t*0.016)}); if(p&&p.catch) p.catch(()=>{}); } }
+function buzz(ms){ if(MOBILE_INPUT && navigator.vibrate){ navigator.vibrate(ms); }   // rezgő visszajelzés: Android-telefon, illetve a kontroller markolata (a Képrázkódás kapcsoló ezt is némítja)
+  const v=padOn&&SET.shake&&padDev&&padDev.vibrationActuator; if(v&&v.playEffect){ const t=Array.isArray(ms)?90:ms, p=v.playEffect('dual-rumble',{duration:40+t*3,weakMagnitude:Math.min(1,0.25+t*0.012),strongMagnitude:Math.min(1,t*0.016)}); if(p&&p.catch) p.catch(ignore); } }
 let touchAimK=1;   // célzás-lassítás érintésen, ha troll van a célkereszt alatt
 function updateMobileStick(){ if(mobileStickEl){ const r=36*uiScale; mobileStickEl.style.transform='translate(calc(-50% + '+(mobileMove.x*r).toFixed(1)+'px),calc(-50% + '+(-mobileMove.y*r).toFixed(1)+'px))'; } }
 function resetMobileInput(){ mobileMove.id=null; mobileMove.x=0; mobileMove.y=0; mobileSprint=false; mobileJump=false; updateMobileStick(); document.querySelectorAll('.mobile-btn.on').forEach(b=>b.classList.remove('on'));

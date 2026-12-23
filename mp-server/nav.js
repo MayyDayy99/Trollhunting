@@ -3,9 +3,10 @@
 // The map is built by the game client, and every client of a room builds the same one (worldSeed in
 // src/game/00-core.js). Whoever presses START sends the shapes that are solid for trolls (coopMap in
 // src/game/29-coop.js). Without them (an older client) `map` is null and the trolls walk in a straight
-// line, as they always did. The steering mirrors the single-player one in src/game/26-troll-ai.js
-// (detour, unstick) and src/game/12-camera-collision.js (pushMob).
+// line, as they always did. The steering mirrors the single-player one in src/game/26-troll-ai.js (detour, unstick).
 // No I/O and no shared state in here: tests/coop-nav.test.mjs drives the functions directly.
+
+import { pushOut } from '../src/shared/config.js';
 
 const MAX_SHAPES = 800;
 const EDGE       = 55;                               // no troll backs out of the arena further than this
@@ -66,25 +67,6 @@ function blocked(near, x, z, ux, uz, L, r) {
     } else if (crosses(s, x, z, ux * L, uz * L, r - 0.04) && SPAN.hi > 0.02) return true;
   }
   return false;
-}
-
-function pushOut(near, p, r) {
-  let moved = false;
-  for (let pass = 0; pass < 2; pass++) {
-    for (const s of near) {
-      if (s.r) {
-        const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), R = s.r + r;
-        if (d >= R) continue;
-        if (d < 1e-4) p.x = s.x + R; else { p.x = s.x + dx * R / d; p.z = s.z + dz * R / d; }
-      } else {
-        const l = p.x - (s.minX - r), h = s.maxX + r - p.x, b = p.z - (s.minZ - r), f = s.maxZ + r - p.z, min = Math.min(l, h, b, f);
-        if (min <= 0) continue;
-        if (min === l) p.x -= l; else if (min === h) p.x += h; else if (min === b) p.z -= b; else p.z += f;
-      }
-      moved = true;
-    }
-  }
-  return moved;
 }
 
 const near = (map, p) => map.walls.filter(s => s.r ? Math.hypot(s.x - p.x, s.z - p.z) < s.r + REACH

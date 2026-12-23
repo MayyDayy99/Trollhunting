@@ -443,7 +443,8 @@ function trollAI(m, dt, t){
       m._landed=d<STRIKE_R(kind,m.scale); onHit(!m._landed); }   // aki közben kitért vagy elhátrált a csapás elől, azt nem éri el
     if(u>=1){ endAtk(); if(q) WITS.struck(m,m._landed); }
   };
-  if(!coop && !decoy && !(q&&q.panicT>0) && LTAC.siege(m,dt,d)){ walkAnim(); return; }   // a magasban táborozót kővel dobálják
+  if(q&&q.panicT>0) m._thr=0;   // pánikban elejti a követ
+  if(!coop && (!decoy||m._thr>0) && !(q&&q.panicT>0) && LTAC.siege(m,dt,d)){ walkAnim(); return; }   // a magasban táborozót kővel dobálják; a megkezdett dobást akkor is befejezi, ha közben a farkas magára vonja
   const caster=T.id==='shaman'||T.id==='spitter'||T.id==='wisp';
   if(goal && m.atkPhase<=0 && (!caster || q.mode==='panic')){ m.atkCd-=dt*0.5; m._preRaise=Math.max(0,Math.min(0.55,(m._preRaise||0)+(q.mode==='ring'&&d<7?dt*0.8:-dt*2.5)));   // körbefogva félig emelt fegyverrel várja a sorát
     if(q.pace>0||q.v) moveToward(1); else m._stuckT=0; walkAnim(); return; }

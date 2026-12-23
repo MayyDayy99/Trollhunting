@@ -45,8 +45,8 @@ function loadGenProp(name, place){
         for(const o of meshes){ o.castShadow = true; o.receiveShadow = true; propGlowLayer(o); }
         scene.add(g);
         resolve(g);
-      }catch(e){ console.warn('[props] '+name, e); resolve(null); }
-    }, undefined, e => { console.warn('[props] '+name+' failed to load', e); resolve(null); });
+      }catch(e){ logErr('modell: '+name,e); resolve(null); }
+    }, undefined, e => { logErr('modell: '+name,e); resolve(null); });
   });
 }
 // --- több helyre kerülő modellek (holdkapu, kidőlt fa, oszlopcsoport, kőhalom, parázstartó, barlangszáj) ---
@@ -81,8 +81,8 @@ function loadGenPropMulti(name, spots, place){
           if(obj) scene.add(obj);
         });
         resolve(list.length);
-      }catch(e){ console.warn('[props] '+name, e); resolve(null); }
-    }, undefined, e => { console.warn('[props] '+name+' failed to load', e); resolve(null); });
+      }catch(e){ logErr('modell: '+name,e); resolve(null); }
+    }, undefined, e => { logErr('modell: '+name,e); resolve(null); });
   });
 }
 const FALLEN_TREE = { a:[-19.34, 4.13], b:[-11.56, 13.14] };   // a régi rönk ütközőinek két vége (12-camera-collision.js): b-nél a gyökérlabda
@@ -174,8 +174,8 @@ const PROPS_READY = (function loadGenProps(){
           out.add(im);   // (izzó-réteg nincs: a kövön nincs rúna, és a gyerek-háló nem lenne példányosítva)
         });
         out.userData.genProp = 'mossRock'; scene.add(out); resolve(out);
-      }catch(e){ console.warn('[props] mossRock', e); resolve(null); }
-    }, undefined, e => { console.warn('[props] mossRock failed to load', e); resolve(null); });
+      }catch(e){ logErr('modell: mossRock',e); resolve(null); }
+    }, undefined, e => { logErr('modell: mossRock',e); resolve(null); });
   });
   return Promise.all([idol, well, altar, rocks, loadGenLandmarks()]);
 })();

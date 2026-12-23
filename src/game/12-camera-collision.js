@@ -53,15 +53,14 @@ function _resolvePass(x, z, feet){
   }
   return {x:x, z:z};
 }
-// szörny-kitolás a fa/kő törzsekből (mob:true hengerek) — hogy a trollok ne menjenek át rajtuk
-function pushMob(x, z, r){
-  for(let pass=0; pass<2; pass++){ for(const s of SOLIDS){ if(!s.mob) continue; if(s.bottom>=OVERHEAD) continue;   // a magas fedélzet/híd ALATT a trollok átmennek (nem fal a talajon)
-    if(s.kind==='cyl'){ const dx=x-s.x, dz=z-s.z; let d=Math.hypot(dx,dz); const R=s.r+r;
-      if(d<R){ if(d<1e-4){ x=s.x+R; z=s.z; } else { const k=R/d; x=s.x+dx*k; z=s.z+dz*k; } } }
-    else { const minX=s.minX-r, maxX=s.maxX+r, minZ=s.minZ-r, maxZ=s.maxZ+r;   // mob DOBOZ (platform/rönk): legkisebb-behatolás kitolás
-      if(x>minX && x<maxX && z>minZ && z<maxZ){ const pL=x-minX, pR=maxX-x, pD=z-minZ, pU=maxZ-z; const mn=Math.min(pL,pR,pD,pU);
-        if(mn===pL) x=minX; else if(mn===pR) x=maxX; else if(mn===pD) z=minZ; else z=maxZ; } } } }
-  return {x:x, z:z};
+// szörny-kitolás a fa/kő törzsekből (mob:true testek), hogy a trollok és a farkas ne menjenek át rajtuk; a szűk réseket is kezeli (src/shared/push.js)
+const _pmNear=[];
+function pushMob(x, z, r){ const p={x,z}, m=r+3.2; _pmNear.length=0;
+  for(const s of SOLIDS){ if(!s.mob || s.bottom>=OVERHEAD) continue;   // a magas fedélzet/híd ALATT a trollok átmennek (nem fal a talajon)
+    if(s.kind==='cyl'){ const dx=x-s.x, dz=z-s.z, R=s.r+m; if(dx*dx+dz*dz<R*R) _pmNear.push(s); }
+    else if(x>s.minX-m && x<s.maxX+m && z>s.minZ-m && z<s.maxZ+m) _pmNear.push(s); }
+  if(_pmNear.length) SHARED.pushOut(_pmNear,p,r);
+  return p;
 }
 // több passz: így nem préselhető ÁT két szomszédos test közötti résen
 function resolveMove(x, z, feet){

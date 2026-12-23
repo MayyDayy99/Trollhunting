@@ -27,10 +27,10 @@ function warmup(done){
   // 7× troll-építés -> FX-előmelegítés -> shader-fordítás (a legnehezebb lépés) -> főpróba-renderek.
   initPoints();
   evenInstanceColors(scene);
-  try{ RCULL.init(); }catch(e){ console.warn('[render cull] kimarad:', e && e.message); }   // csúcs-összevonás, álló árnyékok (12-render-cull.js)
+  try{ RCULL.init(); }catch(e){ logErr('rajzolás-szűrés',e); }   // csúcs-összevonás, álló árnyékok (12-render-cull.js)
   const steps=[], warmEls=['fire','ice','poison','lightning',null,'fire','ice'];
   ['grunt','scout','brute','shaman','spitter','wisp','shard'].forEach((ty,idx)=>
-    steps.push(()=>{ try{ const m=makeMonster(ty,1.0,100,2.5,warmEls[idx]); m.g.position.set(wx+dummies.length*3, GROUND_Y, wz); dummies.push(m); }catch(_e){} }));
+    steps.push(()=>{ try{ const m=makeMonster(ty,1.0,100,2.5,warmEls[idx]); m.g.position.set(wx+dummies.length*3, GROUND_Y, wz); dummies.push(m); }catch(e){ logErr('bemelegítés: '+ty,e); } }));
   steps.push(()=>{ try{
     EFX.flash(wx,wy,wz,0xffffff,0.6,2.5,0.3); EFX.ring(wx,GROUND_Y+0.05,wz,0xffffff,0.4,2.5,0.4,0.6); EFX.bolt(wx,wy,wz,wx+2,wy,wz,0xffffff,0.12,0.3); EFX.light(wx,wy,wz,3,0.3);
     for(const el of ['fire','ice','poison','lightning']) elementalImpact({x:wx,y:wy,z:wz}, el, true);
@@ -46,7 +46,7 @@ function warmup(done){
     { const cur=currentElement; for(const el of ['fire','ice','poison','lightning']){ currentElement=el; nockArrow.visible=true; updateNockElement(); animateNock(0); } currentElement=cur; nockArrow.visible=false; updateNockElement(); }
     if(dummies[0]) freezeEncase(dummies[0]);   // jég-burok anyagai melegedjenek be
     if(dummies[1]) freezeFull(dummies[1]); else if(dummies[0]) freezeFull(dummies[0]);   // teljes-fagy tömb (héj+perem+mag+kristály) is -> mind az 5 ICE_MATS lefordul
-    if(dummies[2] && dummies[2].gen && window.TrollGen){ try{ TrollGen.stickArrow(dummies[2].gen, new THREE.Vector3(wx+6,wy,wz), new THREE.Vector3(0,0,-1), 'fire'); }catch(_e){} }
+    if(dummies[2] && dummies[2].gen && window.TrollGen) TrollGen.stickArrow(dummies[2].gen, new THREE.Vector3(wx+6,wy,wz), new THREE.Vector3(0,0,-1), 'fire');
     // ÚJ 3D ÍJAK, ELEMI VARÁZSLATOK és FŐELLENSÉG-MODELLEK előmelegítése -> 0 első-használati shader-akadás
     if(typeof BOW_SKINS!=='undefined'){ for(const k in BOW_SKINS.groups) for(const g of BOW_SKINS.groups[k]) g.visible=true; BOW_SKINS.sigil.g.visible=true; }
     if(bossHazards[0] && bossHazards[1]){
@@ -56,7 +56,7 @@ function warmup(done){
     ICEWALL.warm(wx+4,wz); MARKS.warm(wx,wy+2,wz); GHOST.warm(wx+2,wy,wz); GRAVHAND.warm(); BOWHANDS.warm();   // jégfal-tüskék (példányosított) + elemi jelek
     BLOOD.warm(wx+5,GROUND_Y,wz); GIBS.warm(wx+6,GROUND_Y,wz);   // vér + cafatok
     VFX.warm();   // a teljes VFX-készlet (szalagok, gyűrűk, matricák, láng, tűzgolyó, kristály, örvény, oszlop, jelzők) látható -> a bemelegítő renderek lefordítják a shadereit
-  }catch(_e){} });
+  }catch(e){ logErr('bemelegítés: effektek',e); } });
   // FONTOS: a próbabábuk az arénán KÍVÜL vannak -> renderer.render() FRUSTUM-CULLINGOLNÁ őket, így a shaderük NEM fordulna le (ezt mérve igazoltam: render után 24, compile után 28 program).
   // a renderer.compile() a pozíciótól FÜGGETLENÜL lefordít minden, a scene-ben lévő anyagot -> nincs első-feltűnéskori akadás.
   // LÉNYEGES: a composer-út (közepes/magas grafika) LINEÁRIS render-célba rajzol, ami MÁS shader-variáns, mint a képernyőre fordított —
@@ -68,18 +68,19 @@ function warmup(done){
   // kikapcsolva marad — különben minden anyag 'több fényes' változata fordulna le, és játék közben mind újra (mérve: 4 helyett 2 pontfény).
   const warmShown=[], warmDark=[];
   steps.push(()=>{ try{ scene.traverse(o=>{ if(o.isLight && o.visible) for(let p=o.parent;p;p=p.parent) if(!p.visible){ warmDark.push(o); break; } }); warmDark.forEach(o=>o.visible=false);
-    scene.traverse(o=>{ if(o!==scene && !o.isLight && !o.visible){ o.visible=true; warmShown.push(o); } }); }catch(_e){} });
+    scene.traverse(o=>{ if(o!==scene && !o.isLight && !o.visible){ o.visible=true; warmShown.push(o); } }); }catch(e){ logErr('bemelegítés: rejtett tárgyak',e); } });
   steps.push(()=>{ try{ const rt=bloomOn?HDR.target:null;
-    if(rt) renderer.setRenderTarget(rt); renderer.compile(scene, camera); if(rt) renderer.setRenderTarget(null); }catch(_e){ try{ renderer.setRenderTarget(null); }catch(_e2){} } });
+    if(rt) renderer.setRenderTarget(rt); renderer.compile(scene, camera); }catch(e){ logErr('bemelegítés: shaderek',e); } renderer.setRenderTarget(null); });
   // BLOOM előmelegítés: a bloom-pass shaderei (UnrealBloom mip-blur, mix, gamma) csak composer-renderkor fordulnak le
   // (a renderer.compile csak a scene-anyagokat érinti) -> egyszer lefuttatjuk a teljes bloom-utat, hogy ne legyen első-frame akadás.
-    for(let k=0;k<5;k++) steps.push(()=>{ try{ rehearse(); renderFrame(); }catch(_e){} });
+    for(let k=0;k<5;k++) steps.push(()=>{ try{ rehearse(); renderFrame(); }catch(e){ logErr('bemelegítés: főpróba',e); } });
   let i=0;
   (function step(){
     steps[i](); i++;
     if(loadbar) loadbar.style.width=Math.round(i/steps.length*100)+'%';
     if(i<steps.length){ setTimeout(step, 0); return; }   // setTimeout (nem rAF): a csík lépések közt kirajzolódik, és fojtott rAF mellett sem ragad be a töltőképernyő
     // takarítás: a csak a bemelegítéshez felfedett objektumok újra rejtve; a próbabábuk lekerülnek a színről (de élnek tovább: WARM_HOLD), a zónák + poolok nyugalomba
+    try{
     for(const o of warmShown) o.visible=false;
     for(const o of warmDark) o.visible=true;
     for(const m of dummies){ if(m.iceShell) removeIceShell(m); scene.remove(m.g); trollLodDrop(m,true); WARM_HOLD.push(m); }
@@ -90,7 +91,8 @@ function warmup(done){
     ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset(); BOWHANDS.reset();
     clearBossHazards(); BLOOD.reset(); GIBS.reset(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();
     RCULL.start();
-    if(loadingEl) loadingEl.classList.add('hide');
+    }catch(e){ logErr('bemelegítés: takarítás',e); }
+    booted=true; if(loadingEl) loadingEl.classList.add('hide');
     done();
   })();
 }

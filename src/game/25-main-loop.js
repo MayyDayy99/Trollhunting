@@ -206,7 +206,7 @@ function update(dt,t){
     if(hit) a.g.position.addScaledVector(a.vel, Math.min(0.24,(head?hit.headR:hit.bodyR)*0.4)/(a.vel.length()||1));
     if(hit){ let dmg=a.dmg*dmgMul, _blk=1;
       // TROLLGEN: a nyíl BELEÁLL a trollba (a legközelebbi csonthoz kötve, vele mozog a halálig). Vizuál-only -> SP és co-op egyaránt.
-      if(hit.gen && window.TrollGen && (hit.gen.stuckArrows||[]).length<8){ try{ TrollGen.stickArrow(hit.gen, a.g.position, a.vel, a.el); }catch(_e){} }
+      if(hit.gen && window.TrollGen && (hit.gen.stuckArrows||[]).length<8){ try{ TrollGen.stickArrow(hit.gen, a.g.position, a.vel, a.el); }catch(e){ logErr('beleálló nyíl',e); } }
       if(head) hit._dnHead=true;
       if(RUNM.crit>0 && Math.random()<RUNM.crit){ dmg*=2; hit._dnCrit=true; const _q=a.g.position; EFX.flash(_q.x,_q.y,_q.z,0xffe7b8,0.35,1.8,0.16); }   // FEJLESZTÉS: Kritikus Lövés (×2)
       const _absorbed = a.el!=='base' && hit.el && hit.el===a.el;   // ROSSZ-ELEM BÜNTETÉS: a troll SAJÁT (innate) elemével lőve -> ELNYELI (gyógyul), nem sebződik. Motiválja a sima nyilat / ellen-elemet.
@@ -243,7 +243,7 @@ function update(dt,t){
       if(consumed){ a.active=false; a.g.visible=false; }
     }
     if(a.life>6){ a.active=false; a.g.visible=false; }
-    } catch(_e){ if(!window.__loopErr){ window.__loopErr=String((_e&&_e.stack)||_e); console.error('[update arrow-loop caught — game continues; please report this]', _e); } }
+    } catch(e){ logErr('nyilak',e); }
   }
   if(running) updateBombs(dt); if(running) updateWbolts(dt);   // köpködő-bombák + LIDÉRC jég-lövedékek (szünetben befagynak)
   if(running) updateAbolts(dt); updateWither(dt);   // SÁMÁN: arkán lövedékek + gyengítés-csillapodás (a nyaláb-elrejtés mindig fusson)
@@ -359,7 +359,7 @@ function update(dt,t){
     if(m.hurtFlash>0){ m.hurtFlash-=dt; const f=m.hurtFlash>0?1:0; for(const e of m.eyes) e.material.emissiveIntensity=2+f*4; setTrollFlash(m, f?Math.min(0.34,m.hurtFlash*2.0):0); }
     else { for(const e of m.eyes) e.material.emissiveIntensity=2; if(m._flashV) setTrollFlash(m,0); }
     updateHpBar(m, dt);   // fej fölötti élet-csík: billboard + szín + sebzés-linger
-    } catch(_e){ if(!window.__loopErr){ window.__loopErr=String((_e&&_e.stack)||_e); console.error('[update monster-loop caught — game continues; please report this]', _e); } }
+    } catch(e){ logErr('trollok',e); }
   }
   if(running) separateMonsters(dt);   // troll-vs-troll szétválás (a torlódás/beszorulás ellen)
   if(running) updateGravHand(dt);   // GRAVITÁCIÓS KÉZ: lebegtetés / döngölés / ellökés a mozgás UTÁN (az AI ne írja felül a magasságot)

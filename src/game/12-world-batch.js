@@ -138,4 +138,4 @@ function batchWorldMeshes(){
   for(let i=treeCasters.length-1;i>=0;i--) if(gone.has(treeCasters[i])) treeCasters.splice(i,1);
   worldBatchInfo={ meshes:seen, merged:gone.size, batches:out.length, verts:out.reduce((s,b)=>s+b.mm.geometry.attributes.position.count,0), ms:Math.round(performance.now()-t0) };
 }
-try{ batchWorldMeshes(); }catch(e){ console.warn('[world batch] kimarad:', e && e.message); }
+try{ batchWorldMeshes(); }catch(e){ logErr('pálya-összevonás',e); }

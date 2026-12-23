@@ -46,7 +46,7 @@ const GRAVHAND=(function(){
     if(H.actions.Idle){ H.actions.Idle.play(); H.cur=H.actions.Idle; }
   }
   const ready=(!url || !THREE.GLTFLoader) ? Promise.resolve() : Promise.all([0,1].map(i=>new Promise(res=>{
-    new THREE.GLTFLoader().load(url, gltf=>{ try{ setup(gltf, i===1); }catch(_e){} res(); }, undefined, ()=>res()); })));
+    new THREE.GLTFLoader().load(url, gltf=>{ try{ setup(gltf, i===1); }catch(e){ logErr('mágikus kéz',e); } res(); }, undefined, e=>{ logErr('mágikus kéz',e); res(); }); })));
   view.root.position.copy(VIEW_HIDE); view.root.rotation.set(0.32,-0.32,0.12);   // ujjak előre, kicsit felfelé és a kép közepe felé
   function play(H, name){ const a=H.actions[name]; if(!a) return; if(H.cur && H.cur!==a) H.cur.fadeOut(0.06); a.reset().fadeIn(0.05).play(); H.cur=a; }
   // nézet-kéz: becsúszik a kép bal aljára, elvégzi a mozdulatot, kicsit kitart, majd visszacsúszik
