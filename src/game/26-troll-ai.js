@@ -52,6 +52,14 @@ const _isArm=i=>i===4||i===5||i===8||i===9;
 const SHOT_WIND=0.45, SHOT_OUT=0.8, shotPrep=m=>m.rangedTimer>0 && m.rangedTimer<SHOT_WIND?1-m.rangedTimer/SHOT_WIND:0;
 function shotClock(m,dt,can,cd){ const q=m.rangedTimer; m.rangedTimer=can?q-dt:q>SHOT_WIND?Math.max(SHOT_WIND,q-dt):Math.min(SHOT_WIND,q+dt*1.5);   // fedezékben a célpont: kivár, illetve leengedi
   if(m.rangedTimer>0) return false; m.rangedTimer=cd; m._castRecoil=1; return true; }
+// a troll-ész testtartásai; a súlyokat a 26-troll-wits.js viszi át simán egyikből a másikba (m._pz)
+function witPose(m,s,A){ const z=m._pz, T=s.time;
+  if(z.s>0.01) A.blendPose(s.rig,'brace',z.s,'L');
+  if(z.t>0.01){ A.blendPose(s.rig,'taunt',z.t); const w=Math.sin(T*21)*z.t; m.arms.R.rotation.x+=0.16*w; m.arms.R.rotation.z+=0.10*w; m.torso.rotation.x-=0.10*z.t; m.head.rotation.x-=0.16*z.t; if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x,(0.30+0.12*w)*z.t); }
+  if(z.r>0.01){ A.blendPose(s.rig,'roar',z.r); m.torso.rotation.x-=0.26*z.r; m.head.rotation.x-=0.40*z.r; m.head.rotation.z+=0.05*Math.sin(T*31)*z.r; m.pelvis.position.y-=0.05*z.r; if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x,0.62*z.r); }
+  if(z.g>0.01){ A.blendPose(s.rig,'guard',z.g); m.torso.rotation.x+=0.20*z.g; m.head.rotation.x+=0.22*z.g; m.pelvis.position.y-=0.08*z.g; }
+  if(z.p>0.01){ A.blendPose(s.rig,'panic',z.p); const a=Math.sin(T*19)*z.p, b=Math.sin(T*19+1.9)*z.p; m.arms.L.rotation.x+=0.42*a; m.arms.R.rotation.x+=0.42*b; m.arms.L.rotation.z+=0.22*b; m.arms.R.rotation.z-=0.22*a; m.head.rotation.x-=0.30*z.p; m.head.rotation.y+=0.30*Math.sin(T*7)*z.p; if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x,0.55*z.p); }
+  if(Math.abs(z.l)>0.01){ const l=z.l; m.pelvis.rotation.z-=0.30*l; m.torso.rotation.z-=0.22*l; m.head.rotation.z+=0.30*l; m.pelvis.position.y-=0.10*Math.abs(l); m.legs.L.rotation.z+=0.26*l; m.legs.R.rotation.z+=0.26*l; } }
 function animateMonster(m,dt){
   if(!m.gen || dt<=0 || m.spawnArc!=null) return;
   const s=motionRig(m), p=m.g.position, A=TrollGen.anim, dtS=Math.min(0.05,dt);
@@ -119,6 +127,7 @@ function animateMonster(m,dt){
     if(m._preRaise>0 && !['shaman','spitter','wisp'].includes(m.typeId)){
       s.rig.genome.atk=s.style; A.raise(s.rig,Math.min(1,m._preRaise));   // a saját csapásának felhúzott pózába emel -> a lesújtás innen indul
     }
+    if(m._pz) witPose(m,s,A);   // fejvédés, pánik, üvöltés, félreugrás, pajzstartás
     if(m._thr>0) LTAC.throwPose(m,s.rig);   // kőhajítás bal kézzel
     // elengedés: a felhúzott mozdulat ~3 képkocka alatt (0,05 mp) csap át előre, nem egyetlen képkockában ugrik; a lövedék a csapás végén indul (trollShots)
     const rc=m._castRecoil||0, snap=Math.max(0,(rc-SHOT_OUT)/(1-SHOT_OUT)), recoil=Math.min(1,rc/SHOT_OUT)*(1-snap);
@@ -246,6 +255,8 @@ function animateDeathJoints(m,k){
     else n.rotation.set(lerp(from.x,n.rotation.x,blend),lerp(from.y,n.rotation.y,blend),lerp(from.z,n.rotation.z,blend));
   });
 }
+// a lecsapás pillanatában eddig ér el a fegyver: aki kitér (Q) vagy elhátrál, azt nem találja el
+const STRIKE_R=(kind,S)=>kind==='bruteSlam'?Math.max(2.3,1.55*S)+0.9:kind==='gruntSmash'?2.3*S+0.8:kind==='wispBite'?2.9:kind==='shardJab'?2.4:2.3;
 const ATK_HITFRAC = { gruntSmash:0.55, scoutClaw:0.30, bruteSlam:0.50, shardJab:0.45, wispBite:0.45 };
 const ATK_WIND = { gruntSmash:0.40, scoutClaw:0.08, bruteSlam:0.40, shardJab:0.15, wispBite:0.20 };   // a felhúzás hossza: a közeledve már felemelt fegyver ennyit kihagy
 const ATK = {
@@ -282,17 +293,20 @@ function applyWispAuras(){   // LIDÉRC erősítő-aura KIVÉVE (túl OP volt) �
   for(const m of monsters){ if(m.wispBuff){ m.wispBuff=0; if(m._buffRing) m._buffRing.visible=false; } }
 }
 function tacticalHeading(m,dt,dx,dz,d){
+  const foeAt=q=>q&&q.foe?q.foe:player.pos;
   if(coop) return {x:dx/d,z:dz/d,clear:true};
   const a=m.tactics||(m.tactics={side:Math.sin(m.seed*19)>0?1:-1,timer:0,x:dx/d,z:dz/d,clear:true});
+  const q=m.mind, goal=!!(q&&q.go), mode=q?q.mode:'';   // q: a troll esze (26-troll-wits.js); ha kijelölt egy helyet, oda tart, különben a célpontra
   a.timer-=dt;
-  if(a.timer>0) return a;
-  a.timer=0.25+(Math.abs(Math.sin(m.seed))*0.15);
+  if(a.timer>0 && (!q || a.mode===mode)) return a;
+  a.mode=mode; a.timer=goal?0.12:0.25+(Math.abs(Math.sin(m.seed))*0.15);
   const p=m.g.position, ranged=['spitter','shaman','wisp'].includes(m.typeId);
-  a.clear=!sightBlocked(p.x,p.y+m.bodyCY,p.z,player.pos.x,player.pos.y-0.3,player.pos.z);
-  let tx=player.pos.x,tz=player.pos.z;
+  a.clear=q?q.sees:!sightBlocked(p.x,p.y+m.bodyCY,p.z,player.pos.x,player.pos.y-0.3,player.pos.z);
+  if(goal){ const w=WITS.around(m,q.gx,q.gz), gx=w.x-p.x, gz=w.z-p.z, gl=Math.hypot(gx,gz); if(gl>0.02){ a.x=gx/gl; a.z=gz/gl; if(gl>0.5 && !q.v) detour(a,p,gl+0.9,(m.bodyR||0.5)*0.9); } return a; }
+  const at=foeAt(q); let tx=at.x,tz=at.z;
   if(d>4 && !ranged){
     const lead=m.typeId==='brute'?0.55:0.3;
-    tx+=playerMotion.x*lead;tz+=playerMotion.z*lead;
+    if(at===player.pos||at.id==='me'){ tx+=playerMotion.x*lead;tz+=playerMotion.z*lead; }
     if(m.typeId==='scout'||m.typeId==='grunt'){
       const flank=Math.min(3.2,(d-4)*0.4)*a.side;
       tx+=-dz/d*flank;tz+=dx/d*flank;
@@ -304,6 +318,7 @@ function tacticalHeading(m,dt,dx,dz,d){
     else if(d>=6 && d<=17){ vx=-dz/d*a.side; vz=dx/d*a.side; } // tiszta rálátásnál tisztán érintőirányú oldalazás (nem csúszik rá a bandMin határra!)
   }
   if(typeof LTAC!=='undefined' && d>(ranged?18:13)){ const w=LTAC.wayPoint(m,d); if(w){ vx=w.x-p.x; vz=w.z-p.z; } }   // messziről az ösvényt követi (17-level-tactics.js)
+  if(q){ const w=WITS.around(m,p.x+vx,p.z+vz); vx=w.x-p.x; vz=w.z-p.z; if(q.zig && !w.hit){ const c=Math.cos(q.zig), s=Math.sin(q.zig), x=vx*c-vz*s; vz=vx*s+vz*c; vx=x; } }   // kiismert csapda, tűz kerülése; villámtroll: cikázás
   const len=Math.hypot(vx,vz)||1;a.x=vx/len;a.z=vz/len;
   detour(a,p,d,(m.bodyR||0.5)*0.9);
   return a;
@@ -361,15 +376,16 @@ function strikeFX(m,kind,ux,uz,d){ const p=m.g.position, reach=Math.min(d,(kind=
   else if(kind==='wispBite') sparks.burst(ix,p.y+1.2*m.scale,iz,8,0x9fe3ff,4,0.35); }
 function trollAI(m, dt, t){
   if(!(running && player.alive)) return;
-  const T=m.type, p=m.g.position;
-  const dx=player.pos.x-p.x, dz=player.pos.z-p.z, d=Math.hypot(dx,dz)||0.0001;
-  const tactics=tacticalHeading(m,dt,dx,dz,d);
+  const T=m.type, p=m.g.position, q=coop?null:m.mind, foe=q&&q.foe?q.foe:player.pos, decoy=!!(q&&q.foe&&q.foe.id!=='me');   // foe: akire megy – a játékos, vagy aki magára vonta (decoy: a társ)
+  const dx=foe.x-p.x, dz=foe.z-p.z, d=Math.hypot(dx,dz)||0.0001;
+  const tactics=tacticalHeading(m,dt,dx,dz,d), goal=!!(q&&q.go), goalD=goal?Math.hypot(q.gx-p.x,q.gz-p.z):0;
   const playerYaw=Math.atan2(dx,dz);
   let aimYaw=playerYaw;
   if(!coop && d>3.4 && m.atkPhase<=0 && !m.beaming && !(m.casting>0)){
     const moveYaw=Math.atan2(tactics.x,tactics.z);
     let diff=moveYaw-playerYaw; diff=Math.atan2(Math.sin(diff),Math.cos(diff));
-    aimYaw=playerYaw+clamp(diff,-0.75,0.75)*0.62; // bekerítéskor a törzs természetesen a haladás felé fordul, a fej pedig a játékoson marad
+    const flee=goal && goalD>0.6 && (q.mode==='panic'||q.mode==='heal'||q.mode==='cover'||(q.mode==='back'&&q.el==='poison'));   // aki elfut, a futás irányába néz
+    if(flee) aimYaw=moveYaw; else if(!goal || q.pace>0) aimYaw=playerYaw+clamp(diff,-0.75,0.75)*0.62; // bekerítéskor a törzs természetesen a haladás felé fordul, a fej pedig a játékoson marad
   }
   const turn=aimYaw-m.g.rotation.y;
   if(m.frozenSolid<=0 && m.rooted<=0) m.g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*12));
@@ -397,12 +413,13 @@ function trollAI(m, dt, t){
   const raiseAmt=(reach)=>{ const startD=reach*1.9, fullD=reach*1.05;
     const r=Math.max(0,Math.min(1,(startD-d)/(startD-fullD)));
     return m._preRaise=Math.pow(r,0.85); };
-  const moveToward=(mult)=>{ const step=m.speed*mult*(m.slowMul||1)*(m.terrMul||1)*dt; const ox=p.x, oz=p.z;
-    const tac=mult>0&&(d>3||tactics.dodge), vx=tac?tactics.x:dx/d, vz=tac?tactics.z:dz/d;
+  // az ész a tempót is megszabja (q.pace, vagy q.v: rögzített m/s); kijelölt helyre legfeljebb odáig lép
+  const moveToward=(mult)=>{ let step=(goal&&q.v?q.v:m.speed*mult*(q?q.pace:1))*(m.slowMul||1)*(m.terrMul||1)*dt; if(goal) step=Math.min(step,goalD); const ox=p.x, oz=p.z;
+    const tac=goal||(mult>0&&(d>3||tactics.dodge)), vx=tac?tactics.x:dx/d, vz=tac?tactics.z:dz/d;
     p.x+=vx*step; p.z+=vz*step; if(unstick(m,dt,step)) return; let _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z;   // ELEM: slowMul; + nem megy át fán/kövön (mob solids)
     // ANTI-BESZORULÁS (első lépés): ha az akadály miatt alig haladt, oldalazzon el mellette egy irányba, amíg ki nem szabadul
     if(step>1e-4 && Math.hypot(p.x-ox,p.z-oz) < step*0.4){ m._stuckT=(m._stuckT||0)+dt;
-      if(m._stuckT>0.3){ if(!m._stuckSide) m._stuckSide=(((p.x*7+p.z*13)|0)&1)?1:-1; const tx=-dz/d*m._stuckSide, tz=dx/d*m._stuckSide;
+      if(m._stuckT>0.3){ if(!m._stuckSide) m._stuckSide=(((p.x*7+p.z*13)|0)&1)?1:-1; const tx=-(goal?vz:dz/d)*m._stuckSide, tz=(goal?vx:dx/d)*m._stuckSide;
         p.x+=tx*step*1.4; p.z+=tz*step*1.4; _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z; } }
     else { m._stuckT=0; m._stuckSide=0; } };
   const startAtk=(dur,kind)=>{ if(m.atkPhase>0) return; m.atkPhase=0.0001;
@@ -412,7 +429,7 @@ function trollAI(m, dt, t){
   const lunge=(amt)=>{ if(!m.lungeBase) return; const _pm=pushMob(m.lungeBase.x+(dx/d)*amt, m.lungeBase.z+(dz/d)*amt, (m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z; };   // pushMob: a lunge ne toljon fába/kőbe
   const endAtk=()=>{ m.atkPhase=0; m.atkKind=null; if(m.lungeBase){ p.x=m.lungeBase.x; p.z=m.lungeBase.z; m.lungeBase=null; } m.torso.rotation.set(0,0,0); m.head.rotation.x=0; if(m._club) m._club.rotation.x=-0.35; m.g.scale.set(m.scale,m.scale,m.scale); };
   const meleeAttack=(kind,dur,onHit,holdRaised)=>{   // 3-fázisú: windup -> strike(onHit a HITFRAC u-n) -> recovery; nem fight a walk/death anim-mal
-    if(m.atkPhase<=0){ m.atkCd-=dt;
+    if(m.atkPhase<=0){ m.atkCd-=dt; if(q && !q.turn){ m._preRaise=Math.max(0,(m._preRaise||0)-dt*2.5); return; }   // még nem rajta a sor
       const restR=holdRaised?-1.8:0.5;   // bunkós troll ütések KÖZÖTT is fent tartja a botot (nincs le-fel pumpálás)
       m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,0.5,0.15); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,restR,0.15);
       if(holdRaised){ m._preRaise=1; if(m._club) m._club.rotation.x=lerp(m._club.rotation.x,1.45,0.15); }
@@ -421,11 +438,16 @@ function trollAI(m, dt, t){
     m.atkT+=dt; const u=Math.min(1,m.atkT/m.atkDur); m.atkPhase=u;
     const fn=ATK[kind]; if(fn) fn(m,u,lunge);
     if(!m.atkHit && u>=(ATK_HITFRAC[kind]||0.5)){ m.atkHit=true;
-      strikeFX(m,kind,dx/d,dz/d,d);
-      if(player.pos.y-1.7 < p.y+1.9*m.scale){ onHit(); } else { m.atkCd=0.4; endAtk(); return; } }   // függőleges hatótáv-kapu megtartva
-    if(u>=1) endAtk();
+      strikeFX(m,kind,dx/d,dz/d,d); m._landed=false;
+      if((decoy?foe.feet||0:player.pos.y-1.7)>=p.y+1.9*m.scale){ m.atkCd=0.4; endAtk(); if(q) WITS.struck(m,false); return; }   // függőleges hatótáv-kapu
+      m._landed=d<STRIKE_R(kind,m.scale); onHit(!m._landed); }   // aki közben kitért vagy elhátrált a csapás elől, azt nem éri el
+    if(u>=1){ endAtk(); if(q) WITS.struck(m,m._landed); }
   };
-  if(!coop && LTAC.siege(m,dt,d)){ walkAnim(); return; }   // a magasban táborozót kővel dobálják
+  if(!coop && !decoy && !(q&&q.panicT>0) && LTAC.siege(m,dt,d)){ walkAnim(); return; }   // a magasban táborozót kővel dobálják
+  const caster=T.id==='shaman'||T.id==='spitter'||T.id==='wisp';
+  if(goal && m.atkPhase<=0 && (!caster || q.mode==='panic')){ m.atkCd-=dt*0.5; m._preRaise=Math.max(0,Math.min(0.55,(m._preRaise||0)+(q.mode==='ring'&&d<7?dt*0.8:-dt*2.5)));   // körbefogva félig emelt fegyverrel várja a sorát
+    if(q.pace>0||q.v) moveToward(1); else m._stuckT=0; walkAnim(); return; }
+  const hurtFoe=()=>{ const D=meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1); if(decoy) foe.hurt(m,D); else damagePlayerFrom(m,D); };
   switch(T.id){
     case 'scout': {
       m.dashCd-=dt;
@@ -436,7 +458,7 @@ function trollAI(m, dt, t){
         const raise=raiseAmt(1.5);
         if(raise>0){ m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-0.7,raise); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.7,raise);
           m.arms.L.rotation.z=0.5*raise; m.arms.R.rotation.z=-0.5*raise; } }   // karmok szétnyitva, ugrásra kész
-      else meleeAttack('scoutClaw',0.38,()=>{ m.atkCd=0.55; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); });   // gyorsabb harapás
+      else meleeAttack('scoutClaw',0.38,miss=>{ m.atkCd=0.55; if(!miss) hurtFoe(); });   // gyorsabb harapás
       break;
     }
     case 'brute': {
@@ -447,15 +469,15 @@ function trollAI(m, dt, t){
           m.arms.L.rotation.z=0.35*raise; m.arms.R.rotation.z=-0.35*raise;   // mindkét ököl fel, széttartva
           m.torso.rotation.x=(T.postureLean||0)-0.25*raise; }
       }
-      else meleeAttack('bruteSlam',1.5,()=>{ m.atkCd=2.2; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1));
-        knockPlayer(dx/d,dz/d,3.2);
+      else meleeAttack('bruteSlam',1.5,miss=>{ m.atkCd=2.2; if(!miss){ hurtFoe(); if(!decoy) knockPlayer(dx/d,dz/d,3.2); }
         shake=Math.max(shake,0.5); gore.burst(p.x,p.y+m.bodyCY*0.5,p.z,10,0x6f7a72,4,0.3); });
       break;
     }
     case 'shaman': {
       if(coopIsRemote(m)) break;   // co-op: a szerver vezérli a sámánt (a nyaláb/lövedék FX a monster_fx-ből)
       // pozicionálás: közel hátrál, távol közelít a varázs-sávba
-      if(d<5.0){ moveToward(-0.8); walkAnim(); }
+      if(goal){ moveToward(1); walkAnim(); }   // fedezékbe húzódik, illetve onnan kilép lőni
+      else if(d<5.0){ moveToward(-0.8); walkAnim(); }
       else if(d>T.castRange+2){ moveToward(0.7); walkAnim(); }
       else if(!coop && !tactics.clear){ moveToward(0.65); walkAnim(); }
       else { m.arms.L.rotation.x=0.5+Math.sin(t*2)*0.15; m.arms.R.rotation.x=0.5+Math.cos(t*2)*0.15;
@@ -480,7 +502,8 @@ function trollAI(m, dt, t){
       break;
     }
     case 'spitter': {
-      if(d<T.bandMin){ moveToward(-0.9); walkAnim(); }
+      if(goal){ moveToward(1); walkAnim(); }
+      else if(d<T.bandMin){ moveToward(-0.9); walkAnim(); }
       else if(d>T.bandMax){ moveToward(0.8); walkAnim(); }
       else if(!coop && (!tactics.clear || m.rangedTimer>SHOT_WIND)){ moveToward(tactics.clear?0.32:0.58); walkAnim(); }
       else { m.arms.L.rotation.x=0.3; m.arms.R.rotation.x=0.3;
@@ -503,20 +526,20 @@ function trollAI(m, dt, t){
           m.head.rotation.x=m.head.rotation.x-0.12*raise;                    // felnéz az ütéshez
         }
       }
-      else meleeAttack('gruntSmash',1.05,()=>{ m.atkCd=1.1; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }, true);
+      else meleeAttack('gruntSmash',1.05,miss=>{ m.atkCd=1.1; if(!miss) hurtFoe(); }, true);
       break;
     }
     case 'shard': {
       if(far(1.8) && m.atkPhase<=0){ moveToward(1.0); walkAnim();
         const raise=raiseAmt(1.8);
         if(raise>0){ m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.6,raise); m.torso.rotation.z=0.12*raise; } }   // hátrahúzott döfő-kéz
-      else meleeAttack('shardJab',0.30,()=>{ m.atkCd=0.8; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); });
+      else meleeAttack('shardJab',0.30,miss=>{ m.atkCd=0.8; if(!miss) hurtFoe(); });
       break;
     }
     case 'wisp': {   // távolról jég-lövedék, közelről harap; aura-szorzók
       const near=!far(2.2), fire=shotClock(m,dt,!near && tactics.clear && d>=T.bandMin-1 && d<=T.bandMax+3,T.rangedCd*rand(0.85,1.15));
-      if(near){ meleeAttack('wispBite',0.45,()=>{ m.atkCd=0.9; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }); }
-      else { if(d>T.bandMax){ moveToward(0.9*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); } else if(d<T.bandMin){ moveToward(-0.7); } else if(!coop && !tactics.clear) moveToward(0.6); walkAnim();   // takarásban oldalra kerül, amíg rá nem lát
+      if(near){ meleeAttack('wispBite',0.45,miss=>{ m.atkCd=0.9; if(!miss) hurtFoe(); }); }
+      else { if(goal){ moveToward(1); } else if(d>T.bandMax){ moveToward(0.9*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); } else if(d<T.bandMin){ moveToward(-0.7); } else if(!coop && !tactics.clear) moveToward(0.6); walkAnim();   // takarásban oldalra kerül, amíg rá nem lát
         { const raise=raiseAmt(2.2); if(raise>0){ m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-0.35,raise); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.35,raise); m.head.rotation.x=lerp(m.head.rotation.x,-0.25*raise,0.5); } }   // hátrahúzódzó harapás-felvezetés
         if(fire) m._shot=1; }
       break; }
@@ -527,7 +550,7 @@ function trollAI(m, dt, t){
         if(raise>0){ m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-1.95,raise); m.arms.R.rotation.z=-0.5*raise;
           m.torso.rotation.x=(T.postureLean||0)-0.22*raise; }
       }
-      else meleeAttack('gruntSmash',1.0,()=>{ m.atkCd=1.3; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }, true);
+      else meleeAttack('gruntSmash',1.0,miss=>{ m.atkCd=1.3; if(!miss) hurtFoe(); }, true);
     }
   }
 }

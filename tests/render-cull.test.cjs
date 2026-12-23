@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const THREE = require('three');
 const { between, game } = require('./source.cjs');
+const SHARED = require('../src/shared/config.js');
 
 const ctx = () => {
   const c = vm.createContext({ THREE, Math, console, Float32Array, Int32Array, Uint16Array, Uint32Array });
@@ -68,7 +69,7 @@ test('without room for a shorter list the troll simply keeps its full one', () =
 });
 
 test('the CPU never drops a grass tuft that the grass shader would draw', () => {
-  const L = vm.createContext({ Math, Uint8Array, Float32Array, SPLAT_U: { uSplat: {} }, CAVE_FOOT: [0.5, 1.4, 2.3, 3.2, 4.1, 5.0, 5.9].map(ang => ({ ang })), CAVE_FRONT_R: 49.5, GROUND_Y: 0, performance: { now: () => 0 },
+  const L = vm.createContext({ SHARED, Math, Uint8Array, Float32Array, SPLAT_U: { uSplat: {} }, CAVE_FOOT: [0.5, 1.4, 2.3, 3.2, 4.1, 5.0, 5.9].map(ang => ({ ang })), CAVE_FRONT_R: 49.5, GROUND_Y: 0, performance: { now: () => 0 },
     THREE: { DataTexture: class { constructor(d) { this.data = d; } }, RGBAFormat: 0, LinearFilter: 0, ClampToEdgeWrapping: 0 }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, t) => a + (b - a) * t });
   vm.runInContext(between('const LEVEL=(function(){', '\n})();\n') + '\n})();\n' + between('function densMap(', 'function addGrass(') + '\nglobalThis.LEVEL=LEVEL; globalThis.dens=densMap();', L);
   assert.match(game, /gS=step\(h1,sm\.b\*\(0\.42\+0\.95\*cl\)\)/, 'the shader formula this test mirrors');

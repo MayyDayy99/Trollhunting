@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { between } = require('./source.cjs');
+const SHARED = require('../src/shared/config.js');
 
 class Vec {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
@@ -19,10 +20,10 @@ const FPS = [20, 60, 144];
 function level(extra = {}) {
   const angs = [0.5, 1.4, 2.3, 3.2, 4.1, 5.0, 5.9];
   const ctx = vm.createContext({
-    Math, Uint8Array, performance: { now: () => 0 },
+    SHARED, Math, Uint8Array, performance: { now: () => 0 },
     THREE: { Vector3: Vec, Color, Mesh, DataTexture, RGBAFormat: 0, LinearFilter: 0, ClampToEdgeWrapping: 0 },
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, t) => a + (b - a) * t, rand: (a, b) => a + (b - a) * Math.random(), pick: a => a[(Math.random() * a.length) | 0],
-    GROUND_Y: 0, LOG_L: 3.3, LOG_Y: 4.62, LOG_UP: 1.22, CAVE_FRONT_R: 49.5, CAVE_FOOT: angs.map(ang => ({ ang })), SPLAT_U: { uSplat: {} },
+    GROUND_Y: 0, LOG_L: SHARED.TRAPS.log.len, LOG_Y: SHARED.TRAPS.log.y, LOG_UP: SHARED.TRAPS.log.up, CAVE_FRONT_R: 49.5, CAVE_FOOT: angs.map(ang => ({ ang })), SPLAT_U: { uSplat: {} },
     CAVES: angs.map(ang => ({ ang, x: Math.cos(ang) * 52.5, z: Math.sin(ang) * 52.5 })),
     I18N: { hu: {}, en: {} }, tr: k => ({ 'lvl.got': {}, 'lvl.hint': {} }[k] || k), RUNM: { scoreMul: 1 }, STATS: {}, KNOCK: { t: 0 }, FOV_BASE: 74, FRENZY_T: 9, envRock: {},
     CARN: { packQ: [], frenzy: 0, blood: 0 }, GHAND: { knocked: new Set() }, monsters: [], zones: [], flammables: [], keys: {}, mobileJump: false, padJump: false,
@@ -167,4 +168,22 @@ test('camping up high draws rocks, and in co-op the map traps stay silent', () =
   c.player.feet = 0; c.run(4); assert.ok(c.LTAC.deckT < 1e-6); m._thr = 0; assert.equal(c.LTAC.siege(m, 1 / 60, 10), false);
   c.coop = true; c.run(0.1); assert.ok(c.TAC_T.every(q => !q.on)); c.LTAC.burst(c.LTAC.pods[0], 'fire'); c.LTAC.release(c.LTAC.logs[0]); assert.equal(c.LTAC.ignite(c.LTAC.tars[0]), false); assert.equal(c.zones.length, 0); assert.equal(c.LTAC.logs[0].st, 'armed'); assert.equal(c.LTAC.slow, 1);
   c.run(40, 10); assert.equal(c.LTAC.shr.act, null); for (let i = 0; i < 7; i++) assert.equal(c.LTAC.hot(i), 0);
+});
+
+test('the painted stream of the game and the formula the server uses are the same water', () => {
+  const { LEVEL } = level(); let wet = 0, off = 0, worst = 0;
+  for (let x = -60; x <= 60; x += 0.25) for (let z = -60; z <= 60; z += 0.25) {
+    const cx = Math.floor(x * 4) / 4 + 0.125, cz = Math.floor(z * 4) / 4 + 0.125, a = LEVEL.water(cx, cz), b = SHARED.inWater(cx, cz);   // the middle of a texel
+    if (a) wet++; if (a !== b) { off++; worst = Math.max(worst, Math.abs(SHARED.shoreDist(cx, cz))); }
+  }
+  assert.ok(wet > 3000, `${wet} wet points`); assert.ok(off < 15 && worst < 0.02, `${off} points differ, up to ${worst.toFixed(3)} m from the shore`);
+  const q = SHARED.nearestWater(-10, -2, 14); assert.ok(q && SHARED.inWater(q.x, q.z)); assert.equal(SHARED.nearestWater(0, 45, 8), null);
+});
+
+test('the server knows where the knots of the log traps hang', () => {
+  SHARED.MAP.logs.forEach((q, i) => {   // the rope runs from the raised log to the stake beside the path
+    const L = SHARED.TRAPS.log, ry = Math.atan2(q.ux, q.uz), side = i % 2 ? -1 : 1, lz = L.len * Math.sin(L.up), ly = L.y - L.len * Math.cos(L.up);
+    const A = [side * 0.75, ly - 0.38, lz + 0.05], B = [side * 1.95, 0.55, lz + 1.5], K = A.map((v, k) => v + (B[k] - v) * 0.36), c = Math.cos(ry), s = Math.sin(ry), n = SHARED.logKnot(q, i);
+    for (const [a, b] of [[n.x, q.x + K[0] * c + K[2] * s], [n.y, K[1]], [n.z, q.z - K[0] * s + K[2] * c]]) assert.ok(Math.abs(a - b) < 1e-9);
+  });
 });

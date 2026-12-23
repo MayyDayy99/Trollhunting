@@ -118,6 +118,13 @@ const AUD=(function(){
       const t=ctx.currentTime; tone(90,t,0.4,'sawtooth',0.12,60); },   // gyakran hívják: max 2 egyszerre + 0,3 s szünet
     die(){ if(!ok())return; if(play('die',0.5,{vary:true})) return; const t=ctx.currentTime; tone(260,t,0.5,'sawtooth',0.22,40); nz(t,0.4,0.16,'lowpass',700,0.6); },
     // MÉSZÁRLÁS: nedves cuppanás + reccsenés, emelkedő többszörös-ölés harsona, VÉRSZOMJ-dobbanás (szintetizált)
+    // TROLL-ÉSZ hangjai (26-troll-wits.js); v: hangerő a távolságból
+    clang(ice,v,big){ if(!ok())return; const t=ctx.currentTime; if(lastT._cl!=null && t-lastT._cl<0.05) return; lastT._cl=t; if(ice){ [2350,3120,4180].forEach((f,i)=>tone(f*(0.94+Math.random()*0.12),t+i*0.012,big?0.34:0.16,'sine',(big?0.10:0.07)*v,f*0.7)); nz(t,big?0.38:0.10,(big?0.26:0.12)*v,'highpass',big?2200:3600,1.1); if(big) nz(t+0.05,0.5,0.14*v,'bandpass',5200,2.5); }
+      else { tone(420,t,0.12,'square',0.05*v,250); tone(780,t,0.22,'triangle',0.10*v,560); nz(t,0.09,0.16*v,'bandpass',1500,1.6); } },
+    crackle(v){ if(!ok()||v<0.05)return; const t=ctx.currentTime; for(let i=0;i<5;i++) nz(t+i*0.034+Math.random()*0.02,0.03,(0.10+Math.random()*0.10)*v,'highpass',2600+Math.random()*2400,0.9); },
+    hiss(v){ if(!ok()||v<0.05)return; const t=ctx.currentTime; nz(t,0.42,0.13*v,'bandpass',5200,1.4); nz(t+0.03,0.34,0.07*v,'highpass',7000,0.8); },
+    squeal(v){ if(!ok()||v<0.08)return; if(play('growl',0.30*v,{rate:1.65+Math.random()*0.3,max:3,cd:0.12})) return; tone(420,ctx.currentTime,0.35,'sawtooth',0.06*v,760); },
+    roar(v,rate){ if(!ok()||v<0.05)return; const t=ctx.currentTime; if(!play('growl',0.75*v,{rate:0.62*(rate||1),max:3})) tone(70,t,0.8,'sawtooth',0.2*v,46); rough(96*(rate||1),t,0.8,0.10*v,420,23); nz(t,0.7,0.10*v,'lowpass',340,0.8); },
     squelch(k){ if(!ok())return; const t=ctx.currentTime; if(lastT._sq!=null && t-lastT._sq<0.045) return; lastT._sq=t; k=Math.min(1.2,k||0.5); nz(t,0.16+0.12*k,0.20*k,'lowpass',420+Math.random()*260,3.2); nz(t+0.03,0.10,0.13*k,'bandpass',900+Math.random()*500,2.4); tone(92,t,0.20,'sine',0.26*k,38);
       for(let i=0;i<3;i++) nz(t+0.05+Math.random()*0.16,0.05,0.07*k,'bandpass',500+Math.random()*900,5); if(k>0.7) nz(t+0.01,0.05,0.18*k,'highpass',1700,0.9); },
     multi(n){ if(!ok())return; const t=ctx.currentTime, f=110*Math.pow(1.122,Math.min(9,n)); tone(f,t,0.42,'sawtooth',0.13,f*0.98); tone(f*1.5,t,0.36,'sawtooth',0.09,f*1.48); tone(f*2,t+0.05,0.30,'triangle',0.12,f*2); nz(t,0.10,0.14,'lowpass',300,0.8); tone(58,t,0.30,'sine',0.30,34); },

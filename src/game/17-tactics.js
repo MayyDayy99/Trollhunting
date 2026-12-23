@@ -24,7 +24,7 @@ function tacNow(){ return performance.now()*0.001; }
 function chainLive(){ return CHAIN.n>0 && tacNow()-CHAIN.t<TAC_CHAIN_WIN; }
 function chainMulOf(n){ return n>=4?2:n===3?1.5:n===2?1.25:1; }
 // a hullám SIMA trolljának alap-életereje (a spawn-görbe véletlen nélkül) — a kataklizma ehhez méri magát
-function waveBaseHp(n){ return 24+n*8+Math.max(0,n-5)*3+6*Math.max(0,n-20)+0.35*Math.pow(Math.max(0,n-25),2); }
+function waveBaseHp(n){ return SHARED.waveHp(n); }   // közös a szerverrel (src/shared/config.js)
 /* Egy reakció elsülésekor hívja az elementMechanic (SP). Visszaadja a reakció sebzés-szorzóját, közben
    lépteti a láncot, tölti a kataklizmát, számolja az ómen-feladatot és — ha ez a páncél kulcsa — áttöri a páncélt. */
 function tacticReaction(rid, el, m){

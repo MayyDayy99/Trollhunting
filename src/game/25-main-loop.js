@@ -203,7 +203,7 @@ function update(dt,t){
     // szörny-találat: a becsapódás a testfelszín alatt van egy kicsivel (ott marad a beleállt nyíl)
     const hit=H.kind==='troll'?H.m:null, head=H.head, dmgMul=H.mul;
     if(hit) a.g.position.addScaledVector(a.vel, Math.min(0.24,(head?hit.headR:hit.bodyR)*0.4)/(a.vel.length()||1));
-    if(hit){ let dmg=a.dmg*dmgMul;
+    if(hit){ let dmg=a.dmg*dmgMul, _blk=1;
       // TROLLGEN: a nyíl BELEÁLL a trollba (a legközelebbi csonthoz kötve, vele mozog a halálig). Vizuál-only -> SP és co-op egyaránt.
       if(hit.gen && window.TrollGen && (hit.gen.stuckArrows||[]).length<8){ try{ TrollGen.stickArrow(hit.gen, a.g.position, a.vel, a.el); }catch(_e){} }
       if(head) hit._dnHead=true;
@@ -213,9 +213,10 @@ function update(dt,t){
       else if(_absorbed){   // SP elnyelés: kis heal + tell, NINCS sebzés / reakció / státusz
         const _heal=Math.min(dmg*0.20, (hit.maxHp||hit.hp)-hit.hp); if(_heal>0) hit.hp=Math.min(hit.maxHp||hit.hp, hit.hp+_heal);
         hit.hurtFlash=0; absorbTell(hit, a.el); }
-      else { const wasStatus=hit.statusEl; const _rz=(hit.resist&&hit.resist[a.el])?hit.resist[a.el]:1; const _dmg=dmg*(hit.frozenSolid>0?1.5:1)*_rz*(hit.elite?RUNM.eliteMul:1)*bossDamageMultiplier(hit); hit.hp-=_dmg; hit.hurtFlash=(_rz>1.3?0.3:0.15);   // törékeny ×1.5 + per-troll resist
+      else { const wasStatus=hit.statusEl; const _rz=(hit.resist&&hit.resist[a.el])?hit.resist[a.el]:1; let _dmg=dmg*(hit.frozenSolid>0?1.5:1)*_rz*(hit.elite?RUNM.eliteMul:1)*bossDamageMultiplier(hit);
+        _blk=WITS.block(hit,{head,el:a.el,dmg:_dmg/(hit.maxHp||1),x:hit.g.position.x-a.vel.x,z:hit.g.position.z-a.vel.z}); _dmg*=_blk; hit.hp-=_dmg;   // jégpajzs / fej elé kapott kar hit.hurtFlash=(_rz>1.3?0.3:0.15);   // törékeny ×1.5 + per-troll resist
         if(_rz<0.6){ const _q=a.g.position; for(let i=0;i<4;i++) RP.spawn(_q.x,_q.y,_q.z,rand(-1,1),rand(0,1.5),rand(-1,1),0x8a8f99,0.3,0.02,0.3,1,1); }   // ELLENÁLL: szürke sercegés (rossz elem)
-        const _skip=elementMechanic(a.g.position, a.el, hit, dmg, head, wasStatus, a.charge, a.resonant); if(!_skip) applyStatus(hit, a.el, a.charge); if(head) gainUlt(2); }   // ELEM-REACT: reakció/alap + rezonancia; fejlövés tölti a VIHAR-t
+        const _skip=_blk<0.4||elementMechanic(a.g.position, a.el, hit, dmg, head, wasStatus, a.charge, a.resonant); if(!_skip) applyStatus(hit, a.el, a.charge); if(head) gainUlt(2); }   // ELEM-REACT: reakció/alap + rezonancia; fejlövés tölti a VIHAR-t
       const hp=a.g.position;
       if(!_absorbed){ elementalImpact(hp, a.el, head);   // ELEM: becsapódás-burst (absorbnál KIHAGYVA -> az absorbTell hordozza a "rossz elem" olvasatot)
         const vl=a.vel.length()||1, ix=a.vel.x/vl, iy=a.vel.y/vl, iz=a.vel.z/vl;   // a találat iránya: visszafröccsenő moha-/bőrszilánkok + irányított megrándulás
@@ -248,6 +249,7 @@ function update(dt,t){
 
   /* --- szörnyek --- */
   if(running){ updateSpells(dt); updateBossHazards(dt); samplePlayerVelocity(dt); updateTactics(dt,t); }   // ELEM-TAKTIKA: jégfal, kataklizma, páncél, jelek, HUD
+  WITS.update(dt);     // TROLL-ÉSZ: ki kire megy, mikor üt, hová bújik (26-troll-wits.js)
   LTAC.update(dt,t);   // PÁLYA-TAKTIKA: spóragömb, rönkcsapda, szurok, rúnakő, ugrógomba, drótkötél, kőhajítás
   if(running) applyWispAuras();   // LIDÉRC-aura frissítése a monster-loop ELŐTT (hogy a trollAI friss buffot lásson)
   aliveCount=0;
@@ -360,6 +362,7 @@ function update(dt,t){
   if(running) separateMonsters(dt);   // troll-vs-troll szétválás (a torlódás/beszorulás ellen)
   if(running) updateGravHand(dt);   // GRAVITÁCIÓS KÉZ: lebegtetés / döngölés / ellökés a mozgás UTÁN (az AI ne írja felül a magasságot)
   for(const m of monsters) if(m.gen && m.gen.chain) tickFlail(m,dt);   // láncos buzogány: a golyó ingája a kész póz után
+  WITS.draw(dt);   // jégpajzsok a kész pózhoz
 
   /* --- hullám-vezérlés --- */
   if(running && !coopShouldSuppressLocalSpawner()){

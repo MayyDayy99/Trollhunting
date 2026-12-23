@@ -451,6 +451,7 @@ function applyI18n(){
   if(pages[1]) pages[1].innerHTML=tr('menu.elements')+(!coop?'<div class="mtip">'+tr('combat.hint')+'</div>':'');
   if(pages[2]) pages[2].innerHTML=tr('menu.tactics')+'<div class="mtip">'+tr('ui.tipPerfect')+'</div>';
   if(pages[3]) pages[3].innerHTML=tr('lvl.page');
+  if(pages[4]) pages[4].innerHTML=tr('wit.page');
   { const g2=pages[0]&&pages[0].querySelector('.mgrid2'); if(g2) g2.insertAdjacentHTML('beforeend',tr('ui.extraKeys')); }
   document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent=tr(e.dataset.i18n); });
   dashLabel(); setText('#mobileDash', tr('ui.mobDash')); setText('#mobileMove .runhint', tr('ui.runHint')); setText('#bossbar .bn', tr('ui.boss'));

@@ -6,7 +6,7 @@ function resetGame(){
   stepPhase=0; stepWeight=0; bowLag.yaw=bowLag.pitch=bowLag.x=bowLag.y=bowLag.sprint=bowLag.air=bowLag.swap=0; sprintNow=false;
   equippedBow='starter'; ownedBows.clear(); ownedBows.add('starter'); if(!coop) dressBow('starter');
   spellCd=0; spellKick=0; spellEvents.length=0; for(const q of spellFx) q.on=false;
-  resetTactics(); LTAC.reset(); resetGravHand(); _poisonQ.length=0;   // ELEM-TAKTIKA: lánc, kataklizma-töltés, ómen, jégfalak, jelek nullára
+  resetTactics(); LTAC.reset(); WITS.reset(); resetGravHand(); _poisonQ.length=0;   // ELEM-TAKTIKA: lánc, kataklizma-töltés, ómen, jégfalak, jelek nullára
   clearZones(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();   // előző futam zónái + minden élő effekt (láng, matrica, örvény, jelző, flipbook) nullára
   if(typeof BOW_SKINS!=='undefined') BOW_SKINS.sigil.g.visible=false;
   clearBossHazards(); KNOCK.t=0; playerMotion.x=0; playerMotion.z=0; playerMotion.ready=false;
@@ -143,6 +143,6 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ RCULL, TROLL_LODS, trollLodBui
   SHOTS, shotR, sweepSolids, SWEEP, sightBlocked, slidePlayer, movePlayerY, ceilingAt, keys, groundAt, resolveMove, clampToBoundary, pushMob, fireArrow, ebombs, wbolts, abolts, beamTube, coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
   setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
   get bloomOn(){return bloomOn}, get dynScale(){return dynScale}, set dynScale(v){ dynScale=v; syncRenderSize(); }, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
-  ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS, LEVEL, TPROPS, LTAC, TAC_T,
+  ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS, LEVEL, TPROPS, LTAC, TAC_T, WITS,
   get wave(){return wave}, get score(){return score}, get worldBatch(){return worldBatchInfo} };
 
