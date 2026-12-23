@@ -1,4 +1,5 @@
 /* ===================== Játékos / FPS kamera ===================== */
+worldSeed(4);
 const player={ pos:new THREE.Vector3(0,1.7,0), yaw:0, pitch:0, hp:100, maxHp:100, alive:true, vy:0, feet:0, onGround:true, jumpReady:true, witherT:0 };   // witherT: sámán-nyaláb gyengítés (sebzés/újratöltés rontás)
 camera.rotation.order='YXZ';
 function applyCamera(){
@@ -284,5 +285,4 @@ CAVES.forEach(buildCave);
 for(const b of braziers) contactBlob(b.x,b.z,1.3);
 buildContactBlobs();
 _treeCastRef=treeCasters; syncTreeShadows();
-
-
+worldSeed(0);   // a világ kész: innentől co-opban is valódi a véletlen

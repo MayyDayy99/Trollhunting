@@ -235,6 +235,7 @@ function animateDeathJoints(m,k){
   });
 }
 const ATK_HITFRAC = { gruntSmash:0.55, scoutClaw:0.30, bruteSlam:0.50, shardJab:0.45, wispBite:0.45 };
+const ATK_WIND = { gruntSmash:0.40, scoutClaw:0.08, bruteSlam:0.40, shardJab:0.15, wispBite:0.20 };   // a felhúzás hossza: a közeledve már felemelt fegyver ennyit kihagy
 const ATK = {
   gruntSmash(m,u,lunge){   // bunkó-csapás fentről
     if(u<0.40){ const w=easeInOut(remap(u,0,0.40)); m.arms.R.rotation.x=lerp(0.5,-1.75,w); m.arms.R.rotation.z=lerp(0,-0.3,w); m.arms.L.rotation.x=lerp(0.5,-0.55,w); m.torso.rotation.x=lerp(0,-0.36,w); m.head.rotation.x=lerp(0,-0.24,w); m.g.scale.y=m.scale*lerp(1,0.95,w); if(m._club) m._club.rotation.x=lerp(-0.35,1.55,w); lunge(-0.18*w); }
@@ -329,6 +330,23 @@ const KNOCK={x:0,z:0,t:0}, KNOCK_T=0.25;
 function knockPlayer(nx,nz,dist){ KNOCK.x=nx*dist; KNOCK.z=nz*dist; KNOCK.t=KNOCK_T; }
 function tickKnock(dt){ if(KNOCK.t<=0) return; const a=KNOCK.t/KNOCK_T; KNOCK.t=Math.max(0,KNOCK.t-dt); const b=KNOCK.t/KNOCK_T, k=a*a-b*b;   // lassuló: a megtett út 1-(t/T)^2
   slidePlayer(KNOCK.x*k, KNOCK.z*k); }
+// a viselkedéstől független, állandó mozgás és fény (co-opban a 29-coop.js is ezt hívja)
+function trollAmbient(m,dt,t){ const id=m.typeId;
+  if(m.eliteAura) m.eliteAura.material.opacity=0.42+0.25*Math.abs(Math.sin(t*3));
+  if(id==='wisp'){ m.hoverPh=(m.hoverPh||0)+dt*2.0; m.g.position.y=GROUND_Y+(m.gy||0)+0.55+Math.sin(m.hoverPh)*0.18;   // LIDÉRC: lebeg a talaj fölött (nem jár) -> félreismerhetetlen szellem
+    if(m.elAura) m.elAura.material.opacity=0.45+Math.abs(Math.sin(t*2.5))*0.25; }
+  if(id==='shaman'){ const pulse=0.6+Math.abs(Math.sin(t*3))*0.6;
+    if(m.staffCrystal) staffGlow(m,1.0+pulse);
+    if(m.auraPulse>0) m.auraPulse=Math.max(0,m.auraPulse-dt*2);
+    if(m.aura) m.aura.material.opacity=0.3+pulse*0.18+(m.auraPulse||0)*0.5; } }
+// a csapás becsapódása ott, ahová a fegyver feje tényleg lecsap (találattól függetlenül: a földet / levegőt éri); (ux,uz) a célpont iránya, d a távolsága
+function strikeFX(m,kind,ux,uz,d){ const p=m.g.position, reach=Math.min(d,(kind==='bruteSlam'?1.9:kind==='gruntSmash'?1.45:1.1)*m.scale), ix=p.x+ux*reach, iz=p.z+uz*reach;
+  if(kind==='gruntSmash'||kind==='bruteSlam'){ const big=(kind==='bruteSlam');
+    EFX.ring(ix,GROUND_Y+0.05,iz,big?0xd8c8a8:0xbfcab0,0.30,(big?2.8:1.7)*m.scale,0.35,0.55);
+    for(let i=0;i<(big?10:6);i++) RP.spawn(ix+rand(-0.3,0.3),GROUND_Y+0.1,iz+rand(-0.3,0.3), rand(-1.5,1.5),rand(0.5,2.2),rand(-1.5,1.5), pick([0x8a795c,0xa89a78,0x6f7a5a]), rand(0.4,0.7),0.05, rand(0.3,0.6), 4,1);
+    if(big) SMK.spawn(ix,GROUND_Y+0.2,iz,0,0.8,0,0x3a3428,0.5,1.6,0.8,-0.5,1,0.4);
+  } else if(kind==='scoutClaw'||kind==='shardJab') sparks.burst(ix,p.y+1.2*m.scale,iz,6,0xd8e0c8,4,0.3);
+  else if(kind==='wispBite') sparks.burst(ix,p.y+1.2*m.scale,iz,8,0x9fe3ff,4,0.35); }
 function trollAI(m, dt, t){
   if(!(running && player.alive)) return;
   const T=m.type, p=m.g.position;
@@ -344,13 +362,7 @@ function trollAI(m, dt, t){
   const turn=aimYaw-m.g.rotation.y;
   if(m.frozenSolid<=0 && m.rooted<=0) m.g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*12));
   { let ly=playerYaw-m.g.rotation.y; m._lookYaw=Math.atan2(Math.sin(ly),Math.cos(ly)); }
-  if(m.eliteAura) m.eliteAura.material.opacity=0.42+0.25*Math.abs(Math.sin(t*3));
-  if(T.id==='wisp'){ m.hoverPh=(m.hoverPh||0)+dt*2.0; p.y=GROUND_Y+(m.gy||0)+0.55+Math.sin(m.hoverPh)*0.18;   // LIDÉRC: lebeg a talaj fölött (nem jár) -> félreismerhetetlen szellem
-    if(m.elAura) m.elAura.material.opacity=0.45+Math.abs(Math.sin(t*2.5))*0.25; }
-  if(T.id==='shaman'){ const pulse=0.6+Math.abs(Math.sin(t*3))*0.6;
-    if(m.staffCrystal) staffGlow(m,1.0+pulse);
-    if(m.auraPulse>0) m.auraPulse=Math.max(0,m.auraPulse-dt*2);
-    if(m.aura) m.aura.material.opacity=0.3+pulse*0.18+(m.auraPulse||0)*0.5; }
+  trollAmbient(m,dt,t);
   if(m.rooted>0 || m.frozenSolid>0){ if(m.rooted>0) m.rooted-=dt; m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,0.5,0.1);
     if(m.atkPhase>0){ m.atkPhase=0; m.atkKind=null; m.atkHit=false; if(m.lungeBase){ p.x=m.lungeBase.x; p.z=m.lungeBase.z; m.lungeBase=null; } m.torso.rotation.set(0,0,0); m.head.rotation.x=0; m.g.scale.set(m.scale,m.scale,m.scale); }   // bénítás lengés közben -> tiszta alapra
     return; }   // bénítás VAGY teljes fagy = mozdulatlan (frozenSolid-et a tickStatus csökkenti)
@@ -382,7 +394,7 @@ function trollAI(m, dt, t){
         p.x+=tx*step*1.4; p.z+=tz*step*1.4; _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z; } }
     else { m._stuckT=0; m._stuckSide=0; } };
   const startAtk=(dur,kind)=>{ if(m.atkPhase>0) return; m.atkPhase=0.0001;
-    const wf={gruntSmash:0.40,bruteSlam:0.40,scoutClaw:0.08,shardJab:0.15,wispBite:0.20}[kind]||0;   // ha már közeledés közben FELEMELTE a fegyvert, a windup-fázis arányosan kimarad -> odaérve azonnal lesújt
+    const wf=ATK_WIND[kind]||0;   // ha már közeledés közben FELEMELTE a fegyvert, a windup-fázis arányosan kimarad -> odaérve azonnal lesújt
     m.atkT=dur*wf*Math.min(1,m._preRaise||0);
     m.atkDur=dur; m.atkHit=false; m.atkKind=kind; m.lungeBase={x:p.x,z:p.z}; };
   const lunge=(amt)=>{ if(!m.lungeBase) return; const _pm=pushMob(m.lungeBase.x+(dx/d)*amt, m.lungeBase.z+(dz/d)*amt, (m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z; };   // pushMob: a lunge ne toljon fába/kőbe
@@ -397,14 +409,7 @@ function trollAI(m, dt, t){
     m.atkT+=dt; const u=Math.min(1,m.atkT/m.atkDur); m.atkPhase=u;
     const fn=ATK[kind]; if(fn) fn(m,u,lunge);
     if(!m.atkHit && u>=(ATK_HITFRAC[kind]||0.5)){ m.atkHit=true;
-      // BECSAPÓDÁS-EFFEKT az ütés pillanatában (találattól függetlenül — a csapás a földet/levegőt éri)
-      { const reach=Math.min(d,(kind==='bruteSlam'?1.9:kind==='gruntSmash'?1.45:1.1)*m.scale), ix=p.x+(dx/d)*reach, iz=p.z+(dz/d)*reach;   // ott, ahová a fegyver feje tényleg lecsap
-        if(kind==='gruntSmash'||kind==='bruteSlam'){ const big=(kind==='bruteSlam');
-          EFX.ring(ix,GROUND_Y+0.05,iz,big?0xd8c8a8:0xbfcab0,0.30,(big?2.8:1.7)*m.scale,0.35,0.55);
-          for(let i2=0;i2<(big?10:6);i2++) RP.spawn(ix+rand(-0.3,0.3),GROUND_Y+0.1,iz+rand(-0.3,0.3), rand(-1.5,1.5),rand(0.5,2.2),rand(-1.5,1.5), pick([0x8a795c,0xa89a78,0x6f7a5a]), rand(0.4,0.7),0.05, rand(0.3,0.6), 4,1);
-          if(big){ SMK.spawn(ix,GROUND_Y+0.2,iz,0,0.8,0,0x3a3428,0.5,1.6,0.8,-0.5,1,0.4); }
-        } else if(kind==='scoutClaw'||kind==='shardJab'){ sparks.burst(ix,p.y+1.2*m.scale,iz,6,0xd8e0c8,4,0.3); }
-        else if(kind==='wispBite'){ sparks.burst(ix,p.y+1.2*m.scale,iz,8,0x9fe3ff,4,0.35); } }
+      strikeFX(m,kind,dx/d,dz/d,d);
       if(player.pos.y-1.7 < p.y+1.9*m.scale){ onHit(); } else { m.atkCd=0.4; endAtk(); return; } }   // függőleges hatótáv-kapu megtartva
     if(u>=1) endAtk();
   };

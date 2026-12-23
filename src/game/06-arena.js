@@ -1,4 +1,5 @@
 /* ===================== Aréna / díszlet ===================== */
+worldSeed(1);
 applyStylized(groundMat,'ground');
 /* fekvő korong az origó körül: a legyező közepe NEM a (0,0) pont. Oda születik a játékos, és ott a középső csúcs pontosan a kamera síkjába esne (w=0):
    ezt a szoftveres megjelenítő elszámolja (a talaj helyén zöld csíkos fal állt az első mozdulatig). */

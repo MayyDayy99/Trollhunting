@@ -6,6 +6,11 @@ const SPAWN_R = 58;       // a trollok a ködös fasor mögül jönnek (radar-ha
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp  = (a,b,t)=>a+(b-a)*t;
 const rand  = (a,b)=>a+Math.random()*(b-a);
+// CO-OP: minden játékosnál UGYANAZ a pálya épül fel. A fák és sziklák helye véletlen, ezért meghívós játékban a világ-építés alatt kötött magú
+// véletlen fut (szakaszonként új maggal, mert a díszek száma telefonon más); a worldSeed(0) adja vissza az igazit. Egyjátékosban nem csinál semmit.
+const COOP_MAP=/[?&]room=[^&]/.test(location.search), realRandom=Math.random;
+function worldSeed(n){ if(!COOP_MAP) return; let s=Math.imul(n,0x2545F491)>>>0;
+  Math.random=!n?realRandom:()=>{ s=(s+0x6D2B79F5)>>>0; let r=Math.imul(s^(s>>>15),1|s); r^=r+Math.imul(r^(r>>>7),61|r); return ((r^(r>>>14))>>>0)/4294967296; }; }
 const remap = (u,a,b)=>clamp((u-a)/(b-a),0,1);   // 0..1 a [a,b] szakaszon (easeInOut/easeOutBack/easeOutCubic már léteznek lentebb)
 const HAS_COARSE_POINTER = typeof matchMedia==='function' && matchMedia('(pointer: coarse)').matches;
 const HAS_FINE_POINTER = typeof matchMedia==='function' && matchMedia('(pointer: fine)').matches;

@@ -168,6 +168,9 @@ limits and their settings are in **[`mp-server/README.md`](mp-server/README.md)*
 
 > Co-op is **server-authoritative** (waves, monster sim, elemental status,
 > reactions, chains, scoring) and strictly **opt-in** via `?room=CODE`.
+> Every player of a room gets the same forest, and the server's trolls walk
+> around its trees, rocks and walls. **Redeploy the server together with the
+> game**: an older one still works, but its trolls ignore the obstacles.
 > Single-player behaves identically whether the server is running or not.
 
 ---
@@ -203,7 +206,7 @@ can always confirm you're playing the latest version.
 | `tests/` | Unit tests (game rules, physics, rendering, co-op server), build test, `e2e/` browser playthrough + performance probe. |
 | `ELEMENTAL-SPEC.md` | The elemental deepening design + implementation spec. |
 | `elemental-ingame.js` | Canonical elemental cinematic-FX reference (`makeRichPool`/`EFX`). |
-| `mp-server/server.js` | Node `ws` co-op server (server-authoritative waves + elemental sim). |
+| `mp-server/server.js`, `nav.js` | Node `ws` co-op server (server-authoritative waves, trolls + elemental sim) and how its trolls get around the map. |
 | `mp-server/public/` | `net-client.js` (co-op glue), `index.html` lobby; the built game is copied in by `npm run build:mp` / the Docker build. |
 | `mp-server/.env.example` | Template for `mp-server/.env` (`HOST_IP` for LAN invite links; the real `.env` is git-ignored). |
 

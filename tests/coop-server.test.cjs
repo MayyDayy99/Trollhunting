@@ -89,11 +89,69 @@ test('a flooding client is limited and then closed; the others keep playing', as
   assert.equal((await friend.wait('peer_left', m => m.t === 'peer_left')).id, wf.id);
   const spam = friend.of('chat').filter(m => m.text === 'spam').length, most = 400 + Math.ceil((Date.now() - t0) / 1000 * 80) + 1;
   assert.ok(spam > 0 && spam <= most, `the friend got ${spam} of 6000 spam messages (at most ${most} may pass)`);
-  assert.match(log(), /flood: closing Flood/);
+  await until('the line in the server log', () => /flood: closing Flood/.test(log()), 3000);   // it comes through a pipe, later than the socket closes
 
   const before = friend.of('state').length; await until('the game going on', () => friend.of('state').length >= before + 5, 3000);
   assert.equal(friend.closed, false);
   friend.ws.close();
+});
+
+// Joins alone, starts with this map and waits for the first troll. at(): where it is now; go(): the player stands there.
+async function duel(port, room, map) {
+  const c = connect(port, { room, name: room }), { id } = await c.wait('welcome', m => m.t === 'welcome');
+  c.send({ t: 'start', ...(map && { map }) });
+  const troll = (await c.wait('a troll', m => m.t === 'state' && m.monsters.length > 0)).monsters[0], last = () => c.of('state').at(-1);
+  return Object.assign(c, { id, troll, at: () => last().monsters.find(m => m.id === troll.id).pos, hp: () => last().players.find(p => p.id === id).hp,
+    fx: k => c.of('monster_fx').flatMap(m => m.fx).filter(e => e.k === k), go: (x, z, feet = 0) => c.send({ t: 'player_state', pos: { x, y: feet + 1.7, z }, yaw: 0, pitch: 0 }) });
+}
+
+test('a bite is announced, lands at the announced moment, and can be stepped out of (also with a client that sends no map)', async t => {
+  const { port } = await startServer(t), c = await duel(port, 'BITE');
+  let p = c.at(); c.go(p.x + 1.2, p.z);
+  const swing = await c.wait('a swing', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'swing')), t0 = Date.now(), { dur } = swing.fx.find(e => e.k === 'swing');
+  assert.equal(c.hp(), 100, 'nobody is hurt before the strike lands');
+  const hurt = (await c.wait('the hit', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'hurt'))).fx.find(e => e.k === 'hurt'), took = (Date.now() - t0) / 1000;
+  assert.ok(Math.abs(took - dur) < 0.2, `announced for ${dur} s, landed after ${took} s`);
+  assert.equal(hurt.p, c.id); assert.ok(Math.hypot(hurt.x - p.x, hurt.z - p.z) < 2, 'the hit comes from the troll');
+  await until('losing health', () => c.hp() < 100, 1000);
+
+  const swings = c.fx('swing').length; await until('the next swing', () => c.fx('swing').length > swings);
+  p = c.at(); c.go(p.x + 9, p.z); const hp = c.hp(), hits = c.fx('hurt').length; await sleep(800);
+  assert.deepEqual([c.hp(), c.fx('hurt').length], [hp, hits], 'stepped away in time: not hit');
+  c.ws.close();
+});
+
+test('with a map: no bite through a wall, none from under a deck; whoever camps up there gets rocks that can be dodged', async t => {
+  // thin walls right across the arena, 6 m apart, and one floor over everything (it only blocks the view from below)
+  const walls = Array.from({ length: 19 }, (_, i) => [-60, 60, i * 6 - 54.15, i * 6 - 53.85, 3]);
+  const { port } = await startServer(t), [a, b, g] = await Promise.all([duel(port, 'WALL', walls), duel(port, 'DECK', [[90, 90, 0.5, 3]]), duel(port, 'GUARD', [[90, 90, 0.5, 3]])]);
+  // in the third room every troll has its hands full (the client tells, it knows what they look like), and the player camps from the start
+  const full = new Set(); g.ws.addEventListener('message', () => { for (const m of g.of('state').at(-1).monsters) if (!full.has(m.id)) { full.add(m.id); g.send({ t: 'guard', id: m.id }); } });
+  const q = g.at(), campT0 = Date.now(); g.go(q.x - q.x / Math.hypot(q.x, q.z) * 9, q.z - q.z / Math.hypot(q.x, q.z) * 9, 4.1);
+
+  // the player always stands right opposite the troll, behind the nearest wall: close enough to bite, but it must not
+  const w = Math.round(a.at().z / 6) * 6, side = a.at().z < w ? 1 : -1; let close = 0;
+  for (const end = Date.now() + 3500; Date.now() < end; await sleep(40)) {
+    const p = a.at(); a.go(p.x, w + side * 0.6); if (Math.sign(p.z - w) !== -side) break;
+    if (Math.abs(p.z - w) + 0.6 < 2.1) close++;
+    assert.equal(a.fx('swing').length, 0, 'the troll bites through the wall');
+  }
+  assert.ok(close > 10, 'the troll did come close enough to bite');
+  { const p = a.at(); a.go(p.x + 1.2, p.z); } await until('a bite on the same side', () => a.fx('swing').length > 0, 3000);
+
+  // high above the troll: no bite; after a few seconds up there a rock comes, and it only hits who stays
+  const p = b.at(), up = () => b.go(p.x, p.z, 4.1); for (let i = 0; i < 30; i++) { up(); await sleep(50); }
+  assert.equal(b.fx('swing').length, 0, 'the troll bites from under the deck');
+  const u = Math.hypot(p.x, p.z), stay = [p.x - p.x / u * 9, p.z - p.z / u * 9, 4.1]; b.go(...stay);
+  const rock = (await b.wait('a rock', m => m.t === 'monster_fx' && m.fx.some(e => e.k === 'rock'), 14000)).fx.find(e => e.k === 'rock');
+  assert.ok(Math.hypot(rock.to.x - stay[0], rock.to.z - stay[1]) < 0.01 && Math.abs(rock.to.y - 4.1) < 1e-6, 'aimed at the feet of the player');
+  await until('the rock hitting the one who stays', () => b.fx('hurt').length === 1, rock.dur * 1000 + 600); const hp = b.hp();
+  await until('the next rock', () => b.fx('rock').length > 1, 12000); b.go(stay[0] + 2.5, stay[1], 4.1); await sleep(b.fx('rock').at(-1).dur * 1000 + 300);
+  assert.equal(b.fx('hurt').length, 1, 'the rock flew past the one who moved'); assert.ok(b.hp() >= hp - 0.01);
+
+  await sleep(Math.max(0, 9000 - (Date.now() - campT0)));
+  assert.deepEqual([g.fx('rock').length, g.fx('swing').length, g.hp()], [0, 0, 100], 'trolls with full hands wait below: no rocks');
+  for (const c of [a, b, g]) c.ws.close();
 });
 
 test('the server takes no more sockets than MAX_CLIENTS', async t => {

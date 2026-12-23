@@ -3,6 +3,7 @@
    lágy felület, de a valódi élek élesek maradnak), (2) vésett sziklák / lekerekített gerendák / sodort törzsek a
    dobozok-gömbök helyett, (3) festett hatású procedurális anyagok világ-térben (mohás kő, kéreg, deszka, ösvényes talaj),
    (4) levél-kártyás, puha lombkoronák. Minden geometria induláskor épül, a változatok megosztottak (kevés memória). */
+worldSeed(5);   // innentől a 12-camera-collision.js végéig épül a világ (00-core.js)
 function _h3(x,y,z){ const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453; return n-Math.floor(n); }
 function vnoise3(x,y,z){ const xi=Math.floor(x), yi=Math.floor(y), zi=Math.floor(z); let xf=x-xi, yf=y-yi, zf=z-zi;
   xf=xf*xf*(3-2*xf); yf=yf*yf*(3-2*yf); zf=zf*zf*(3-2*zf);

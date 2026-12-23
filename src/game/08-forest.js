@@ -57,6 +57,7 @@ function zoneFree(x,z,pad){ if(inCaveFoot(x,z,(pad||0)+0.8)) return false; for(c
 // --- FA-LIGETEK a tisztás peremén (klaszteres, természetes csoportok) ---
 const GROVES = [ [0.4,46],[1.25,48],[2.05,44],[3.0,49],[3.85,45],[4.7,47],[5.5,44],[6.0,48],
   [0.8,30],[1.9,27],[2.9,31],[4.0,28],[5.2,30],[6.1,27] ];   // külső perem-ligetek + középmező-szigetek
+worldSeed(2);
 for(const gr of GROVES){ const ca=gr[0], cr=gr[1];
   const cx=Math.cos(ca)*cr, cz=Math.sin(ca)*cr; const n=2+((Math.random()*3)|0);
   for(let k=0;k<n;k++){ let tries=0,tx,tz; do{ const aa=ca+rand(-0.18,0.18), rr=cr+rand(-3.5,3.0); tx=Math.cos(aa)*rr; tz=Math.sin(aa)*rr; }
@@ -73,6 +74,7 @@ for(let i=0;i<26;i++){ const a=rand(0,6.28), r=rand(BOUND_R+8, 100); if(inCaveFo
 // --- KŐ-KIBÚVÁSOK / sziklacsoportok a tisztáson belül (klaszteres) ---
 const OUTCROPS = [ [0.9,15],[2.4,17],[3.5,12],[4.2,18],[5.1,14],[5.9,16],
   [0.5,36],[1.6,40],[2.7,35],[3.8,42],[4.9,38],[5.7,34] ];   // + külső sziklacsoportok
+worldSeed(3);
 for(const oc of OUTCROPS){ const ca=oc[0], cr=oc[1];
   const n=2+((Math.random()*2)|0);
   for(let k=0;k<n;k++){ let tries=0,rx,rz; const rr0=rand(0.7,1.7); do{ const aa=ca+rand(-0.22,0.22), rr=cr+rand(-2.5,2.5); rx=Math.cos(aa)*rr; rz=Math.sin(aa)*rr; }

@@ -158,23 +158,30 @@ const LTAC=(function(){
   const seesPlayer=m=>{ const p=m.g.position; return !sightBlocked(p.x,p.y+2.2*(m.scale||1),p.z,player.pos.x,player.pos.y-0.1,player.pos.z); };
   // a bal kéznek szabadnak kell lennie: pajzsos, kétpengés és sziklát cipelő troll nem dob; a kölykök és a seregnyi egyharmada lent őrzi a feljárót
   const canThrow=m=>!!THROWERS[m.typeId] && !m.boss && !m.runt && !!m.gen && ['shield','daggers','boulder'].indexOf(m.genome.weapon)<0 && Math.abs(Math.sin((m.seed||0)*7.7))>0.18;
-  function hurl(m,b){ const s=b.g.position, D=Math.hypot(player.pos.x-s.x,player.pos.z-s.z), T0=clamp(D/12.5,0.5,1.35), k=0.55, tx=player.pos.x+playerMotion.x*T0*k, tz=player.pos.z+playerMotion.z*T0*k, ty=player.pos.y-0.45;
+  // b.aim (csak co-opban): a szerver által kimondott becsapódás helye és ideje
+  const emptyHanded=m=>THROWERS[m.typeId]?canThrow(m):null;   // null: ez a fajta sosem dob
+  function hurl(m,b){ const s=b.g.position, q=b.aim, D=Math.hypot(player.pos.x-s.x,player.pos.z-s.z), T0=q?clamp((q.end-performance.now())/1000,0.3,3):clamp(D/12.5,0.5,1.35), k=0.55, tx=q?q.x:player.pos.x+playerMotion.x*T0*k, tz=q?q.z:player.pos.z+playerMotion.z*T0*k, ty=q?q.y+0.3:player.pos.y-0.45;
     b.vel.set((tx-s.x)/T0,(ty-s.y)/T0+0.5*ROCK_G*T0,(tz-s.z)/T0); b.w.set(rand(-9,9),rand(-5,5),rand(-9,9)); b.life=0; b.held=null; b.on=true; if(AUD.whoosh) AUD.whoosh(); }
-  function endRock(b,hit){ const p=b.g.position; b.on=false; b.held=null; b.g.visible=false; if(!hit) return; VFX.debris(p.x,p.y,p.z,9,[0x6e7480,0x8a8f99,0x4e535c],5,{up:0.2,lift:1.5,life:0.7,grav:12,w:0.06}); DUSTPOOF.spawn(p.x,Math.max(GROUND_Y,p.y-0.2),p.z,1.3); if(AUD.rock) AUD.rock(clamp(1.1-near(p.x,p.z)/26,0.1,1)); }
+  function endRock(b,hit){ const p=b.g.position; b.on=false; b.held=null; b.aim=null; b.g.visible=false; if(!hit) return; VFX.debris(p.x,p.y,p.z,9,[0x6e7480,0x8a8f99,0x4e535c],5,{up:0.2,lift:1.5,life:0.7,grav:12,w:0.06}); DUSTPOOF.spawn(p.x,Math.max(GROUND_Y,p.y-0.2),p.z,1.3); if(AUD.rock) AUD.rock(clamp(1.1-near(p.x,p.z)/26,0.1,1)); }
   function tickRocks(dt){ if(!running) return; const up=live() && player.onGround && player.feet>GROUND_Y+2.6; deckT=up?deckT+dt:Math.max(0,deckT-dt*2.5); rockCd-=dt;
-    for(const b of rocks){ if(b.held){ const m=b.held; if(!m.alive || !(m._thr>0) || m._rock!==b){ if(m._rock===b) m._rock=null; endRock(b,b.g.visible && !m.alive); } continue; } if(!b.on) continue;
-      b.g.rotation.x+=b.w.x*dt; b.g.rotation.y+=b.w.y*dt; b.g.rotation.z+=b.w.z*dt; const k=flyShot(b,dt,ROCK_G,0.52,0.3,1.65); if(k==='player'){ damagePlayerFrom(b.g,b.dmg); shake=Math.max(shake,0.22); endRock(b,true); } else if(k||b.life>4) endRock(b,!!k); } }
+    for(const b of rocks){ if(b.held){ const m=b.held; if(!m.alive || !(m._thr>0) || m._rock!==b || (b.aim && m.frozenSolid>0)){ if(m._rock===b) m._rock=null; endRock(b,b.g.visible && !m.alive); } continue; } if(!b.on) continue;
+      b.g.rotation.x+=b.w.x*dt; b.g.rotation.y+=b.w.y*dt; b.g.rotation.z+=b.w.z*dt; const k=flyShot(b,dt,ROCK_G,0.52,0.3,1.65); if(k==='player'){ if(!b.aim) damagePlayerFrom(b.g,b.dmg); shake=Math.max(shake,0.22); endRock(b,true); } else if(k||b.life>4) endRock(b,!!k); } }
+  // a dobó mozdulat órája: a kő a bal kézben, a megfelelő pillanatban elengedi
+  function windUp(m,dt){ m._thr-=dt; const u=1-Math.max(0,m._thr)/THR_T, b=m._rock;
+    if(b && m.fists){ if(u>0.24) b.g.visible=true; m.fists.L.getWorldPosition(_hand); b.g.position.copy(_hand); b.g.position.y-=0.10*m.scale; if(u>=THR_OUT){ m._rock=null; if(b.aim||live()) hurl(m,b); else endRock(b,false); } }
+    if(m._thr<=0){ m._thr=0; if(m._rock){ endRock(m._rock,false); m._rock=null; } } }
+  function grab(m,b){ m._thr=THR_T; m._rock=b; b.held=m; b.g.scale.setScalar(0.20*Math.min(1.45,0.75+0.45*m.scale)); b.g.visible=false; if(AUD.growl) AUD.growl(); }
+  // CO-OP: a dobást a szerver dönti el és sebzi (mp-server/server.js siege), itt ugyanaz a mozdulat és kő látszik
+  function coopRock(m,at,dur){ const b=m && m.alive && m.dying<=0 && m.fists && !(m._thr>0) && rocks.find(q=>!q.on && !q.held); if(!b) return; grab(m,b); b.aim={x:at.x,y:at.y,z:at.z,end:performance.now()+dur*1000}; }
   // a trollAI hívja a típus-ág előtt; igaz = most ezzel foglalkozik (a szokásos támadás kimarad)
   function siege(m,dt,d){ const p=m.g.position;
-    if(m._thr>0){ m._thr-=dt; const u=1-Math.max(0,m._thr)/THR_T, b=m._rock;
-      if(b && m.fists){ if(u>0.24) b.g.visible=true; m.fists.L.getWorldPosition(_hand); b.g.position.copy(_hand); b.g.position.y-=0.10*m.scale; if(u>=THR_OUT){ m._rock=null; if(live()) hurl(m,b); else endRock(b,false); } }
-      if(m._thr<=0){ m._thr=0; if(m._rock){ endRock(m._rock,false); m._rock=null; } } return true; }
+    if(m._thr>0){ windUp(m,dt); return true; }
     if(deckT<3.5 || m.atkPhase>0 || d>14.5) return false; if(m._sg==null) m._sg=canThrow(m); if(!m._sg) return false;
     m._thrCd=(m._thrCd==null?rand(0.2,1.8):m._thrCd)-dt; m._thrS=(m._thrS||0)-dt; if(m._thrS<=0){ m._thrS=0.3; m._see=seesPlayer(m); }
     const ux=(player.pos.x-p.x)/d, uz=(player.pos.z-p.z)/d, side=Math.sin((m.seed||0)*19)>0?1:-1; let vx=0, vz=0, sp=0;
     if(d<7){ vx=-ux-uz*side*0.35; vz=-uz+ux*side*0.35; sp=0.9; } else if(!m._see){ vx=-uz*side+(d>12?ux*0.4:-ux*0.25); vz=ux*side+(d>12?uz*0.4:-uz*0.25); sp=0.8; }   // hátrál, illetve oldalaz, amíg rá nem lát
     if(sp){ const l=Math.hypot(vx,vz)||1, k=m.speed*sp*(m.slowMul||1)*(m.terrMul||1)*dt/l, r=pushMob(p.x+vx*k,p.z+vz*k,(m.bodyR||0.5)*0.9); p.x=r.x; p.z=r.z; m._preRaise=Math.max(0,(m._preRaise||0)-dt*3); return true; }
-    if(m._thrCd<=0 && rockCd<=0){ const b=rocks.find(q=>!q.on && !q.held); if(b){ m._thr=THR_T; m._rock=b; b.held=m; b.dmg=(6+wave*0.35)*THROWERS[m.typeId]; b.g.scale.setScalar(0.20*Math.min(1.45,0.75+0.45*m.scale)); b.g.visible=false; m._thrCd=rand(3.2,5); rockCd=Math.max(0.8,1.6-wave*0.04); hint('rock'); if(AUD.growl) AUD.growl(); } }
+    if(m._thrCd<=0 && rockCd<=0){ const b=rocks.find(q=>!q.on && !q.held); if(b){ grab(m,b); b.dmg=(6+wave*0.35)*THROWERS[m.typeId]; m._thrCd=rand(3.2,5); rockCd=Math.max(0.8,1.6-wave*0.04); hint('rock'); } }
     m._preRaise=Math.max(0,(m._preRaise||0)-dt*3); return true; }
   // a dobás testtartása (26-troll-ai.js animateMonster): lehajol a kőért – hátralendít – elhajít; a jobb kéz közben a fegyverét tartja
   function throwPose(m,rig){ const u=1-m._thr/THR_T, k=(a,b)=>smooth((u-a)/(b-a)), dn=k(0,0.24)*(1-k(0.32,0.52)), up=k(0.32,0.54)*(1-k(0.63,0.70)), out=k(0.63,0.70)*(1-k(0.80,1)), A=TrollGen.anim;
@@ -224,5 +231,5 @@ const LTAC=(function(){
   // radar (22-radar.js): csak ami most használható; a rúnakő messziről is látszik a peremen
   function icons(draw){ if(coop) return; for(const o of pods) if(o.grow>=1) draw(o.q.x,o.q.z,'pod',0xb8f04a); for(const o of logs) if(o.st==='armed') draw(o.q.x,o.q.z,'log',0xffb050); for(const o of tars) if(o.st!=='dry') draw(o.q.x,o.q.z,'tar',o.st==='burn'?0xff7a2a:0x8a7a9a); if(shr.act) draw(shr.act.x,shr.act.z,'rune',shr.act.col); }
   for(const o of logs) poseLog(o);
-  return { update, reset, afterMove, groundHit, conduct, splash, igniteNear, waterHit, siege, throwPose, begin, plan, packCave, hot, enter, wayPoint, icons, hint, riding:()=>!!ride.z, get slow(){ return slow; }, get next(){ return next; }, get cur(){ return cur; }, get deckT(){ return deckT; }, set deckT(v){ deckT=v; }, pods, logs, tars, shr, bounces, zips, rocks, burst, release, ignite, wake, claim, seen };
+  return { update, reset, afterMove, groundHit, conduct, splash, igniteNear, waterHit, siege, coopRock, windUp, emptyHanded, throwPose, begin, plan, packCave, hot, enter, wayPoint, icons, hint, riding:()=>!!ride.z, get slow(){ return slow; }, get next(){ return next; }, get cur(){ return cur; }, get deckT(){ return deckT; }, set deckT(v){ deckT=v; }, pods, logs, tars, shr, bounces, zips, rocks, burst, release, ignite, wake, claim, seen };
 })();
