@@ -156,7 +156,9 @@ const STY_NOISE=[
 const STY_FRAG={
   rock:[ '{ float n1=sn3(vWP*0.55), n2=sn3(vWP*2.6+11.0), n3=sn3(vWP*8.5);',
     '  diffuseColor.rgb*=(0.78+0.38*n1)*(0.92+0.16*n3);',
-    '  diffuseColor.rgb*=1.0-smoothstep(0.03,0.0,abs(n2-0.5))*0.30*smoothstep(0.35,0.6,n1);',          // hajszál-repedések
+    '  float cr=abs(sn3(vec3(vWP.x*1.15+n2*0.5,vWP.y*0.42,vWP.z*1.15-n2*0.4)+21.0)-0.5), cm=smoothstep(0.42,0.72,sn3(vWP*0.8+37.0));',
+    '  diffuseColor.rgb*=(1.0-smoothstep(0.020,0.0,cr)*0.42*cm)*(1.0+0.10*smoothstep(0.05,0.022,cr)*cm);',          // megszakadó, függőleges repedések világos éllel
+    '  diffuseColor.rgb*=0.93+0.14*sn3(vec3(vWP.x*0.5,vWP.y*3.1+n1*2.0,vWP.z*0.5));',          // rétegzettség
     '  float moss=smoothstep(0.50,0.74,vWN.y+(n2-0.5)*0.6+(n1-0.5)*0.35);',
     '  diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.15,0.30,0.11)*(0.7+0.6*n3), moss*0.9);',          // moha a felfelé néző felületeken
     '  diffuseColor.rgb*=mix(0.5,1.0,smoothstep(-0.1,0.8,vWP.y)); }' ].join('\n'),                       // talaj-közeli sötétedés
@@ -182,10 +184,15 @@ const STY_FRAG={
     '  { vec2 u=g/max(r,1.0), q=u*u; vec4 w=vec4(u.y<0.0?q.y:0.0,u.x>0.0?q.x:0.0,u.y>0.0?q.y:0.0,u.x<0.0?q.x:0.0);',                                              // tájegység: észak, kelet, dél, nyugat
     '    vec3 tc=vec3(0.74,0.95,1.34)*w.x+vec3(0.86,1.16,0.92)*w.y+vec3(1.46,1.05,0.62)*w.z+vec3(1.10,0.80,1.30)*w.w; diffuseColor.rgb*=mix(vec3(1.0),tc,0.72*smoothstep(11.0,24.0,r)); }',
     '  float path=clamp(sm.r*1.25-0.10,0.0,1.0), rut=0.5+0.5*sn2(g*vec2(1.7,1.7)+3.0);',
-    '  diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.128,0.096,0.064)*(0.66+0.6*n3)*(0.72+0.5*n2)*(0.8+0.3*rut), path*0.94);',                                      // kitaposott föld
-    '  if(sm.a>0.02){ vec2 b=g*0.78; b.x+=0.5*floor(b.y); vec2 id=floor(b), f=abs(fract(b)-0.5); float e=max(f.x,f.y)+(n3-0.5)*0.05, k=sh1(id.x*7.1+id.y*31.7);',   // régi, moha-foltos kövezet
-    '    float slab=(1.0-smoothstep(0.43,0.475,e))*step(0.22+0.5*(1.0-sm.a),k)*smoothstep(0.05,0.45,sm.a);',
-    '    diffuseColor.rgb*=1.0-0.45*smoothstep(0.1,0.7,sm.a)*(1.0-slab); diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.155,0.170,0.205)*(0.62+0.55*k)*(0.82+0.36*n3), slab*0.92); }',
+    '  diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.112,0.084,0.056)*(0.60+0.6*n3)*(0.70+0.5*n2)*(0.8+0.3*rut), path*0.94);',                                      // kitaposott föld
+    '  if(path>0.15){ for(int j=0;j<2;j++){ float fj=float(j), sc=j==0?1.35:3.1; vec2 c=g*sc+fj*17.0+vec2(n2,n3)*0.25, id=floor(c), o=vec2(sh1(id.x*3.7+id.y*17.3+fj),sh1(id.x*9.1+id.y*5.3))*0.40+0.30, d=fract(c)-o;',   // földbe taposott kövek, két méretben, a föld színéhez közel
+    '    float k=sh1(id.x*13.7+id.y*7.9+fj*3.0), an=k*6.283; d=mat2(cos(an),-sin(an),sin(an),cos(an))*d; float q0=0.09+0.15*fract(k*7.0), l=length(d*vec2(1.0,1.45+0.7*fract(k*3.0)))+(sn2(g*sc*5.0)-0.5)*0.11, on=step(j==0?0.70:0.62,k)*path;',
+    '    diffuseColor.rgb*=1.0-0.30*on*smoothstep(q0+0.07,q0,l); diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.074,0.070,0.066)*(0.6+0.7*fract(k*11.0))*(1.0+1.6*dot(d,vec2(-0.6,0.8)))*(0.8+0.4*n3), on*smoothstep(q0,q0-0.07,l)*0.85); } }',
+    '  if(sm.a>0.02){ vec2 b=g*0.74+(vec2(sn2(g*0.45+3.0),sn2(g*0.45+19.0))-0.5)*0.62; b.x+=0.5*floor(b.y); vec2 id=floor(b), f=fract(b)-0.5; float k=sh1(id.x*7.1+id.y*31.7), k2=sh1(id.x*2.3+id.y*11.9);',   // régi, moha-foltos kövezet: szabálytalan, megsüllyedt lapok
+    '    float e=max(abs(f.x)*(1.0+0.16*k2),abs(f.y)*(1.0+0.16*k))+(n3-0.5)*0.045+0.035*sn2(g*9.0), a0=smoothstep(0.05,0.45,sm.a), slab=(1.0-smoothstep(0.425,0.450,e))*step(0.20+0.5*(1.0-sm.a),k)*a0;',
+    '    float cr=smoothstep(0.022,0.0,abs(sn2(g*1.3+k*40.0)-0.5))*step(0.55,k2), mo=smoothstep(0.42,0.66,sn2(g*1.1+50.0)+0.55*smoothstep(0.28,0.45,e));',
+    '    diffuseColor.rgb*=1.0-0.55*smoothstep(0.1,0.7,sm.a)*(1.0-slab); vec3 sc=vec3(0.104,0.116,0.142)*(0.58+0.62*k)*(0.80+0.40*n3)*(1.0+0.5*dot(f,vec2(k-0.5,k2-0.5)))*(1.0-0.5*cr)*(1.0-0.42*smoothstep(0.34,0.44,e));',
+    '    diffuseColor.rgb=mix(diffuseColor.rgb, mix(sc,vec3(0.045,0.088,0.036)*(0.7+0.6*n3),mo*0.72), slab*0.95); }',
     '  float wt=smoothstep(0.08,0.75,sm.g); diffuseColor.rgb*=mix(vec3(1.0),vec3(0.46,0.50,0.52),wt); wetG=wt; }' ].join('\n')   // nedves, sötét part
 };
 // baked: világ-térbe összevont hálóhoz (12-world-batch) — a háló-térbeli pozíciót (vOP: a deszka-minta ezt olvassa) az aOP attribútum hordozza

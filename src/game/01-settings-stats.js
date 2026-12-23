@@ -75,10 +75,10 @@ function syncFogColor(){ scene.fog.color.setHex(HORIZON_SRGB); if(bloomOn) invTo
 const MOON_DIR = new THREE.Vector3(-60,46,-110).normalize();
 const SKY_U = { uTime:{value:0}, uMoon:{value:MOON_DIR.clone()}, uHorizon:{value:HORIZON_LIN.clone()}, uQ:{value:1}, uStorm:{value:0}, uStormCol:{value:new THREE.Color(0xffffff)} };   // + uHdr: 02-render-hdr.js
 let skyGroup = null;
-let grassIM = null;   // fű-InstancedMesh (a grafikai fokozat a .count-ot állítja)
+let grassIM = null, grassFar = null;   // fű-InstancedMesh (a grafikai fokozat a .count-ot állítja)
 let _treeCastRef=null;   // a fa-árnyékvetők listája (a modell-készlet tölti fel) — ALACSONY fokozaton a fák nem vetnek árnyékot
 function syncTreeShadows(){ if(_treeCastRef) for(const m of _treeCastRef) m.castShadow=(gfxTier!=='low'); }
-function syncGrassCount(){ if(grassIM) grassIM.count=Math.round(grassIM.userData.full*({low:0.4,medium:0.7,high:1}[gfxTier]||1)); }
+function syncGrassCount(){ const k={low:0.4,medium:0.7,high:1}[gfxTier]||1; for(const g of [grassIM,grassFar]) if(g) g.count=Math.round(g.userData.full*k); }
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.05, 400);
 camera.layers.enable(2);   // NOBLOOM_LAYER (lentebb deklarálva)

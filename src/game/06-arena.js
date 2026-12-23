@@ -71,6 +71,7 @@ function hillH(x,z){ const r=Math.hypot(x,z); if(r<64) return 0; const k=clamp((
   { const uv=g.attributes.uv; for(let i=0;i<p.count;i++) uv.setXY(i, p.getX(i)/128+0.5, p.getZ(i)/128+0.5); }   // a belső talajjal azonos textúra-lépték
   const m=new THREE.Mesh(g, groundMat); m.receiveShadow=false; m.frustumCulled=false; scene.add(m); })();
 
+const FALLS={x:57.4,z:4.6,h:6.4};   // vízesés a keleti sziklafalon (11-water.js)
 let flammables=[];   // ELEM-ENV: gyúlékony fák (tűz-zóna gyújtja/terjed); korán deklarálva, mert a tree() a világ-építésnél hívódik
 function tree(x,z,s){
   s=s||1; const r=Math.hypot(x,z), y=GROUND_Y+hillH(x,z), far=r>BOUND_R+6;
@@ -112,13 +113,6 @@ const MUSH_STEM=(function(){ const g=new THREE.CylinderGeometry(0.075,0.12,0.44,
 const MUSH_CAP=(function(){ const g=new THREE.SphereGeometry(0.3,22,10,0,6.28,0,Math.PI/2), p=g.attributes.position;   // perem enyhén lekunkorodik
   for(let i=0;i<p.count;i++){ const y=p.getY(i); if(y<0.06){ const k=1-y/0.06; p.setY(i,y-0.035*k); } } g.computeVertexNormals();
   vcolAttr(g,(x,y,z)=>{ const spot=vnoise3(x*14+3,y*14,z*14)>0.7 && y>0.05; return spot?[1.0,0.97,0.9]:[0.77,0.27,0.24]; }); return g; })();
-const capMatV=std({color:0xffffff,roughness:.6,vertexColors:true});
-function mushroom(x,z,sc,glow){ const g=new THREE.Group(); g.position.set(x,GROUND_Y,z); g.scale.setScalar(sc);
-  g.add(mesh(MUSH_STEM, glow?std({color:0xbfe8ef}):stemMat,0,0,0));
-  { const cap=mesh(MUSH_CAP, glow?glowCapM:capMatV,0.03,0.42,0,1,0.72,1); cap.rotation.z=rand(-0.15,0.15); g.add(cap); if(glow) enableBloom(cap); }
-  if(glow){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x7fe2ff,transparent:true,opacity:0.5,depthWrite:false}));
-    sp.scale.setScalar(0.9); sp.position.y=0.5; g.add(sp); enableBloom(sp); }
-  g.userData.phase=Math.random()*6.28; swayers.push(g); scene.add(g); }
 
   /* ---- megalit kőkör (henge) az aréna peremén: vésett, felfelé keskenyedő menhirek körben ---- */
   /* Az upright kövek a BOUND_R-en kívül, sűrűn körben. Mindegyik álló kő ütközőt kap, így a perem fizikailag is zárt. */
@@ -127,7 +121,7 @@ function mushroom(x,z,sc,glow){ const g=new THREE.Group(); g.position.set(x,GROU
   const _sm=new THREE.Matrix4(), _sq=new THREE.Quaternion(), _ss=new THREE.Vector3(), _sp=new THREE.Vector3(), _se=new THREE.Euler();
   let nStone=0;
   for(let i=0;i<N_STONE;i++){ const a=(i/N_STONE)*6.283 + rand(-0.04,0.04), r=RING+rand(-0.6,1.2); const fallen=Math.random()<0.12; const h=rand(0.95,1.35);
-    if(inCaveFoot(Math.cos(a)*r, Math.sin(a)*r, 1.2)) continue;   // a generált barlangtömb helyén nincs menhir
+    if(inCaveFoot(Math.cos(a)*r, Math.sin(a)*r, 1.2) || Math.hypot(Math.cos(a)*r-FALLS.x, Math.sin(a)*r-FALLS.z)<4.6) continue;   // a barlangtömb és a vízesés helyén nincs menhir
     _se.set(fallen?Math.PI/2*rand(.7,1):(Math.random()-0.5)*0.10, a+rand(-0.2,0.2)+Math.PI/2, (Math.random()-0.5)*0.12);
     _sp.set(Math.cos(a)*r, fallen?0.5:2.4*h, Math.sin(a)*r); _sq.setFromEuler(_se); _ss.set(rand(0.95,1.4),h,rand(0.95,1.4));
     _sm.compose(_sp,_sq,_ss); stoneIM.setMatrixAt(nStone++,_sm); contactBlob(Math.cos(a)*r,Math.sin(a)*r,2.2);

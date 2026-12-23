@@ -90,6 +90,7 @@ const _shX=new THREE.Vector3(), _shZ=new THREE.Vector3(), _shM=new THREE.Matrix4
 let envUltK=0;   // 0..1: a VIHAR-sáv töltöttsége (az update() írja) -> a rúna-kör fényereje
 function updateEnv(dt,t){
   WIND_U.uWind.value=t; WIND_U.uPlayer.value.set(player.pos.x, player.feet, player.pos.z);
+  updateGrass(); WATER.update(dt);   // taposott fű (09-foliage.js), vízgyűrűk (11-water.js)
   const cx=camera.position.x, cy=camera.position.y, cz=camera.position.z;
   for(const w of mistWisps){ w.a+=w.sp*dt; const x=Math.cos(w.a)*w.r, z=Math.sin(w.a)*w.r; w.s.position.set(x, w.y+Math.sin(t*0.3+w.ph)*0.25, z);
     const d=Math.hypot(x-cx,z-cz); w.s.material.opacity=w.base*clamp((d-4)/9,0,1)*(0.75+0.25*Math.sin(t*0.4+w.ph)); }

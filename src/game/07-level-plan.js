@@ -35,6 +35,9 @@ const LEVEL=(function(){
   const bounces=[{x:16.4,z:4.5,v:9.7},{x:4.9,z:14.7,v:9.7},{x:37.7,z:-3.1,v:12.7},{x:-24.8,z:21.9,v:12.7}];   // a kilátókhoz (4,1 m) és a lombházakhoz (7,7 m)
   const zips=[{ax:24,az:-21.1,ay:7.7,bx:6.6,bz:-8.2},{ax:-31.1,az:-18,ay:7.7,bx:-8.6,bz:-5.6}];               // lombház -> oltár
   const walls=[[11.2,1.3,1.62],[-3.6,14.8,0.25],[-9.6,-6.2,-1.02],[-4.4,-10.9,-0.38],[6.2,-9.4,0.58]];          // romos mellvédek az oltár körül [x,z,szög]: derékmagas fedezék
+  // lámpások: minden ösvény mellett kettő (kint r≈35, bent r≈20) — a következő hullám ösvényén vörösre váltanak (18-level-life.js)
+  const lamps=[]; lanePts.forEach((P,li)=>{ for(const [R,sd] of [[35,1],[20,-1]]){ let b=1; while(b<P.length-1 && Math.hypot(P[b][0],P[b][1])>R) b++; const p=P[b], q=P[b-1], dx=p[0]-q[0], dz=p[1]-q[1], l=Math.hypot(dx,dz)||1; lamps.push({x:p[0]+dz/l*2.3*sd,z:p[1]-dx/l*2.3*sd,li,ry:Math.atan2(-dz/l*sd,dx/l*sd)+Math.PI/2,far:R>30}); } });
+  const willows=[[-21,-10.8],[30.9,5.1],[47.4,-0.9]], arch={x:9.4,z:-34,ux:-0.482,uz:0.876};
   const ruins={x:-4,z:-31.6}, camp={x:-11.4,z:37.4}, mill={x:43.2,z:7.4}, glade={x:-38,z:5};
   // óriásgombák [x, z, magasság]
   const giants=[[-36.6,5.4,5.6],[-41.8,10.6,7.2],[-33.2,12.4,4.8],[-43.6,4.4,5],[-36.2,-7.8,6.2],[-42.4,-9.2,4.6],[-29.6,8.6,3.6],[-44.6,-14.6,5.6],[-37.4,17.2,5.2],[-39.6,-13.2,3.4],[-46.8,8.8,3.6],[-33.6,-9.6,2.8],[-13.6,-24.2,2.6],[-17.4,1.6,2.4]];
@@ -71,6 +74,7 @@ const LEVEL=(function(){
   for(const l of lanePts) line(l,2.3,2.6); line(riverPts,p=>p[2]+1.3,2.2);
   for(const q of pods) clear.push([q.x,q.z,1.6]); for(const q of tars) clear.push([q.x,q.z,q.r+1.4]); for(const q of logs) clear.push([q.x,q.z,5]); for(const q of shrines) clear.push([q.x,q.z,3]);
   for(const q of bounces) clear.push([q.x,q.z,2.4]); for(const q of zips) line([[q.ax,q.az],[q.bx,q.bz]],2.6,2.4); for(const q of walls) clear.push([q[0],q[1],2.6]); for(const g of giants) clear.push([g[0],g[1],1.2+g[2]*0.25]);
+  for(const q of lamps) clear.push([q.x,q.z,1.1]); for(const q of willows) clear.push([q[0],q[1],2.8]);
   clear.push([ruins.x,ruins.z,9.5],[9.4,-34,4.6],[camp.x,camp.z,9.5],[-3,35,4],[-20,32,4],[mill.x,mill.z,5]);
-  return { lanes, lanePts, river, riverPts, smooth, beside, pods, tars, logs, shrines, bounces, zips, walls, ruins, camp, mill, glade, giants, district, tint, water, wet, path, clear, data:D, N, W };
+  return { lanes, lanePts, river, riverPts, smooth, beside, pods, tars, logs, shrines, bounces, zips, walls, lamps, willows, arch, ruins, camp, mill, glade, giants, district, tint, water, wet, path, clear, data:D, N, W };
 })();
