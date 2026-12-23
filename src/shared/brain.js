@@ -17,7 +17,8 @@
 // Events for effects and sound collect in `events`; the caller empties the list.
 //
 // The world W given to `step`:
-//   foes: [{ id, x, z, fx, fz (where it looks, unit), aim: null or { k (0..1 how far the bow is drawn), x, y, z, dx, dy, dz }, easy }]
+//   foes: [{ id, x, z, fx, fz (where it looks, unit), aim: null or { k (0..1 how far the bow is drawn), x, y, z, dx, dy, dz }, easy, pet, pull }]
+//         easy: its owner aims by touch; pet: a companion (pet.js); pull: metres by which it looks closer than it is
 //   left: trolls that have not come out yet    covers: [[x, z, r, top], ...] tall things to hide behind
 //   traps: [{ k: 'pod'|'log'|'tar', x, z, r, live }]    zones: [{ k: 'fire'|'gas'|'frost', x, z, r }]
 //   sees(m, foe), free(x, z, r) (is there room for a body), water(x, z, R) (nearest water: { x, z } or null)
@@ -39,6 +40,7 @@ const BAND = { shaman: [6, 17], spitter: [7, 16], wisp: [6, 16] };   // metres f
 const NEAR = 13;             // closer than this they stop following the path and spread out
 const PACK = 9;              // allies within this distance belong together
 const SHELL = 0.45;          // ice shield: share of the troll's health
+const PET_FOES = 3;          // no more than this many go for the same pet
 const FEW = 3;               // the last ones of a wave do not hide or wait any more
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,16 +118,25 @@ export class Brain {
   /* ---- whom to go for: the nearest one, but not all for the same; nobody changes its mind every second ---- */
   pick(m) {
     const F = this.W.foes; let best = null, bc = Infinity;
-    if (F.length <= 1) return F[0] || null;
+    if (F.length <= 1 && !(F[0] && F[0].pet)) return F[0] || null;
     if (m.foe && m.foeT > 0) { const keep = F.find(f => f.id === m.foe.id); if (keep) return keep; }
     for (const f of F) {
-      let n = 0; if (m.smart) for (const o of this.minds) if (o !== m && o.foe && o.foe.id === f.id) n++;
+      if (f.pet && (m.boss || m.role === 'caster')) continue;                       // leaders and casters do not bother with a pet
+      let n = 0; if (m.smart || f.pet) for (const o of this.minds) if (o !== m && o.foe && o.foe.id === f.id) n++;
+      if (f.pet && n >= PET_FOES) continue;
       let c = far2(m, f) + n * 0.9 + (f.pull ? -f.pull : 0);
       if (m.el === 'poison') { const d = far2(m, f) || 1, q = (f.fx * (m.x - f.x) + f.fz * (m.z - f.z)) / d; c += q * 3; }   // the sneak likes those who look the other way
       if (c < bc) { bc = c; best = f; }
     }
     m.foeT = 2.5 + this.rnd() * 1.5;
     return best;
+  }
+
+  /** A pet (f: its entry in the world's `foes`) has bitten this troll: it turns on the pet, unless enough of them do already. */
+  bitten(m, f) {
+    if (m.boss || m.role === 'caster' || m.striking || m.panicT > 0 || m.act) return;
+    let n = 0; for (const o of this.minds || []) if (o !== m && o.foe && o.foe.id === f.id) n++;
+    if (n < PET_FOES && this.rnd() < (m.elite ? 0.35 : 0.7)) { m.foe = f; m.foeT = 2.4 + this.rnd() * 1.4; m.next = 0; m.slot = null; }
   }
 
   think(m) {
