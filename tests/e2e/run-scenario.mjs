@@ -12,7 +12,9 @@
 //   - geometry/texture counts (growth = allocations that never get reused).
 //
 // CLI:  node tests/e2e/run-scenario.mjs [--dir dist] [--json out.json] [--gpu] [--width 1280 --height 720]
-//                                        [--seed 1] [--no-world-batch] [--profile spell,boss]
+//                                        [--seed 1] [--no-world-batch] [--profile spell,boss] [--scale 1]
+// Software WebGL fills half as many pixels in each direction (--scale 0.5) unless told otherwise: same page layout, same
+// frames, phases and checks, about half the running time. With --gpu the default is full resolution.
 // A/B of the static-world merge on ONE build: same --seed, with and without --no-world-batch (identical trolls/effects).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -106,14 +108,14 @@ function summariseProfile(profile) {
   return { self: top(self), total: top(total), gcMs: +(gc / 1000).toFixed(1) };
 }
 
-export async function runScenario({ dir = 'dist', gpu = false, width = 640, height = 360, renderEvery = 1, profile = [], seed = null, noWorldBatch = false, log = () => {} } = {}) {
+export async function runScenario({ dir = 'dist', gpu = false, width = 640, height = 360, scale = gpu ? 1 : 0.5, renderEvery = 1, profile = [], seed = null, noWorldBatch = false, log = () => {} } = {}) {
   const { server, port } = await serveDir(dir);
   const channel = process.env.E2E_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chrome');
   const args = gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const browser = await chromium.launch({ channel, headless: true, args: [...args, '--autoplay-policy=no-user-gesture-required'] });
   const errors = [], failed = [];
   try {
-    const page = await browser.newPage({ viewport: { width, height } });
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
     page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message)));
     // net-client.js (co-op) only exists when mp-server serves the game; favicon.ico does not exist at all
     page.on('response', r => { if (r.status() >= 400 && !/\/(favicon\.ico|net-client\.js)$/.test(new URL(r.url()).pathname)) failed.push(`http ${r.status()} ${r.url()}`); });
@@ -188,7 +190,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
       await step(frames, name);
     }
     const end = phases[phases.length - 1];
-    return { dir, channel, gpu, viewport: { width, height }, warmupMs, afterWarmup, phases,
+    return { dir, channel, gpu, viewport: { width, height }, scale, warmupMs, afterWarmup, phases,
       runtimePrograms: end.programs - afterWarmup.programs, errors: [...errors, ...failed],
       gpuRenderer: await page.evaluate(() => { const gl = window.__MR.renderer.getContext();
         const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); }) };
@@ -201,7 +203,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   const res = await runScenario({ dir: arg('--dir') || 'dist', gpu: process.argv.includes('--gpu'),
-    width: +(arg('--width') || 640), height: +(arg('--height') || 360),
+    width: +(arg('--width') || 640), height: +(arg('--height') || 360), scale: arg('--scale') ? +arg('--scale') : undefined,
     profile: (arg('--profile') || '').split(',').filter(Boolean), seed: arg('--seed') != null ? +arg('--seed') : null,
     noWorldBatch: process.argv.includes('--no-world-batch'), log: s => console.log(s) });
   const json = arg('--json');

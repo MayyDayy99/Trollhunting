@@ -15,13 +15,13 @@ function ridgeRing(R, yBot, hFn, cTop, cBot, N){
 }
 (function farRidges(){
   const ridge=(seed,freq,h0,amp)=>(a)=>{ const x=Math.cos(a)*freq+seed, z=Math.sin(a)*freq; let n=fbm3(x,seed*0.37,z,4), n2=fbm3(x*2.7,1.3,z*2.7,3); n=1-Math.abs(n*2-1); return h0+amp*Math.pow(n,1.5)+amp*0.22*n2; };
-  const far=ridgeRing(305,-14, ridge(3.1,2.4,34,92), 0x304c78, 0x1f3556, 900); far.renderOrder=-6; scene.add(far);
-  const mid=ridgeRing(268,-14, ridge(9.7,3.1,20,60), 0x213a60, 0x1b2f4e, 900); mid.renderOrder=-5.5; scene.add(mid);
-  const near=ridgeRing(232,-14, ridge(17.3,4.2,11,36), 0x152a48, 0x172a46, 900); near.renderOrder=-5.2; scene.add(near);
+  const far=ridgeRing(305,-14, ridge(3.1,2.4,34,92), 0x304c78, 0x1f3556, 900); far.renderOrder=44; scene.add(far);
+  const mid=ridgeRing(268,-14, ridge(9.7,3.1,20,60), 0x213a60, 0x1b2f4e, 900); mid.renderOrder=43; scene.add(mid);
+  const near=ridgeRing(232,-14, ridge(17.3,4.2,11,36), 0x152a48, 0x172a46, 900); near.renderOrder=42; scene.add(near);
 })();
 (function treelineSilhouette(){
   const hF=(a,i)=>{ const tw=1-Math.abs(((i/5)%1)*2-1), id=Math.floor(i/5); return 10+6*fbm3(Math.cos(a)*5,2.2,Math.sin(a)*5,2)+8.5*Math.pow(tw,1.35)*(0.55+0.45*_h3(id,1.1,2.2)); };
-  const m=ridgeRing(152,-3, hF, 0x0a1626, 0x0d1b2e, 1700); m.renderOrder=-5; scene.add(m);
+  const m=ridgeRing(152,-3, hF, 0x0a1626, 0x0d1b2e, 1700); m.renderOrder=41; scene.add(m);   // elölről hátra, minden közeli tárgy után, az ég előtt
 })();
 
 /* --- sodródó talajköd: nagy, lapos, lágy sprite-ok; a kamera közelében kihalványulnak (nem "csapnak arcon") --- */

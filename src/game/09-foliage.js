@@ -16,17 +16,16 @@ function growSpot(rMin,rMax,bias,ok){ let x=0,z=0; for(let k=0;k<14;k++){ const 
 function upNormals(g,k){ const n=g.attributes.normal; for(let i=0;i<n.count;i++){ const x=n.getX(i)*(1-k), y=n.getY(i)*(1-k)+k, z=n.getZ(i)*(1-k), l=Math.hypot(x,y,z)||1; n.setXYZ(i,x/l,y/l,z/l); } return g; }
 // fűcsomó: hajló, elvékonyodó pengék egy geometriában
 function grassTuftGeo(blades,SEG,w,spread){
-  const pos=[];
+  const pos=[], ix=[];
   for(let i=0;i<blades;i++){
     const yaw=i*6.283/blades+rand(-0.35,0.35), cx=Math.cos(yaw), cz=Math.sin(yaw), qx=-cz, qz=cx, bx=cx*rand(0,spread), bz=cz*rand(0,spread);
     const h=0.40+Math.random()*0.34, bend=0.12+Math.random()*0.18, pts=[];
     for(let k=0;k<=SEG;k++){ const t=k/SEG, ww=w*(1-t*0.92), off=bend*t*t;   // parabolikus hajlás + elvékonyodás
       pts.push([bx+cx*off-qx*ww, h*t*(1-0.18*t*t), bz+cz*off-qz*ww, bx+cx*off+qx*ww, bz+cz*off+qz*ww]); }
-    for(let k=0;k<SEG;k++){ const A=pts[k], B=pts[k+1];
-      if(k<SEG-1){ pos.push(A[0],A[1],A[2], A[3],A[1],A[4], B[3],B[1],B[4]);  pos.push(A[0],A[1],A[2], B[3],B[1],B[4], B[0],B[1],B[2]); }
-      else pos.push(A[0],A[1],A[2], A[3],A[1],A[4], (B[0]+B[3])/2,B[1],(B[2]+B[4])/2); }
+    const o=pos.length/3; for(let k=0;k<SEG;k++) pos.push(pts[k][0],pts[k][1],pts[k][2], pts[k][3],pts[k][1],pts[k][4]); { const B=pts[SEG]; pos.push((B[0]+B[3])/2,B[1],(B[2]+B[4])/2); }
+    for(let k=0;k<SEG;k++){ const a=o+k*2; if(k<SEG-1) ix.push(a,a+1,a+3, a,a+3,a+2); else ix.push(a,a+1,a+2); }
   }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals(); return upNormals(g,0.72);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); g.setIndex(ix); g.computeVertexNormals(); return upNormals(g,0.72);
 }
 const GRASS_U={ uCam:{value:new THREE.Vector3()}, uTr:{value:[0,1,2,3,4,5].map(()=>new THREE.Vector4(0,0,0.001,0))} };   // uTr: a legközelebbi trollok (x,z,sugár,erő)
 const DISTRICT_GLSL='vec3 dTint(vec2 g){ float r=length(g); vec2 u=g/max(r,1.0), q=u*u; vec4 w=vec4(u.y<0.0?q.y:0.0,u.x>0.0?q.x:0.0,u.y>0.0?q.y:0.0,u.x<0.0?q.x:0.0);\n'+
@@ -35,13 +34,13 @@ function grassWrapMat(R, inner){
   const mat=std({color:0xffffff, roughness:1, vertexColors:true, side:THREE.DoubleSide}), r1=R.toFixed(1), r2=(2*R).toFixed(1);
   mat.onBeforeCompile=function(sh){ Object.assign(sh.uniforms,{uWind:WIND_U.uWind,uPlayer:WIND_U.uPlayer,uSplat:SPLAT_U.uSplat,uCam:GRASS_U.uCam,uTr:GRASS_U.uTr});
     sh.fragmentShader='#undef DOUBLE_SIDED\n'+sh.fragmentShader;
-    sh.vertexShader='uniform float uWind; uniform vec3 uPlayer, uCam; uniform sampler2D uSplat; uniform vec4 uTr[6]; vec2 gO; float gS; float gh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }\n'+DISTRICT_GLSL+sh.vertexShader
-      .replace('#include <color_vertex>','vec2 ip=instanceMatrix[3].xz; gO=mod(ip-uCam.xz+'+r1+','+r2+')-'+r1+'+uCam.xz; float h1=gh(ip), h2=gh(ip+3.7), ds=length(gO-uCam.xz);\n'+
+    sh.vertexShader='uniform float uWind; uniform vec3 uPlayer, uCam; uniform sampler2D uSplat; uniform vec4 uTr[6]; vec2 gO; float gS;\n'+DISTRICT_GLSL+sh.vertexShader
+      .replace('#include <color_vertex>','vec2 ip=instanceMatrix[3].xz; gO=mod(ip-uCam.xz+'+r1+','+r2+')-'+r1+'+uCam.xz; float h1=instanceMatrix[0].w, h2=instanceMatrix[1].w, ds=length(gO-uCam.xz);\n'+
         ' vec4 sm=texture2D(uSplat,gO/128.0+0.5); float cl=0.5+0.30*sin(gO.x*0.31+1.3)*sin(gO.y*0.27-0.7)+0.22*sin(gO.x*0.83-gO.y*0.71);\n'+
         ' gS=step(h1,sm.b*(0.42+0.95*cl))*(1.0-smoothstep('+(R*0.74).toFixed(1)+','+(R*0.98).toFixed(1)+',ds))*(0.72+0.62*cl)'+(inner?'*smoothstep('+(inner*0.55).toFixed(1)+','+(inner*0.95).toFixed(1)+',ds)':'')+';\n'+
         ' vColor.xyz=color.xyz*mix(vec3(0.050,0.150,0.052),vec3(0.165,0.330,0.095),h2*0.6+0.4*cl)*dTint(gO)*mix(1.0,0.72,smoothstep(0.1,0.7,sm.g));')
       .replace('#include <begin_vertex>','vec3 transformed=position*gS;')
-      .replace('#include <project_vertex>','vec4 mvPosition=instanceMatrix*vec4(transformed,1.0); mvPosition.xz+=gO-instanceMatrix[3].xz;\n'+
+      .replace('#include <project_vertex>','vec4 mvPosition=vec4((instanceMatrix*vec4(transformed,1.0)).xyz,1.0); mvPosition.xz+=gO-instanceMatrix[3].xz;\n'+   // a mátrix alsó sorában a tő két véletlenszáma ül (sűrűség, árnyalat): a 12-render-cull.js ugyanazzal válogat
         '{ float hgt=max(0.0,transformed.y), ph=gO.x*0.31+gO.y*0.23, sw=sin(uWind*1.5+ph)*0.6+sin(uWind*2.6+ph*1.9)*0.28+sin(uWind*0.6+ph*0.31)*0.45, k=hgt*hgt*0.40; mvPosition.x+=sw*k; mvPosition.z+=sw*k*0.6;\n'+
         '  vec2 pv=gO-uPlayer.xz; float pd=length(pv)+0.0001, pk=smoothstep(1.7,0.25,pd)*step(abs(uPlayer.y),1.2); mvPosition.xz+=(pv/pd)*pk*hgt*0.75; mvPosition.y-=pk*hgt*0.35;\n'+
         (inner?'':'  for(int i=0;i<6;i++){ vec4 T=uTr[i]; vec2 d=gO-T.xy; float l=length(d)+0.0001, q=smoothstep(T.z,T.z*0.35,l)*T.w; mvPosition.xz+=(d/l)*q*hgt*0.8; mvPosition.y-=q*hgt*0.55; }\n')+
@@ -54,7 +53,7 @@ function grassWrapMat(R, inner){
     const order=[]; for(let i=0;i<side*side;i++) order.push(i); for(let i=order.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0, t=order[i]; order[i]=order[j]; order[j]=t; }   // kevert sorrend: kevesebb példánynál is egyenletes marad
     for(let i=0;i<N;i++){ const c=order[i];
       _fp.set((c%side+Math.random())*cell-R, GROUND_Y-0.02, (((c/side)|0)+Math.random())*cell-R); _fe.set(0,rand(0,6.283),(Math.random()-0.5)*0.22); _fq.setFromEuler(_fe);
-      const s=rand(0.85,1.35); _fs.set(s,rand(0.8,1.45),s); _fm.compose(_fp,_fq,_fs); im.setMatrixAt(i,_fm); }
+      const s=rand(0.85,1.35); _fs.set(s,rand(0.8,1.45),s); _fm.compose(_fp,_fq,_fs); im.setMatrixAt(i,_fm); const h=q=>{ const v=Math.sin((_fp.x+q)*12.9898+(_fp.z+q)*78.233)*43758.5453; return v-Math.floor(v); }; im.instanceMatrix.array[i*16+3]=h(0); im.instanceMatrix.array[i*16+7]=h(3.7); }
     im.instanceMatrix.needsUpdate=true; scene.add(im); return im; };
   grassIM=make(MOBILE_INPUT?1300:3400, 13, 0, grassTuftGeo(6,2,0.021,0.10));
   grassFar=make(MOBILE_INPUT?1500:5600, 31, 12, grassTuftGeo(4,1,0.034,0.16)); syncGrassCount();
@@ -86,7 +85,7 @@ function decoGeo(parts){ let n=0; const L=parts.map(q=>{ const g=q.geo.index?q.g
       A[o]=typeof q.glow==='function'?q.glow(x,y,z):(q.glow||0); A[o+1]=q.tint||0; A[o+2]=typeof q.sway==='function'?q.sway(y):(q.sway||0); } }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('normal',new THREE.BufferAttribute(N,3)); g.setAttribute('color',new THREE.BufferAttribute(C,3)); g.setAttribute('aD',new THREE.BufferAttribute(A,3)); g.computeBoundingSphere(); return g; }
 // példányosított háló egy függvényből: put(i) -> {x,z,y,ry,rx,rz,s,sy,c} vagy null (kimarad)
-function scatter(geo,mat,N,put,o){ o=o||{}; const im=new THREE.InstancedMesh(geo,mat,N); im.castShadow=!!o.cast; im.receiveShadow=!!o.recv; im.frustumCulled=false; if(!o.bloom) im.layers.set(NOBLOOM_LAYER); let n=0; const c=new THREE.Color();
+function scatter(geo,mat,N,put,o){ o=o||{}; const im=new THREE.InstancedMesh(geo,mat,N); im.castShadow=!!o.cast; im.receiveShadow=!!o.recv; im.frustumCulled=false; im.userData.still=!o.live; if(!o.bloom) im.layers.set(NOBLOOM_LAYER); let n=0; const c=new THREE.Color();   // live: a példányok játék közben változnak, ezért nem válogatható (12-render-cull.js)
   for(let i=0;i<N;i++){ const q=put(i); if(!q) continue; _fe.set(q.rx||0,q.ry!=null?q.ry:rand(0,6.283),q.rz||0); _fm.compose(_fp.set(q.x,(q.y||0)+GROUND_Y,q.z),_fq.setFromEuler(_fe),_fs.set(q.sx||q.s,q.sy||q.s,q.sz||q.s)); im.setMatrixAt(n,_fm); if(q.c!=null||mat===decoMat) im.setColorAt(n,c.setHex(q.c==null?0xffffff:q.c)); n++; }   // közös anyagnál mindig kell példányszín (r128: egy anyag = egy shader-változat)
   im.count=n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; if(o.thin){ im.userData.full=n; THINNED.push(im); syncGrassCount(); } scene.add(im); return im; }
 
@@ -108,7 +107,7 @@ const fernMatV=applyWind(std({color:0xffffff, roughness:1, vertexColors:true, si
 const FERN_TINT={n:[0.72,0.98,1.3],e:[0.9,1.15,0.9],s:[1.5,1.05,0.6],w:[1.12,0.88,1.3]};
 (function(){ const N=260, FROND=fernGeo();
   gradTint(FROND, 0x3d4f3c, 0xffffff, 0, 0.9, 1.1);   // sötét tő -> világosabb levélhegy
-  const im=new THREE.InstancedMesh(FROND, fernMatV, N); im.layers.set(NOBLOOM_LAYER); im.castShadow=false; im.receiveShadow=false; im.frustumCulled=false;
+  const im=new THREE.InstancedMesh(FROND, fernMatV, N); im.userData.still=true; im.layers.set(NOBLOOM_LAYER); im.castShadow=false; im.receiveShadow=false; im.frustumCulled=false;
   const A=new THREE.Color(0x30583a), B=new THREE.Color(0x6f9c50);
   for(let i=0;i<N;i++){ const a=rand(0,6.283);
     // háromnegyedük az erdőszélen, a többi a tisztás belsejében és a patak mentén
@@ -124,7 +123,7 @@ const FERN_TINT={n:[0.72,0.98,1.3],e:[0.9,1.15,0.9],s:[1.5,1.05,0.6],w:[1.12,0.8
 
 // ---- PEBBLES (instanced ground stones, worn-flagstone fleck) ----
 (function(){ const N=190, PEB=makeRockGeo(23.1,0,5).scale(0.17,0.17,0.17);   // vésett mini-szikla (festett kő-anyag)
-  const im=new THREE.InstancedMesh(PEB, envRock, N); im.castShadow=false; im.receiveShadow=true; im.frustumCulled=false;
+  const im=new THREE.InstancedMesh(PEB, envRock, N); im.userData.still=true; im.castShadow=false; im.receiveShadow=true; im.frustumCulled=false;
   const A=new THREE.Color(0xb0b5be), B=new THREE.Color(0xffffff);
   for(let i=0;i<N;i++){ const a=rand(0,6.283), r=rFall(2, ARENA_R+14, 1.2), s=rand(0.5,1.6);
     _fp.set(Math.cos(a)*r, GROUND_Y+0.05*s, Math.sin(a)*r);
@@ -138,7 +137,7 @@ const FERN_TINT={n:[0.72,0.98,1.3],e:[0.9,1.15,0.9],s:[1.5,1.05,0.6],w:[1.12,0.8
 // ---- FALLEN LEAVES (instanced flat litter quads) ----
 (function(){ const N=250, LEAF=(function(){ const g=new THREE.BufferGeometry(), v=[], P=[[0,-0.11],[0.045,-0.05],[0.06,0.02],[0.035,0.08],[0,0.12],[-0.035,0.08],[-0.06,0.02],[-0.045,-0.05]];   // hegyes ovális levél-forma (a téglalap helyett)
     for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length]; v.push(0,0,0, a[0],a[1],0, b[0],b[1],0); } g.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); g.computeVertexNormals(); return g; })();
-  const im=new THREE.InstancedMesh(LEAF, leafMat, N); im.layers.set(NOBLOOM_LAYER); im.castShadow=false; im.receiveShadow=false; im.frustumCulled=false;
+  const im=new THREE.InstancedMesh(LEAF, leafMat, N); im.userData.still=true; im.layers.set(NOBLOOM_LAYER); im.castShadow=false; im.receiveShadow=false; im.frustumCulled=false;
   const LC=[0xffffff,0xe8d0a8,0xb8d0a0,0xd8b890];
   for(let i=0;i<N;i++){ const a=rand(0,6.283), r=rFall(2, ARENA_R+8, 1.4);
     _fp.set(Math.cos(a)*r, GROUND_Y+0.02, Math.sin(a)*r);

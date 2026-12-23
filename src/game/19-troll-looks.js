@@ -326,7 +326,7 @@ function batchTrollMeshes(m){
     const first=gr.list[0];
     sm.castShadow=first.castShadow; sm.receiveShadow=first.receiveShadow; sm.renderOrder=first.renderOrder; sm.layers.mask=first.layers.mask;
     sm.userData._trollBatch=gr.list.length;
-    m.g.add(sm); sm.bind(skeleton);   // bindMatrix = a troll gyökere (az sm identitásként ül rajta)
+    m.g.add(sm); sm.bind(skeleton); trollLodAdd(sm,m);   // bindMatrix = a troll gyökere (az sm identitásként ül rajta)
     for(const o of gr.list){ o.layers.disableAll(); merged++; }
   }
   m._skeleton=skeleton; m._batched=merged;
@@ -342,7 +342,7 @@ function _tbMerge(meshes, names, boneIdx){
     vTot+=g.attributes.position.count; iTot+=g.index?g.index.count:g.attributes.position.count; return g; });
   const P=new Float32Array(vTot*3), Nn=wantN?new Float32Array(vTot*3):null, C=wantC?new Float32Array(vTot*3):null, U=wantU?new Float32Array(vTot*2):null;
   const SI=new Uint16Array(vTot*4), SW=new Float32Array(vTot*4), OW=new Uint16Array(vTot); let two=false;
-  const I=new (vTot>65535?Uint32Array:Uint16Array)(iTot);
+  const lod=iTot>=1800, I=new (vTot>65535?Uint32Array:Uint16Array)(lod?Math.ceil(iTot*(1+LOD_ROOM)):iTot);   // a nagyobb hálók mögött hely az árnyék- és távoli indexlistának (12-render-cull.js)
   let vo=0, io=0;
   for(let mi=0;mi<meshes.length;mi++){
     const o=meshes[mi], g=geos[mi], pa=g.attributes.position, n=pa.count, b=boneIdx.get(o);
@@ -373,7 +373,7 @@ function _tbMerge(meshes, names, boneIdx){
   if(wantU) geo.setAttribute('uv', new THREE.BufferAttribute(U,2));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI,4));
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW,4));
-  geo.setIndex(new THREE.BufferAttribute(I,1));
+  geo.setIndex(new THREE.BufferAttribute(I,1)); if(lod){ geo.userData.lodN=iTot; geo.setDrawRange(0,iTot); }
   geo.userData._tsm=1;   // a normálok már simítva (applyTrollRim)
   if(two) geo.userData.owner=OW;
   geo.computeBoundingSphere();
@@ -519,6 +519,7 @@ function severSkin(m, part){
     for(let k=0;k<ow.length;k++){ const d=k*4; const o0=inn[ow[k]]; if(inn[a[d]]!==o0 || (w[d+1]>0 && inn[a[d+1]]!==o0)){ a[d]=ow[k]; w[d]=1; w[d+1]=0; ch=true; } }
     if(ch){ I.needsUpdate=true; W.needsUpdate=true; } }); }
 function disposeMonster(m){
+  trollLodDrop(m);
   m.g.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry!==HPBAR_GEO && o.geometry!==TROLL_BLOB_GEO) o.geometry.dispose(); if(o.isSprite && o.material) o.material.dispose(); });
   if(m.eyeMat) m.eyeMat.dispose();
   if(m.bodySkin && m.bodySkin!==skinMat) m.bodySkin.dispose();

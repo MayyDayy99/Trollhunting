@@ -245,7 +245,7 @@ function renderFrame(){
   scene.updateMatrixWorld();
   // árnyéktérkép: minden 2. képkockán (a fény iránya fix, így nincs "úszás"; a mozgó trollok árnyéka 1 képkockát késhet)
   renderer.shadowMap.needsUpdate=((_shadowTick++)&1)===0;
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); if(RCULL) RCULL.update();   // csak az megy a GPU-ra, ami a képen van (12-render-cull.js)
   if(!bloomOn){ renderer.render(scene, camera); return; }
-  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   HDR.render();
 }

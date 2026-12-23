@@ -5,12 +5,13 @@
        barlangból, két hullám közt az elesettek helyére szállnak
      · békák a parton, ugró halak, hulló levelek és szirmok, lepkék a lámpások körül, forgó malomkerék, lobogó tábortűz
    Csak látvány és hang: a játékszabályt nem érinti, ezért co-opban is fut. Saját véletlen-sorozatot használ, hogy a játék sorsolásait ne tolja el.
-   Minden állat a közös dísz-anyagból (decoMat) készül, példányosítva: nincs új shader, összesen 8 rajzolási hívás. */
+   Minden állat a közös dísz-anyagból (decoMat) készül, példányosítva: nincs új shader, összesen 7 rajzolási hívás; ami nincs a képen, az nem kerül a készletbe. */
 const LIFE=(function(){
   let _s=31337; const R=(a,b)=>{ _s=(_s*1664525+1013904223)>>>0; return a+(b-a)*_s/4294967296; }, any=L=>L[(R(0,L.length))|0], HALF=MOBILE_INPUT?0.5:1;
   const M1=new THREE.Matrix4(), M2=new THREE.Matrix4(), MA=new THREE.Matrix4(), MH=new THREE.Matrix4(), MIR=new THREE.Matrix4().makeScale(-1,1,1), Q1=new THREE.Quaternion(), Q2=new THREE.Quaternion(), QF=new THREE.Quaternion();
   const V=new THREE.Vector3(), S=new THREE.Vector3(), E=new THREE.Euler(0,0,0,'YXZ'), C=new THREE.Color(), ZAX=new THREE.Vector3(0,0,1);
   const camD=(x,z)=>Math.hypot(x-camera.position.x,z-camera.position.z), low=()=>gfxTier==='low';
+  const seen=(x,y,z,far)=>{ const d=camD(x,z); return d<far && RCULL.inView(x,y,z,1.1+d*0.06); };   // az előző kép látómezeje, ráhagyással
 
   /* ---- modellek ---- */
   // áramvonalas test: gyűrűk [z, y, fél szélesség, fél magasság] egymás után
@@ -131,8 +132,8 @@ const LIFE=(function(){
     cawT-=dt; if(cawT<=0){ cawT=R(7,18); const b=any(birds), d=camD(b.x,b.z); if(b.st===0&&d<40){ b.caw=0.66; if(running) AUD.caw(clamp(0.8-d/50,0,1)); } }
     for(const b of birds){ if(b.st===1){ if(!fly(b,dt)){ b.st=0; b.ty=b.yaw; b.look=R(0.4,1.4); } }
       else { sit(b,dt,t); b.go-=dt; const T=threat(b); if(T||(b.go<=0&&air<3)){ if(flee(b)){ air++; if(T){ const k=clamp(1-camD(b.x,b.z)/26,0,1); if(running&&k>0.03){ AUD.flap(k*0.9); if(R(0,1)<0.45) AUD.caw(k*0.8); } if(k>0.15&&!low()) for(let i=0;i<2;i++) VFX.debris(b.x,b.y,b.z,1,0x14161e,1.2,{up:0.5,life:1.1,grav:2.2,w:0.03}); } } else b.go=R(3,8); } }
-      draw(b,n); birdB.setColorAt(n++,C.setHex(0xffffff)); }
-    for(const b of flock) if(b.st===3){ if(!fly(b,dt)) b.st=2; else if(b.t>=0){ draw(b,n); birdB.setColorAt(n++,C.copy(HOTG).multiplyScalar(2.2)); if(b.t<4 && !low() && R(0,1)<dt*20) RP.spawn(b.x+R(-0.2,0.2),b.y+R(-0.1,0.1),b.z+R(-0.2,0.2),R(-0.3,0.3),R(-0.2,0.5),R(-0.3,0.3),0xff4416,R(0.12,0.24),0.01,R(0.7,1.5),0.25,0.6,0.9); } }
+      if(seen(b.x,b.y,b.z,85)){ draw(b,n); birdB.setColorAt(n++,C.setHex(0xffffff)); } }
+    for(const b of flock) if(b.st===3){ if(!fly(b,dt)) b.st=2; else if(b.t>=0){ if(seen(b.x,b.y,b.z,110)){ draw(b,n); birdB.setColorAt(n++,C.copy(HOTG).multiplyScalar(2.2)); } if(b.t<4 && !low() && R(0,1)<dt*20) RP.spawn(b.x+R(-0.2,0.2),b.y+R(-0.1,0.1),b.z+R(-0.2,0.2),R(-0.3,0.3),R(-0.2,0.5),R(-0.3,0.3),0xff4416,R(0.12,0.24),0.01,R(0.7,1.5),0.25,0.6,0.9); } }
     birdB.instanceColor.needsUpdate=true; flush(birdB,n); flush(birdA,n*2); flush(birdH,n*2); }
   function startle(x,z,r){ for(const b of birds) if(b.st===0 && Math.hypot(b.x-x,b.z-z)<r && Math.abs(b.y)<9) if(flee(b)&&running){ const k=clamp(1-camD(b.x,b.z)/30,0,1); if(k>0.05) AUD.flap(k*0.8); }
     for(const f of frogs) if(f.st===0 && Math.hypot(f.x-x,f.z-z)<r*0.6) hop(f); }
@@ -149,6 +150,7 @@ const LIFE=(function(){
       if(f.st===0){ f.t-=dt; f.pit=-0.10; f.sq=1+0.03*Math.sin(t*5+f.x); if(f.t<=0){ if(f.cr>0){ f.cr-=dt; f.sq=1+0.16*Math.abs(Math.sin(f.cr*14)); if(f.cr<=0) f.t=R(5,16); } else { f.cr=0.5; if(running&&d<26) AUD.croak(clamp(0.7-d/36,0,1)); } }
         let T=Math.hypot(player.pos.x-f.x,player.pos.z-f.z)<2.7&&player.feet<1.5; if(!T) for(const m of monsters) if(m.alive && Math.abs(m.g.position.x-f.x)<2.3 && Math.abs(m.g.position.z-f.z)<2.3){ T=true; break; } if(T) hop(f); }
       else { f.t+=dt; const u=Math.min(1,f.t/0.40); f.x=lerp(f.A[0],f.A[2],u); f.z=lerp(f.A[1],f.A[3],u); f.y=GROUND_Y+1.5*u*(1-u); f.pit=-0.75+1.5*u; f.sq=1.12-0.25*Math.sin(u*3.14); if(u>=1){ f.y=GROUND_Y; if(LEVEL.water(f.x,f.z)||Math.hypot(f.q.cx-f.x,f.q.cz-f.z)<0.2){ WATER.ripple(f.x,f.z,0.8); if(d<34) VFX.spray(f.x,GROUND_Y+0.08,f.z,6,[0xcfe6ff,0x8fb8d8],1.7,{up:1,life:0.4,grav:9,w:0.018,len:0.03}); if(running) AUD.plop(clamp(0.8-d/24,0,1)); f.st=2; f.t=R(9,20); continue; } hop(f); } }
+      if(!seen(f.x,f.y,f.z,32)) continue;
       E.set(f.pit,f.yaw,0); M1.compose(V.set(f.x,f.y,f.z),Q1.setFromEuler(E),S.set(f.s*(2-f.sq),f.s*f.sq,f.s)); frogIM.setMatrixAt(n++,M1); }
     flush(frogIM,n); }
 

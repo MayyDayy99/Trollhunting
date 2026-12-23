@@ -24,7 +24,7 @@ const TPROPS=(function(){
     for(let i=0;i<p.count;i++){ let x=p.getX(i), y=p.getY(i), z=p.getZ(i); const a=Math.atan2(z,x), t=y*2, r=Math.hypot(x,z)/0.5, k=1+0.075*Math.cos(a*8)*r+(t<0?0.16*t:0); p.setXYZ(i,x*k,y*1.08-(t>0.86?(t-0.86)*1.6:0),z*k); } smoothNormals(sk,80);
     const vein=(x,y,z)=>{ const a=Math.atan2(z,x), t=clamp(y/0.5,-1,1); return [0.5+0.5*Math.cos(a*8+0.6*Math.sin(t*4)), t, vnoise3(x*9,y*9,z*9)]; };
     const g=decoGeo([{geo:sk,c:(x,y,z)=>{ const [b,t,n]=vein(x,y,z), k=(0.35+0.65*b)*(0.72+0.28*t), w=n>0.70?0.45:1; return [0.52*k*w,0.66*k*w,0.10*k]; },glow:(x,y,z)=>{ const [b,t,n]=vein(x,y,z); return 0.22+1.15*b*b*(0.45+0.55*Math.max(0,t))*(n>0.70?0.25:1); },tint:0.5}]);
-    out.podIM=scatter(g,decoMat,LEVEL.pods.length,i=>({x:LEVEL.pods[i].x,z:LEVEL.pods[i].z,y:0.68,s:1,ry:i}),{bloom:true,cast:true});
+    out.podIM=scatter(g,decoMat,LEVEL.pods.length,i=>({x:LEVEL.pods[i].x,z:LEVEL.pods[i].z,y:0.68,s:1,ry:i}),{bloom:true,cast:true,live:true});
     LEVEL.pods.forEach((q,i)=>{ solidCyl(q.x,q.z,0.5,{mob:true,ar:0.46,atop:GROUND_Y+1.15}); contactBlob(q.x,q.z,1.3); out.pods.push({x:q.x,z:q.z,ry:i*1.3,solid:last(SOLIDS)}); }); }
 
   /* ---- SZUROKGÖDRÖK: fényes fekete tócsa sárperemmel, félig elsüllyedt csontokkal ---- */
@@ -56,7 +56,7 @@ const TPROPS=(function(){
       for(const s of [-1,1]) for(const d of [-1,1]) L.push({geo:tone(taperTube([V3(s*1.25,0,d*0.05),V3(s*1.25,-LOG_L*0.5,d*0.17),V3(s*1.25,-LOG_L+0.10,d*0.40)],t=>0.034,5,5),0.72,0.58,0.40)});
       for(const s of [-1,1]){ const t=new THREE.TorusGeometry(0.425,0.036,5,18).rotateY(Math.PI/2).toNonIndexed(); t.deleteAttribute('uv'); L.push({geo:tone(t,0.72,0.58,0.40),x:s*1.25,y:-LOG_L}); } return mergeGeos(L); })();
     const knot=decoGeo([{geo:new THREE.TorusKnotGeometry(0.125,0.048,44,7,2,3),c:0xffa030,glow:1.5,tint:1},{geo:new THREE.SphereGeometry(0.10,10,8),c:0xffd070,glow:2.4,tint:1},...[0,1,2].map(i=>({geo:strip([[0,0],[0.02,-0.24],[-0.03,-0.52]],[0.05,0.065,0.02],0.2),x:Math.cos(i*2.1)*0.1,z:Math.sin(i*2.1)*0.1,ry:i*2.1,y:-0.1,c:0x8c1710,glow:0.12,sway:y=>0.10*Math.max(0,-y)}))]);
-    out.knotIM=scatter(knot,decoMat,LEVEL.logs.length,()=>({x:0,z:0,y:-9,s:1}),{bloom:true});
+    out.knotIM=scatter(knot,decoMat,LEVEL.logs.length,()=>({x:0,z:0,y:-9,s:1}),{bloom:true,live:true});
     LEVEL.logs.forEach((q,i)=>{ const ry=Math.atan2(q.ux,q.uz), cx=Math.cos(ry), sx=Math.sin(ry), at=(lx,lz)=>[q.x+lx*cx+lz*sx, q.z-lx*sx+lz*cx];   // helyi x = keresztben, z = az oltár felé
       put(post,envWoodV,q.x,0,q.z,ry); for(const s of [-1,1]){ const [px,pz]=at(s*2.6,0); solidCyl(px,pz,0.30,{mob:true,ar:0.21,atop:GROUND_Y+LOG_Y+0.4}); contactBlob(px,pz,1.0); for(const d of [-1,1]){ const [bx,bz]=at(s*2.62,d*0.75); solidCyl(bx,bz,0.16,{mob:true,ar:0.10,atop:GROUND_Y+0.8}); } } shotStrip(q.x,q.z,cx,-sx,3.05,0.17,LOG_Y-0.17,LOG_Y+0.22);
       const m=moving(put(beam,envWoodV,q.x,LOG_Y,q.z,ry)); m.rotation.order='YXZ'; m.rotation.x=-LOG_UP;
@@ -96,7 +96,7 @@ const TPROPS=(function(){
     // csigavonalas kalap: messziről is más, mint a díszgombák — "ide ugorj"
     const swirl=(x,z)=>{ const r=Math.hypot(x,z), a=Math.atan2(z,x); return smoothstep01((Math.sin(a*3+r*8.5)+0.25)*2.2); };
     const g=decoGeo([{geo:cap,c:(x,y,z)=>{ const r=Math.hypot(x,z), w=swirl(x,z), k=0.8+0.2*vnoise3(x*5,1,z*5); return r>0.955||y<0.2?[1.0*k,0.72*k,0.38*k]:[lerp(0.80,1.0,w)*k,lerp(0.10,0.66,w)*k,lerp(0.03,0.16,w)*k]; },glow:(x,y,z)=>{ const r=Math.hypot(x,z); return r>0.955||y<0.2?0.9:0.10+0.85*swirl(x,z); }},{geo:gill,c:(x,y,z)=>{ const s=0.7+0.3*Math.cos(Math.atan2(z,x)*26); return [1.0*s,0.58*s,0.26*s]; },glow:0.7},{geo:stem,c:0xb8a888,glow:0.05},{geo:skirt,c:0xd8c8a0,glow:0.08}]);
-    out.bounceIM=scatter(g,decoMat,LEVEL.bounces.length,i=>({x:LEVEL.bounces[i].x,z:LEVEL.bounces[i].z,s:1,ry:i}),{bloom:true,cast:true});
+    out.bounceIM=scatter(g,decoMat,LEVEL.bounces.length,i=>({x:LEVEL.bounces[i].x,z:LEVEL.bounces[i].z,s:1,ry:i}),{bloom:true,cast:true,live:true});
     LEVEL.bounces.forEach((q,i)=>{ solidCyl(q.x,q.z,0.92,{climb:true,mob:true,top:GROUND_Y+0.44,ar:[0.98,0.0,1.0]}); contactBlob(q.x,q.z,1.5); out.bounces.push({x:q.x,z:q.z,v:q.v,ry:i}); }); }
 
   /* ---- DRÓTKÖTÉLPÁLYÁK: oszlop a lombház szélén, belógó kötél az oltár felé, csiga fogantyúval ---- */
@@ -108,7 +108,7 @@ const TPROPS=(function(){
       // kopott jel a földön, ahol a fogantyú elenged
       out.zips.push({ax:q.ax,az:q.az,ay:q.ay,dx,dz,L,ux,uz,ry,Y}); });
     const iron=0x1b1d22, bar=decoGeo([{geo:new THREE.CylinderGeometry(0.075,0.075,0.05,14),rz:Math.PI/2,y:0.045,c:iron},{geo:new THREE.BoxGeometry(0.035,0.30,0.06),x:0.045,y:-0.09,c:iron},{geo:new THREE.BoxGeometry(0.035,0.30,0.06),x:-0.045,y:-0.09,c:iron},{geo:new THREE.CylinderGeometry(0.018,0.018,0.34,6),y:-0.36,c:0x6a4a2a},{geo:new THREE.CylinderGeometry(0.032,0.032,0.62,9),rz:Math.PI/2,y:-0.53,c:0x7a4a22},{geo:new THREE.CylinderGeometry(0.040,0.040,0.11,9),rz:Math.PI/2,x:0.24,y:-0.53,c:0xffb050,glow:0.7},{geo:new THREE.CylinderGeometry(0.040,0.040,0.11,9),rz:Math.PI/2,x:-0.24,y:-0.53,c:0xffb050,glow:0.7}]);
-    out.barIM=scatter(bar,decoMat,2,i=>{ const q=out.zips[i]; return {x:q.ax,z:q.az,y:q.Y(0),s:1,ry:q.ry}; },{bloom:true}); }
+    out.barIM=scatter(bar,decoMat,2,i=>{ const q=out.zips[i]; return {x:q.ax,z:q.az,y:q.Y(0),s:1,ry:q.ry}; },{bloom:true,live:true}); }
 
   /* ---- halvány fényudvar minden célba vehető / használható tárgyon (egy rajzolási hívás) ---- */
   { const N=out.pods.length+out.logs.length+out.bounces.length+out.zips.length, pos=[], col=new Float32Array(N*3); for(const q of out.pods) pos.push(q.x,GROUND_Y+0.8,q.z); for(const q of out.logs) pos.push(q.knot.x,q.knot.y,q.knot.z); for(const q of out.bounces) pos.push(q.x,GROUND_Y+0.55,q.z); for(const q of out.zips) pos.push(q.ax,q.Y(0)-0.5,q.az);

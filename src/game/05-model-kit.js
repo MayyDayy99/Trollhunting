@@ -229,5 +229,5 @@ function buildContactBlobs(){
   const im=new THREE.InstancedMesh(new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:GLOW,color:0x020508,transparent:true,opacity:0.62,depthWrite:false,fog:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}), _blobList.length);
   const m=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3();
   _blobList.forEach((b,i)=>{ p.set(b[0],GROUND_Y+0.012,b[1]); s.set(b[2],1,b[2]); m.compose(p,q,s); im.setMatrixAt(i,m); });
-  im.instanceMatrix.needsUpdate=true; im.frustumCulled=false; im.layers.set(NOBLOOM_LAYER); im.renderOrder=-2; scene.add(im);
+  im.instanceMatrix.needsUpdate=true; im.userData.still=true; im.frustumCulled=false; im.layers.set(NOBLOOM_LAYER); im.renderOrder=-2; scene.add(im);
 }

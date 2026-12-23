@@ -117,7 +117,7 @@ const MUSH_CAP=(function(){ const g=new THREE.SphereGeometry(0.3,20,9,0,6.2832,0
   /* ---- megalit kőkör (henge) az aréna peremén: vésett, felfelé keskenyedő menhirek körben ---- */
   /* Az upright kövek a BOUND_R-en kívül, sűrűn körben. Mindegyik álló kő ütközőt kap, így a perem fizikailag is zárt. */
   const N_STONE=34, RING=BOUND_R+3.0; const STONE=makeMenhirGeo(4.2, 1.7,5.6,1.15);
-  const stoneIM=new THREE.InstancedMesh(STONE, envRock, N_STONE); stoneIM.castShadow=true; stoneIM.receiveShadow=true;
+  const stoneIM=new THREE.InstancedMesh(STONE, envRock, N_STONE); stoneIM.userData.still=true; stoneIM.castShadow=true; stoneIM.receiveShadow=true;
   const _sm=new THREE.Matrix4(), _sq=new THREE.Quaternion(), _ss=new THREE.Vector3(), _sp=new THREE.Vector3(), _se=new THREE.Euler();
   let nStone=0;
   for(let i=0;i<N_STONE;i++){ const a=(i/N_STONE)*6.283 + rand(-0.04,0.04), r=RING+rand(-0.6,1.2); const fallen=Math.random()<0.12; const h=rand(0.95,1.35);
@@ -131,7 +131,7 @@ const MUSH_CAP=(function(){ const g=new THREE.SphereGeometry(0.3,20,9,0,6.2832,0
   /* ---- folytonos MOHÁS SZIKLAFAL-gyűrű a kövek mögött: nagy vésett sziklák (a moha-tetőt a kő-shader adja) ---- */
   const N_WALL=60, WALLR=BOUND_R+6.0;
   const WALLG=makeRockGeo(41.3, GEO_DETAIL, 12);
-  const wallIM=new THREE.InstancedMesh(WALLG, envRock, N_WALL); wallIM.castShadow=true; wallIM.receiveShadow=true;
+  const wallIM=new THREE.InstancedMesh(WALLG, envRock, N_WALL); wallIM.userData.still=true; wallIM.castShadow=true; wallIM.receiveShadow=true;
   const _wm=new THREE.Matrix4(), _wq=new THREE.Quaternion(), _wp=new THREE.Vector3(), _we=new THREE.Euler(), _wsv=new THREE.Vector3();
   let nWall=0;
   for(let i=0;i<N_WALL;i++){ const a=(i/N_WALL)*6.283 + rand(-0.02,0.02), r=WALLR+rand(-1.2,1.2), sc=rand(3.3,5.2);

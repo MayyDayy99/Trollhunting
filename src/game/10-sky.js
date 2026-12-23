@@ -5,7 +5,7 @@
 skyGroup = new THREE.Group(); scene.add(skyGroup); SKY_U.uHdr=HDR_U;
 (function skyDome(){
   const mat=new THREE.ShaderMaterial({ uniforms:SKY_U, side:THREE.BackSide, depthWrite:false, fog:false, toneMapped:false,
-    vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.0)).xyww; }',   // xyww: mindig a legtávolabbi mélységen, a túloldali hegycsúcsok sem kerülnek mögé
     fragmentShader:[
       'uniform float uTime,uQ,uStorm,uHdr; uniform vec3 uMoon,uHorizon,uStormCol; varying vec3 vDir;',TONE_GLSL,
       'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }',
@@ -46,7 +46,7 @@ skyGroup = new THREE.Group(); scene.add(skyGroup); SKY_U.uHdr=HDR_U;
       '  #include <encodings_fragment>',
       '}'].join('\n') });
   const dome=new THREE.Mesh(new THREE.SphereGeometry(360,32,20), mat);
-  dome.renderOrder=-10; dome.frustumCulled=false; skyGroup.add(dome);
+  dome.renderOrder=60; dome.frustumCulled=false; skyGroup.add(dome);   // a nem átlátszók közül UTOLSÓNAK: a drága ég-shader csak ott fut, ahol tényleg látszik az ég
 })();
 
 /* hold — kráteres, peremsötétedő shader-korong (billboard) + szoros mag-glow (bloom) + lágy additív haló */

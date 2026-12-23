@@ -24,6 +24,7 @@ function warmup(done){
   const rehearse=()=>{ camera.position.set(wx+9,GROUND_Y+4.5,wz+17); camera.lookAt(wx+9,GROUND_Y+1.2,wz); camera.updateMatrixWorld(true); };
   // VALÓDI, fázisokra bontott előtöltés — a csík MINDEN lépése tényleges munkát jelez, lépések közt kirajzolódik:
   // 7× troll-építés -> FX-előmelegítés -> shader-fordítás (a legnehezebb lépés) -> főpróba-renderek.
+  try{ RCULL.init(); }catch(e){ console.warn('[render cull] kimarad:', e && e.message); }   // csúcs-összevonás, álló árnyékok (12-render-cull.js)
   const steps=[], warmEls=['fire','ice','poison','lightning',null,'fire','ice'];
   ['grunt','scout','brute','shaman','spitter','wisp','shard'].forEach((ty,idx)=>
     steps.push(()=>{ try{ const m=makeMonster(ty,1.0,100,2.5,warmEls[idx]); m.g.position.set(wx+dummies.length*3, GROUND_Y, wz); dummies.push(m); }catch(_e){} }));
@@ -78,13 +79,14 @@ function warmup(done){
     // takarítás: a csak a bemelegítéshez felfedett objektumok újra rejtve; a próbabábuk lekerülnek a színről (de élnek tovább: WARM_HOLD), a zónák + poolok nyugalomba
     for(const o of warmShown) o.visible=false;
     for(const o of warmDark) o.visible=true;
-    for(const m of dummies){ if(m.iceShell) removeIceShell(m); scene.remove(m.g); WARM_HOLD.push(m); }
+    for(const m of dummies){ if(m.iceShell) removeIceShell(m); scene.remove(m.g); trollLodDrop(m,true); WARM_HOLD.push(m); }
     clearZones();
     beamTube.visible=false; resetAbolts(); resetBombs(); if(wbolts[0]) wbolts[0].g.visible=false;
     for(let i2=0;i2<4;i2++){ const a=arrows[i2]; if(!a) break; a.el='base'; a.flames=null; applyArrowVisual(a); a.g.visible=false; a.active=false; }   // a felmelegítő nyilak nullára
     if(typeof BOW_SKINS!=='undefined'){ dressBow(equippedBow); BOW_SKINS.sigil.g.visible=false; }
     ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset(); BOWHANDS.reset();
     clearBossHazards(); BLOOD.reset(); GIBS.reset(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();
+    RCULL.start();
     if(loadingEl) loadingEl.classList.add('hide');
     done();
   })();

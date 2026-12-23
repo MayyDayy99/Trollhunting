@@ -170,7 +170,7 @@ const PROPS_READY = (function loadGenProps(){
           ROCK_SPOTS.forEach((s, i) => { q.setFromAxisAngle(up, s.ry);
             im.setMatrixAt(i, m4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.sx, s.sy, s.sz))); });
           im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true;
-          im.frustumCulled = false;   // r128: az instanced háló befoglaló gömbje csak az alap-geometriáé, a szétszórt példányokat levágná
+          im.userData.still = true; im.frustumCulled = false;   // r128: az instanced háló befoglaló gömbje csak az alap-geometriáé, a szétszórt példányokat levágná
           out.add(im);   // (izzó-réteg nincs: a kövön nincs rúna, és a gyerek-háló nem lenne példányosítva)
         });
         out.userData.genProp = 'mossRock'; scene.add(out); resolve(out);
