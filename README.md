@@ -2,11 +2,11 @@
 
 A first-person **archery wave-survival** game: you're the last archer in a
 forest-night glade, holding off hordes of mossy trolls with a charged longbow
-and a deep **elemental arrow system**. The whole game is one self-contained HTML
-file (Three.js r128, no build step), with an optional **2–4 player co-op**
+and a deep **elemental arrow system**. It builds into one self-contained HTML
+file (Three.js r128, bundled by Vite), with an optional **2–4 player co-op**
 server.
 
-**▶ Play single-player: https://mayydayy99.github.io/GameDev/**
+**▶ Play single-player: https://trollhunting.maydayprod.app/**
 
 ---
 

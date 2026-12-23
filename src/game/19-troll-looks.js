@@ -233,7 +233,7 @@ function makeMonsterGen(type, scale, hp, speed, el, seed){
     if(gen.weapon.userData && gen.weapon.userData.crystal) m.staffCrystal = gen.weapon.userData.crystal;   // SÁMÁN: nyaláb/varázslat kiindulópont + pulzus
   }
   if(T.id==='shaman'){ m.healTimer=rand(1.5,3.0); m.auraPulse=0; m.castTimer=rand(1.2,2.6); m.casting=0; m.beaming=false; m.beamAcc=0; }   // sámán AI-óra (a régi T.build állította)
-  if(T.id==='spitter'){ m.rangedTimer=rand(0.8,2.0); }
+  if(T.id==='spitter'){ m.rangedTimer=rand(0.8,2.0); } else if(T.id==='wisp') m.rangedTimer=T.rangedCd*rand(0.5,1.0);
   m.el = (el!==undefined) ? el : (T.el||null);                   // a TrollGen már beépítette az elem-vizuált (tint+aura) a genomból
   // FEJLÖVÉS-GÖMB a VALÓDI fejhez: a genom bodyCY/headCY becslése a kis kasztoknál (scout/shard) elcsúszott,
   // ezért a fej tényleges világ-magasságából számolunk (a legacy rig is így tett).

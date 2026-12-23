@@ -7,7 +7,7 @@ const { between, game } = require('./source.cjs');
 
 const ctx = () => {
   const c = vm.createContext({ THREE, Math, console, Float32Array, Int32Array, Uint16Array, Uint32Array });
-  vm.runInContext(between('function weldGeo(', 'RCULL=(function(){') + '\nObject.assign(globalThis,{weldGeo,lodIndexInto,trollLodBuild,trollLodAdd,trollLodDrop,trollLodRange,TROLL_LODS,LOD_CELL,LOD_ROOM});', c);
+  vm.runInContext(between('function weldGeo(', 'RCULL=(function(){') + '\nObject.assign(globalThis,{weldGeo,evenInstanceColors,lodIndexInto,trollLodBuild,trollLodAdd,trollLodDrop,trollLodRange,TROLL_LODS,LOD_CELL,LOD_ROOM});', c);
   return c;
 };
 const paint = g => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c[i * 3] = Math.round(p.getX(i) * 4) / 8 + 0.5; g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
@@ -27,6 +27,17 @@ test('hard edges stay hard, and geometry that cannot win or is not plain is left
   const ready = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), p = ready.attributes.position; assert.equal(c.weldGeo(ready), 0); assert.equal(ready.attributes.position, p);
   const small = new THREE.PlaneGeometry(1, 1).toNonIndexed(); assert.equal(c.weldGeo(small), 0); assert.equal(small.index, null);
   const packed = new THREE.SphereGeometry(1, 16, 12).toNonIndexed(); packed.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(packed.attributes.position.count * 2), 2)); assert.equal(c.weldGeo(packed), 0);
+});
+
+test('instanced meshes that share a material either all have instance colours or none (three r128 throws otherwise)', () => {
+  const c = ctx(), scene = new THREE.Scene(), rock = new THREE.MeshStandardMaterial(), leaf = new THREE.MeshStandardMaterial(), water = new THREE.MeshStandardMaterial(), geo = new THREE.BoxGeometry(1, 1, 1);
+  const add = (mat, n, tint) => { const m = new THREE.InstancedMesh(geo, mat, n); if (tint) for (let i = 0; i < n; i++) m.setColorAt(i, new THREE.Color(0.5, 0.6, 0.7)); m.count = Math.min(n, 2); scene.add(m); return m; };
+  const ripple = add(water, 2, false), pebbles = add(rock, 5, true), stones = add(rock, 7, false), wall = add([rock, water], 3, false), fern = add(leaf, 4, true), v = rock.version, w = leaf.version;
+  assert.equal(c.evenInstanceColors(scene), 3, 'stones, wall, and the ripple that shares the second material of the wall');
+  for (const m of [stones, wall, ripple]) assert.ok(m.instanceColor.count === m.instanceMatrix.count && m.instanceColor.array.every(q => q === 1), 'white, one per instance');
+  assert.ok(Math.abs(pebbles.instanceColor.array[0] - 0.5) < 1e-6 && fern.instanceColor.count === 4, 'existing colours are kept');
+  assert.ok(rock.version > v && leaf.version === w, 'only the mixed material is rebuilt');
+  assert.equal(c.evenInstanceColors(scene), 0);
 });
 
 // egy troll-háló két csonttal: gömb (test) + vékony, kétoldalas lap (ruha)

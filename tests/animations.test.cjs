@@ -201,6 +201,52 @@ test('every weapon survives every action: poses stay finite and the raised weapo
   }
 });
 
+test('every ranged shot is announced: a full wind-up at every frame rate, and only while the troll sees its target', () => {
+  const wind = vm.runInContext('SHOT_WIND', ctx), prep = vm.runInContext('shotPrep', ctx);
+  assert.ok(wind >= 0.4, 'the player needs time to react');
+  for (const fps of [20, 60, 144]) {
+    const m = { rangedTimer: 1 }, dt = 1 / fps;
+    for (let i = 0; i < fps * 3; i++) {                                   // the target is behind cover
+      assert.equal(ctx.shotClock(m, dt, false, 2.6), false, 'no shot through cover');
+      assert.equal(prep(m), 0, 'no wind-up without a target');
+    }
+    let t = 0, last = 0;
+    while (!ctx.shotClock(m, dt, true, 2.6)) { t += dt; assert.ok(prep(m) >= last); last = prep(m); }
+    assert.ok(Math.abs(t + dt - wind) < dt + 1e-9, `${fps} fps: the wind-up takes ${(t + dt).toFixed(2)} s`);
+    assert.equal(m.rangedTimer, 2.6); assert.equal(m._castRecoil, 1);
+    m.rangedTimer = wind * 0.3; const before = prep(m);                   // the target dives behind cover half way through
+    ctx.shotClock(m, dt, false, 2.6);
+    assert.ok(prep(m) < before && prep(m) > before - 0.35, 'the arm is lowered, it does not snap back');
+  }
+});
+
+test('the wisp raises its palm and the spitter leans back with an opening mouth before they shoot', () => {
+  const at = (caste, timer, recoil) => {
+    const m = monster(caste, 'none'); m.rangedTimer = timer;
+    for (let i = 0; i < 30; i++) { m.rangedTimer = timer; m._castRecoil = recoil; ctx.animateMonster(m, 1 / 60); }
+    return m;
+  };
+  const rest = at('wisp', 2, 0), up = at('wisp', 0.03, 0), shot = at('wisp', 2, 0.75);
+  assert.ok(hand(up, 'R').y > hand(rest, 'R').y + 0.5, 'the palm goes up');
+  assert.ok(Math.abs(hand(up, 'L').y - hand(rest, 'L').y) < 0.25, 'only the casting hand');
+  assert.ok(hand(shot, 'R').z > hand(rest, 'R').z + 0.2, 'and strikes towards the target');
+  const calm = at('spitter', 2, 0), back = at('spitter', 0.03, 0), spit = at('spitter', 2, 0.75);
+  assert.ok(back.torso.rotation.x < calm.torso.rotation.x - 0.25 && back.jaw.rotation.x > calm.jaw.rotation.x + 0.2, 'leans back, mouth open');
+  assert.ok(spit.torso.rotation.x > calm.torso.rotation.x + 0.3, 'and throws itself forward');
+  // the release swings through in a few frames instead of jumping from one pose to the other
+  for (const [caste, side] of [['wisp', 'R'], ['shaman', 'R']]) {
+    const m = monster(caste, caste === 'shaman' ? 'staff' : 'none'); m.type = { castWind: 1 };
+    for (let i = 0; i < 40; i++) { if (caste === 'shaman') m.casting = 0.01; else m.rangedTimer = 0.01; ctx.animateMonster(m, 1 / 60); }
+    m.casting = 0; m.rangedTimer = 2; let before = hand(m, side), total = 0;
+    for (let i = 0; i < 6; i++) {
+      m._castRecoil = Math.max(0, 1 - i / 15); ctx.animateMonster(m, 1 / 60);
+      const now = hand(m, side), d = Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z);
+      assert.ok(d < 0.42, `${caste}: the hand jumps ${d.toFixed(2)} m in one frame`); total += d; before = now;
+    }
+    assert.ok(total > 0.35, `${caste}: there is a strike to see (${total.toFixed(2)} m)`);
+  }
+});
+
 test('healing does not trigger a hit reaction, and hit recoil decays instead of accumulating', () => {
   const m = walk(60);
   m.hp -= 20;

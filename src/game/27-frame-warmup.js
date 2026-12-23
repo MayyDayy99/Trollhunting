@@ -26,6 +26,7 @@ function warmup(done){
   // VALÓDI, fázisokra bontott előtöltés — a csík MINDEN lépése tényleges munkát jelez, lépések közt kirajzolódik:
   // 7× troll-építés -> FX-előmelegítés -> shader-fordítás (a legnehezebb lépés) -> főpróba-renderek.
   initPoints();
+  evenInstanceColors(scene);
   try{ RCULL.init(); }catch(e){ console.warn('[render cull] kimarad:', e && e.message); }   // csúcs-összevonás, álló árnyékok (12-render-cull.js)
   const steps=[], warmEls=['fire','ice','poison','lightning',null,'fire','ice'];
   ['grunt','scout','brute','shaman','spitter','wisp','shard'].forEach((ty,idx)=>

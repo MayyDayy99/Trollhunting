@@ -154,8 +154,16 @@ test('the zip line takes the archer down smoothly, and jumping lets go', () => {
 });
 
 test('camping up high draws rocks, and in co-op the map traps stay silent', () => {
-  const c = level(), m = c.troll(10, 0, { gen: {}, genome: { weapon: 'club' }, seed: 1, atkPhase: 0, fists: { L: { getWorldPosition: v => v.set(10, 1, 0) } } }); m._sg = true; Object.assign(c.player, { feet: 4.1, onGround: true });
-  c.run(3); assert.equal(c.LTAC.siege(m, 1 / 60, 10), false); c.run(1); let threw = false; c.run(6, 60, () => { c.LTAC.siege(m, 1 / 60, 10); threw = threw || c.LTAC.rocks.some(b => b.on); }); assert.ok(threw);
+  const hand = { x: 10, y: 1, z: 0 }, m0 = { gen: {}, genome: { weapon: 'club' }, seed: 1, atkPhase: 0, fists: { L: { getWorldPosition: v => v.set(hand.x, hand.y, hand.z) } } };
+  const c = level(), m = c.troll(10, 0, m0); m._sg = true; Object.assign(c.player, { feet: 4.1, onGround: true });
+  c.run(3); assert.equal(c.LTAC.siege(m, 1 / 60, 10), false); c.run(1);
+  let threw = false, held = 0;
+  c.run(6, 60, i => {                                                 // the order of the main loop: AI, then the pose moves the hand, then the rock is placed into it
+    c.LTAC.siege(m, 1 / 60, 10); const rock = m._rock; hand.y = 1 + Math.sin(i); c.LTAC.carry(m);
+    if (rock) { held++; assert.ok(Math.abs(rock.g.position.y - (hand.y - 0.10 * m.scale)) < 1e-9 && rock.g.position.x === hand.x, 'the rock is in the hand, and it leaves from there'); }
+    threw = threw || c.LTAC.rocks.some(b => b.on);
+  });
+  assert.ok(threw && held > 30);
   c.player.feet = 0; c.run(4); assert.ok(c.LTAC.deckT < 1e-6); m._thr = 0; assert.equal(c.LTAC.siege(m, 1 / 60, 10), false);
   c.coop = true; c.run(0.1); assert.ok(c.TAC_T.every(q => !q.on)); c.LTAC.burst(c.LTAC.pods[0], 'fire'); c.LTAC.release(c.LTAC.logs[0]); assert.equal(c.LTAC.ignite(c.LTAC.tars[0]), false); assert.equal(c.zones.length, 0); assert.equal(c.LTAC.logs[0].st, 'armed'); assert.equal(c.LTAC.slow, 1);
   c.run(40, 10); assert.equal(c.LTAC.shr.act, null); for (let i = 0; i < 7; i++) assert.equal(c.LTAC.hot(i), 0);

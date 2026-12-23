@@ -332,22 +332,41 @@ function makeBomb(){
 for(let i=0;i<24;i++) ebombs.push(makeBomb());
 // LIDÉRC távolsági jég-lövedék (a köpködő-bomba mintájára, saját pool)
 // a sámánbot kristályának fénye: a régi hálónál emissive, a generáltnál a kristály mérete + glóriája lüktet
+/* A LÖVÉS HELYE: az AI csak jelzi a lövést (m._shot) és a nyalábot (m._beam = célpont), mindkettő a KÉSZ póz után indul (25-main-loop.js, 29-coop.js) –
+   a mozdulat beállítása előtt a kéz és a bot még máshol van (a nyaláb eddig 1,5 m-rel a kristály mellől, a jég a lidérc mellkasából jött).
+   Sámán: a bot kristálya, lidérc: a jobb tenyér, köpködő: a száj. */
+const _shSp=new THREE.Vector3(), _beamTo=new THREE.Vector3();
+function shotFrom(m,o){ const id=m.typeId, n=(id==='shaman'?m.staffCrystal:id==='spitter'?m.jaw:null)||(m.fists&&m.fists.R), p=m.g.position; if(!n) return o.set(p.x,p.y+m.bodyCY*0.9,p.z);
+  n.updateWorldMatrix(true,false); if(id==='spitter') o.set(0,0,0.34); else if(id==='wisp') o.set(0,-0.14,0.06); else o.set(0,0,0); return o.applyMatrix4(n.matrixWorld); }
+// a felhúzás alatt a lövedék már a tenyérben / szájban nő: foglalt darab a poolból, ami magától eltűnik, ha a troll közben meghal vagy megfagy
+function holdShot(pool,m,o,k){ const b=pool.find(x=>x.hold&&x.by===m)||pool.find(x=>!x.active&&!x.hold); if(!b) return; b.by=m; b.hold=2; b.g.visible=true; b.g.position.copy(o); b.g.scale.setScalar(k); }
+function takeShot(pool,m){ const b=pool.find(x=>x.hold&&x.by===m)||pool.find(x=>!x.active&&!x.hold)||pool[0]; b.hold=0; b.by=null; b.g.scale.setScalar(1); return b; }
+function idleShot(b){ if(b.hold && !--b.hold){ b.by=null; b.g.visible=false; b.g.scale.setScalar(1); } }
+function trollShots(m,dt,t){ const id=m.typeId; if(m._rock) LTAC.carry(m); if(id!=='shaman'&&id!=='wisp'&&id!=='spitter') return;
+  if(m.frozenSolid>0){ m._shot=0; return; }
+  const prep=id==='shaman'?0:m._shot?1:m.rooted>0?0:shotPrep(m); if(!(m._shot||m._beam||prep>0)) return; const o=shotFrom(m,_shSp);
+  if(m._beam){ const b=m._beam; m._beam=null; drawBeam(o.x,o.y,o.z, b.x,b.y,b.z, t); }
+  if(prep>0) holdShot(id==='wisp'?wbolts:ebombs,m,o,id==='wisp'?0.25+0.95*prep:0.15+0.70*prep);
+  if(prep>0 && id==='wisp'){ for(let n=fxSteps(m,'_pf',dt,45);n>0;n--){   // a tenyérbe húzódó jég
+      const a=rand(0,6.283), e=rand(-0.7,1), c=Math.sqrt(1-e*e), r=rand(0.35,0.6), x=Math.cos(a)*c*r, y=e*r, z=Math.sin(a)*c*r, L=0.16; VFX.streak(o.x+x,o.y+y,o.z+z,-x/L,-y/L,-z/L,0xbfeeff,L,0,0,0.022,0.06); } }
+  else if(prep>0) for(let n=fxSteps(m,'_pf',dt,10+26*prep);n>0;n--) VFX.streak(o.x+rand(-0.08,0.08),o.y,o.z+rand(-0.08,0.08),rand(-0.5,0.5),rand(-0.4,0.5),rand(-0.5,0.5),0xa8dc4a,0.32,9,0.6,0.02,0.05);   // csöpögő méreg
+  if(m._shot && !(m._castRecoil>SHOT_OUT)){ const two=m._shot>1; m._shot=0; if(id==='shaman') shamanCast(); else if(id==='wisp') wispFire(m); else { spitterFire(m); if(two) spitterFire(m,rand(0.10,0.22)*(Math.random()<0.5?1:-1)); } } }
 function staffGlow(m,i){ const c=m.staffCrystal; if(c.material){ c.material.emissiveIntensity=i; return; } c.scale.setScalar(0.88+0.10*i); c.children.forEach(o=>{ if(o.isSprite) o.material.opacity=Math.min(0.95,0.32*i); }); }
 const wbolts=[]; const wboltMat=std({color:0x16414f,emissive:0x2a9fe0,emissiveIntensity:0.95,roughness:.25});
 function makeWbolt(){ const g=new THREE.Group(); g.add(mesh(new THREE.IcosahedronGeometry(0.13,2),wboltMat,0,0,0)); const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x4fc4ff,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending})); gl.scale.setScalar(0.7); g.add(gl); g.visible=false; scene.add(g); enableBloom(g); return {g,vel:new THREE.Vector3(),prev:new THREE.Vector3(),life:0,active:false,dmg:10,spin:rand(2,4)}; }
 for(let i=0;i<12;i++) wbolts.push(makeWbolt());
-function wispFire(m){ const b=wbolts.find(x=>!x.active)||wbolts[0]; const p=m.g.position, sx=p.x, sy=p.y+m.bodyCY*0.9, sz=p.z;
+function wispFire(m){ const b=takeShot(wbolts,m), {x:sx,y:sy,z:sz}=_shSp;
   const dx=player.pos.x-sx, dz=player.pos.z-sz, dist=Math.hypot(dx,dz); const T=clamp(dist/10,0.6,1.8);
   const vy=(((player.pos.y-0.4)-sy)+0.5*GRAV*T*T)/T; b.g.position.set(sx,sy,sz); b.prev.set(sx,sy,sz); b.vel.set(dx/T,vy,dz/T);
-  b.dmg=(TROLL_TYPES.wisp.castDmg0||8)+wave*0.4; b.life=0; b.active=true; b.g.visible=true; sparks.burst(sx,sy,sz,8,0x9becff,4,0.4); }
-function updateWbolts(dt){ for(const b of wbolts){ if(!b.active) continue; const kind=flyShot(b,dt,GRAV,0.9,0.2,1.9), bp=b.g.position; b.g.rotation.x+=b.spin*dt;
+  b.dmg=(TROLL_TYPES.wisp.castDmg0||8)+wave*0.4; b.life=0; b.active=true; b.g.visible=true; sparks.burst(sx,sy,sz,8,0x9becff,4,0.4); VFX.flare(sx,sy,sz,0x8fdcff,1.3,0.16); if(AUD.whoosh) AUD.whoosh(); }
+function updateWbolts(dt){ for(const b of wbolts){ if(!b.active){ idleShot(b); continue; } const kind=flyShot(b,dt,GRAV,0.9,0.2,1.9), bp=b.g.position; b.g.rotation.x+=b.spin*dt;
   if(fxSteps(b,'_tr',dt,40)) VFX.streak(bp.x,bp.y,bp.z, -b.vel.x*0.12+rand(-0.6,0.6),-b.vel.y*0.12+rand(-0.6,0.6),-b.vel.z*0.12+rand(-0.6,0.6), 0x6fd0ff, rand(0.22,0.4),1.5,1,0.03,0.10);   // jeges csóva
   if(kind==='player'){ damagePlayerFrom(b, b.dmg); EFX.flash(bp.x,bp.y,bp.z,0x9fd0ff,0.4,1.6,0.22); }
   else if(kind){ EFX.flash(bp.x,bp.y+0.1,bp.z,0x9becff,0.3,1.4,0.2); sparks.burst(bp.x,bp.y,bp.z,8,0x9becff,4,0.4); }
   if(kind || b.life>4){ b.active=false; b.g.visible=false; } } }
-function spitterFire(m, spread){
-  const b=ebombs.find(x=>!x.active) || ebombs[0];
-  const p=m.g.position, sx=p.x, sy=p.y+m.bodyCY*0.9, sz=p.z;
+function spitterFire(m,spread){
+  const b=takeShot(ebombs,m);
+  const {x:sx,y:sy,z:sz}=_shSp;
   let tx=player.pos.x, ty=player.pos.y-0.2, tz=player.pos.z;
   if(spread){ const a=Math.atan2(tz-sz,tx-sx)+spread, dd=Math.hypot(tx-sx,tz-sz); tx=sx+Math.cos(a)*dd; tz=sz+Math.sin(a)*dd; }   // FEJLESZTÉS: 2. lövedék oldalszórása
   const dx=tx-sx, dz=tz-sz, dist=Math.hypot(dx,dz);
@@ -358,7 +377,7 @@ function spitterFire(m, spread){
   sparks.burst(sx,sy,sz,8,0x9acb3a,4,0.4); if(AUD.growl) AUD.growl();
 }
 function updateBombs(dt){
-  for(const b of ebombs){ if(!b.active) continue;
+  for(const b of ebombs){ if(!b.active){ idleShot(b); continue; }
     const kind=flyShot(b,dt,GRAV,0.7,0.4,1.6), bp=b.g.position; b.g.rotation.x+=b.spin*dt; b.g.rotation.y+=b.spin*0.7*dt;
     if(kind==='player'){ damagePlayerFrom(b, b.dmg); gore.burst(bp.x,bp.y,bp.z,16,0x6b8f3a,5,0.5); gore.burst(bp.x,bp.y,bp.z,6,0x2c4636,4,0.3); }
     else if(kind){ gore.burst(bp.x,bp.y,bp.z,14,0x6b8f3a,4,0.4);
@@ -367,18 +386,16 @@ function updateBombs(dt){
     if(b.life>5){ b.active=false; b.g.visible=false; }
   }
 }
-function resetBombs(){ for(const b of ebombs){ b.active=false; b.g.visible=false; } }
+function resetBombs(){ for(const b of [...ebombs,...wbolts]){ b.active=false; b.hold=0; b.by=null; b.g.visible=false; b.g.scale.setScalar(1); } }
 
 /* ===== SÁMÁN: arkán lövedék (lassan követő, kerülhető) + gyengítő varázs-nyaláb (HEX) ===== */
-const _shSp=new THREE.Vector3();
 const abolts=[];
 const arcMat=new THREE.MeshStandardMaterial({color:0x16414f,emissive:0x2496ff,emissiveIntensity:1.0,roughness:.3,flatShading:false});
 function makeAbolt(){ const g=new THREE.Group(); g.add(mesh(new THREE.OctahedronGeometry(0.17,0), arcMat,0,0,0));
   const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x6fe0ff,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending})); gl.scale.setScalar(0.75); g.add(gl);
   g.visible=false; scene.add(g); enableBloom(g); return { g, vel:new THREE.Vector3(), life:0, active:false, dmg:8 }; }
 for(let i=0;i<8;i++) abolts.push(makeAbolt());
-function shamanCast(m){ const b=abolts.find(x=>!x.active)||abolts[0];
-  if(m.staffCrystal) m.staffCrystal.getWorldPosition(_shSp); else _shSp.set(m.g.position.x, m.g.position.y+m.bodyCY, m.g.position.z);
+function shamanCast(){ const b=abolts.find(x=>!x.active)||abolts[0];
   b.g.position.copy(_shSp);
   const dx=player.pos.x-_shSp.x, dy=(player.pos.y-0.3)-_shSp.y, dz=player.pos.z-_shSp.z, d=Math.hypot(dx,dy,dz)||1, SPD=9.5;
   b.vel.set(dx/d*SPD, dy/d*SPD, dz/d*SPD); b.dmg=(TROLL_TYPES.shaman.castDmg0||8)+wave*0.4; b.life=0; b.active=true; b.g.visible=true;

@@ -138,6 +138,7 @@ function coopEnsureMonster(sm){
     m.g.position.set(p.x, p.y!=null?p.y:GROUND_Y, p.z);
     m.coopBuf = [];                 // timestamped authority snapshots for interpolation
     monsters.push(m);               // share the SAME array the renderer/collision/radar already use
+    m.rangedTimer=0;   // a távoli köpködő / lidérc csak a szerver jelzésére kezd felhúzni
     coopRemoteById.set(netId, m);
     if(LTAC.emptyHanded(m)===false) coop.send({t:'guard',id:netId});   // pajzzsal, két pengével nem dob követ: a külsejét csak a kliens tudja
   }
@@ -203,7 +204,7 @@ function reactionFxVisual(kind, x, z){ const y=GROUND_Y+1.2;   // co-op: a szerv
 function coopHandleFx(fx){ if(!Array.isArray(fx)) return;
   for(const e of fx){
     const who=e.id!=null?coopRemoteById.get(e.id):null;
-    if(who && ['cast','wbolt','sbomb'].includes(e.k)) who._castRecoil=1;
+    if(who && ['cast','wbolt','sbomb'].includes(e.k)){ who._castRecoil=1; who.casting=who.rangedTimer=0; if(who.gen) e.from=shotFrom(who,new THREE.Vector3()); }   // a szerver csak a troll helyét tudja: a lövés a kristályból / tenyérből / szájból indul
     if(e.k==='reaction'){ if(e.kind==='splash'){ const col=e.el==='fire'?0xff7a3d:e.el==='ice'?0x9fd0ff:0x9fdc4a, r=e.r||3; EFX.ring(e.x,GROUND_Y+0.05,e.z,col,0.4,r,0.4,0.7); EFX.flash(e.x,GROUND_Y+0.6,e.z,col,0.35,r*0.6,0.22); } else if(e.kind==='absorb'){ absorbTellAt(e.x, e.z, e.el); } else reactionFxVisual(e.kind, e.x, e.z); }   // ROSSZ-ELEM elnyelés tell (a szerver dönti el)
     else if(e.k==='chain' && e.from && e.to){ const c=(e.el==='poison')?0x9fdc4a:0xffffff; EFX.bolt(e.from.x,GROUND_Y+1.2,e.from.z, e.to.x,GROUND_Y+1.2,e.to.z, c, 0.16, 0.4); EFX.bolt(e.from.x,GROUND_Y+1.2,e.from.z, e.to.x,GROUND_Y+1.2,e.to.z, 0xb48cff, 0.16, 0.5); if(e.el!=='poison') ZAPBURST.spawn(e.to.x,GROUND_Y+1.2,e.to.z,2.1); }
     else if(e.k==='zone'){ spawnZone(e.kind, e.x, e.z, {}); }
@@ -216,13 +217,13 @@ function coopHandleFx(fx){ if(!Array.isArray(fx)) return;
     else if(e.k==='kill'){ const m=coopRemoteById.get(e.id); if(m){ if(e.el) m.statusEl=e.el; coopKillRemote(e.id, false); } }   // elem-igazított halál a távoli trollon
     else if(e.k==='wbolt' && e.from && e.to){ EFX.bolt(e.from.x,e.from.y,e.from.z, e.to.x,e.to.y,e.to.z, 0x9becff,0.16,0.35); EFX.flash(e.from.x,e.from.y,e.from.z,0x9becff,0.4,1.6,0.25); EFX.flash(e.to.x,e.to.y,e.to.z,0x9fd0ff,0.5,1.8,0.3); }   // LIDÉRC jég-lövedék (HP a szerveré)
     else if(e.k==='wispaura'){ EFX.ring(e.x,GROUND_Y+0.06,e.z,0x9becff,0.25,(e.r||3)*2,0.3,0.4); }   // LIDÉRC erősítő-zóna pulzus
-    else if(e.k==='warn'){ const c=e.col||0xff6a3d, d=Math.min(1.2, e.dur||0.8), y=GROUND_Y+(e.y||0); if(who){ if(who.typeId==='spitter') who.rangedTimer=d; else who.casting=d; } EFX.ring(e.x,y+0.06,e.z, c, 2.8, 0.5, d, 0.9); EFX.ring(e.x,y+0.06,e.z, 0xffffff, 1.0, 0.2, d, 0.5); EFX.light(e.x,y+0.4,e.z, c, 2.2, d); }   // TELEGRÁF: becsapódás-jelző (befelé húzódó gyűrű a windup alatt) -> a ranged támadás KIKERÜLHETŐ, ha ellépsz a pontról
+    else if(e.k==='warn'){ const c=e.col||0xff6a3d, d=Math.min(1.2, e.dur||0.8), y=GROUND_Y+(e.y||0); if(who){ if(who.typeId==='shaman') who.casting=d; else who.rangedTimer=d; } EFX.ring(e.x,y+0.06,e.z, c, 2.8, 0.5, d, 0.9); EFX.ring(e.x,y+0.06,e.z, 0xffffff, 1.0, 0.2, d, 0.5); EFX.light(e.x,y+0.4,e.z, c, 2.2, d); }   // TELEGRÁF: becsapódás-jelző (befelé húzódó gyűrű a windup alatt) -> a ranged támadás KIKERÜLHETŐ, ha ellépsz a pontról
     else if(e.k==='sbomb' && e.from && e.to){ EFX.bolt(e.from.x,e.from.y,e.from.z, e.to.x,e.to.y,e.to.z, 0x9acb3a,0.14,0.3); gore.burst(e.to.x,e.to.y-0.1,e.to.z,10,0x6b8f3a,4,0.4); }   // köpködő-bomba
   }
 }
 
 /* ---- a távoli troll mozdulatai: a szerver a helyét és a támadás kezdetét küldi (monster_fx), a fordulás, a fegyver-felhúzás és a csapás itt készül el ---- */
-const _coopFoe={x:0,z:0,feet:0}, _coopBeam=new THREE.Vector3();
+const _coopFoe={x:0,z:0,feet:0};
 function coopFoe(x,z){ let best=1e9; const t=(q,feet)=>{ const d=(q.x-x)*(q.x-x)+(q.z-z)*(q.z-z); if(d<best){ best=d; _coopFoe.x=q.x; _coopFoe.z=q.z; _coopFoe.feet=feet; } };   // a szerver is a legközelebbi élő játékost támadja
   if(player.alive) t(player.pos,player.pos.y-1.7); for(const q of coopPeers.values()) if(q.has && q.alive!==false) t(q.g.position,q.g.position.y); return best<1e9?_coopFoe:null; }
 const COOP_STRIKE={ brute:['bruteSlam',1.5], scout:['scoutClaw',0.38], shard:['shardJab',0.30], wisp:['wispBite',0.45] }, COOP_GRUNT=['gruntSmash',1.05];   // mozdulat + teljes hossz (26-troll-ai.js)
@@ -240,12 +241,13 @@ function coopAct(m,dt,t,dx,dz){
   if(m._swing>0){ m._swing-=dt; if(!m.atkPhase) m._preRaise=Math.min(1,(m._preRaise||0)+dt*7);
     const u=hit-Math.max(0,m._swing)/D; if(u>=ATK_WIND[kind]*(m._preRaise||0)){ m._swing=0; m.atkKind=kind; m.atkDur=D; m.atkT=u*D; m.atkPhase=Math.max(1e-4,u); m.atkHit=false; if(m.gen) motionRig(m).atk=0; } }
   else if(!m.atkPhase) m._preRaise=foe && foe.feet<p.y+2.4 && m.typeId!=='shaman' && m.typeId!=='spitter' ? Math.pow(clamp((4.2-d)/1.9,0,1),0.85) : Math.max(0,(m._preRaise||0)-dt*2.5);
-  // varázslat: felhúzott pálca / bot a lövés előtt, folyamatos nyaláb
-  if(m.casting>0){ m.casting=Math.max(0,m.casting-dt); if(m.staffCrystal) staffGlow(m,1.4+2.2*(1-m.casting/(m.type.castWind||1))); }
-  if(m.rangedTimer>0) m.rangedTimer=Math.max(0,m.rangedTimer-dt);
+  // varázslat: felhúzott pálca / bot a lövés előtt, folyamatos nyaláb. A lövés jele hálózaton jön: a felhúzás végén legfeljebb 0,25 mp-ig kivárja, hogy a kar ne essen le közben
+  const wind=k=>{ if(!(m[k]>0)) return false; m[k]-=dt; if(m[k]>0) m._shotWait=0; else { m._shotWait=(m._shotWait||0)+dt; m[k]=m._shotWait<0.25?1e-4:0; } return m[k]>0; };
+  if(wind('casting')){ if(m.staffCrystal) staffGlow(m,1.4+2.2*(1-m.casting/(m.type.castWind||1))); }
+  wind('rangedTimer');
   if(m._thr>0) LTAC.windUp(m,dt);   // kődobás (17-level-tactics.js)
   m.beaming=m._beamT>0; if(m.beaming){ m._beamT-=dt; const q=m._beamTo===coopMyId?null:coopPeers.get(m._beamTo), b=q?q.g.position:player.pos;
-    if(m.staffCrystal) m.staffCrystal.getWorldPosition(_coopBeam); else _coopBeam.set(p.x,p.y+2,p.z); drawBeam(_coopBeam.x,_coopBeam.y,_coopBeam.z, b.x,q?b.y+1.4:b.y-0.3,b.z, t); }
+    m._beam=_beamTo.set(b.x,q?b.y+1.4:b.y-0.3,b.z); }
 }
 /* ---- per-frame interpolation of peers + remote monsters (called from coopTick) ---- */
 let _coopLast=0;
@@ -275,7 +277,7 @@ function coopInterp(dt){
     mobStep(m,dt);   // a szerver sík pályát ismer: az emelvényre itt lép fel
     coopAct(m, real, t, p.x-px, p.z-pz);
     // gentle walk cycle so remote trolls aren't frozen statues
-    if(m.gen){ animateMonster(m,dt); continue; }
+    if(m.gen){ animateMonster(m,dt); trollShots(m,real,t); continue; }
     m.walkPhase += dt*Math.max(2, m.speed*2);
     const sw = Math.sin(m.walkPhase)*0.5;
     if(m.legs){ m.legs.L.rotation.x = sw; m.legs.R.rotation.x = -sw; }

@@ -2,8 +2,9 @@
    A pálya tárgyainak működése (modellek: 11-tactic-props.js, helyek: 07-level-plan.js).
    SPÓRAGÖMB: lövésre robban, a nyíl eleme dönti el, mit hagy maga után. SZUROK: lassít, tűztől lángra kap. RÖNKCSAPDA: a tartókötél csomóját ellőve
    végigsöpör az ösvényen. RÚNAKŐ: mindig legfeljebb egy él, a fényoszlopba lépve jutalmat ad. VÍZ: lassít, és minden benne állóhoz elvezeti a villámot.
-   HULLÁM-IRÁNYOK: a következő hullám 2–5 barlangból jön, ezt a lámpások és a radar előre jelzik. KŐHAJÍTÁS: a magaslaton táborozóra a közelharcosok köveket
-   dobnak. Mindez csak egyjátékosban él (a co-op szerver nem ismeri a pályát); az UGRÓGOMBA és a DRÓTKÖTÉL csak a játékos mozgása, az mindenhol megy. */
+   HULLÁM-IRÁNYOK: a következő hullám 2–5 barlangból jön, ezt a lámpások és a radar előre jelzik. Mindez csak egyjátékosban él: co-opban a szerver dönt a
+   trollokról, és a pályából csak a szilárd tárgyakat ismeri. KŐHAJÍTÁS: a magaslaton táborozóra a közelharcosok köveket dobnak (co-opban a szerver időzíti, itt a
+   látvány készül: coopRock). Az UGRÓGOMBA és a DRÓTKÖTÉL csak a játékos mozgása, az mindenhol megy. */
 I18N.hu.lvl={ page:'<div class="elist"><div class="el" style="--c:#b8f04a"><b>SPÓRAGÖMB</b><span>lődd meg, ha trollok állnak mellette — elemi nyíllal is</span></div><div class="el" style="--c:#ffb050"><b>RÖNKCSAPDA</b><span>lődd el a világító csomót: végigsöpör az ösvényen</span></div><div class="el" style="--c:#c9a2ff"><b>SZUROK</b><span>megfogja a trollokat, tűz-nyíltól lángra kap</span></div><div class="el" style="--c:#7fd0ff"><b>PATAK</b><span>lassít; a vízbe csapó villám mindenkit megráz, aki benne áll</span></div><div class="el" style="--c:#7fffd4"><b>RÚNAKŐ</b><span>ha felébred, állj a fényoszlopába a jutalmáért</span></div><div class="el" style="--c:#ff9a5a"><b>UGRÓGOMBA · DRÓTKÖTÉL</b><span>fel a magasba, illetve le a lombházból</span></div></div><div class="mtip">A <b>vörös lámpások</b> és a radar mutatják, melyik ösvényen jön a következő hullám. A csapdák és a rúnakövek egyjátékosban működnek.</div>',
   trapN:'CSAPDA ×{n}  +{p}', got:{n:'AZ ERŐ RÚNÁJA — GYORSTÜZELÉS!',e:'AZ ÉLET RÚNÁJA — GYÓGYULÁS',s:'A VÉR RÚNÁJA — VÉRSZOMJ',w:'A VIHAR RÚNÁJA — VIHAR-TÖLTÉS'},
   hint:{ pod:'Spóragömb: lődd meg, amikor trollok állnak mellette!', log:'Rönkcsapda: lődd el a tartókötél világító csomóját!', tar:'Szurok: megfogja a trollokat, a tűz-nyíl lángra lobbantja.',
@@ -153,7 +154,7 @@ const LTAC=(function(){
   function tickZips(dt,t){ for(const o of zips){ const q=o.q; if(ride.z!==o && o.s>0){ if(o.back>0) o.back-=dt; else o.s=Math.max(0,o.s-dt*0.42); } const y=q.Y(o.s); T.setI(T.barIM,o.i,q.ax+q.dx*o.s,GROUND_Y+y,q.az+q.dz*o.s,q.ry,1,1,ride.z===o?-0.10:0.03*Math.sin(t*1.3+o.i)); const k=o.s<0.02?0.42+0.12*Math.sin(t*2.6):0; T.halo(T.haloAt.zip+o.i,0.9*k,0.55*k,0.18*k); } }
 
   /* ---- KŐHAJÍTÁS: aki tartósan a magasban áll, azt a közelharcosok is elérik. A dobó 7–14 m-re húzódik, ahonnan rálát, felvesz egy követ, és elhajítja ---- */
-  const ROCK_G=13, THR_T=1.5, THR_OUT=0.68, rocks=[], rockG=makeRockGeo(77.7,1,6), THROWERS={grunt:1,brute:1.35,scout:0.7}, _hand=new THREE.Vector3(); let deckT=0, rockCd=0;
+  const ROCK_G=13, THR_T=1.5, THR_OUT=0.68, rocks=[], rockG=makeRockGeo(77.7,1,6), THROWERS={grunt:1,brute:1.35,scout:0.7}; let deckT=0, rockCd=0;
   for(let i=0;i<8;i++){ const g=new THREE.Mesh(rockG,envRock); g.castShadow=true; g.frustumCulled=false; g.position.set(0,-9,0); g.visible=false; scene.add(g); rocks.push({g,vel:new THREE.Vector3(),w:new THREE.Vector3(),life:0,on:false,held:null,dmg:0}); }
   const seesPlayer=m=>{ const p=m.g.position; return !sightBlocked(p.x,p.y+2.2*(m.scale||1),p.z,player.pos.x,player.pos.y-0.1,player.pos.z); };
   // a bal kéznek szabadnak kell lennie: pajzsos, kétpengés és sziklát cipelő troll nem dob; a kölykök és a seregnyi egyharmada lent őrzi a feljárót
@@ -166,10 +167,10 @@ const LTAC=(function(){
   function tickRocks(dt){ if(!running) return; const up=live() && player.onGround && player.feet>GROUND_Y+2.6; deckT=up?deckT+dt:Math.max(0,deckT-dt*2.5); rockCd-=dt;
     for(const b of rocks){ if(b.held){ const m=b.held; if(!m.alive || !(m._thr>0) || m._rock!==b || (b.aim && m.frozenSolid>0)){ if(m._rock===b) m._rock=null; endRock(b,b.g.visible && !m.alive); } continue; } if(!b.on) continue;
       b.g.rotation.x+=b.w.x*dt; b.g.rotation.y+=b.w.y*dt; b.g.rotation.z+=b.w.z*dt; const k=flyShot(b,dt,ROCK_G,0.52,0.3,1.65); if(k==='player'){ if(!b.aim) damagePlayerFrom(b.g,b.dmg); shake=Math.max(shake,0.22); endRock(b,true); } else if(k||b.life>4) endRock(b,!!k); } }
-  // a dobó mozdulat órája: a kő a bal kézben, a megfelelő pillanatban elengedi
-  function windUp(m,dt){ m._thr-=dt; const u=1-Math.max(0,m._thr)/THR_T, b=m._rock;
-    if(b && m.fists){ if(u>0.24) b.g.visible=true; m.fists.L.getWorldPosition(_hand); b.g.position.copy(_hand); b.g.position.y-=0.10*m.scale; if(u>=THR_OUT){ m._rock=null; if(b.aim||live()) hurl(m,b); else endRock(b,false); } }
-    if(m._thr<=0){ m._thr=0; if(m._rock){ endRock(m._rock,false); m._rock=null; } } }
+  // a dobó mozdulat órája; a kő a KÉSZ póz után kerül a bal marokba, és onnan indul (carry – 18-troll-projectiles.js trollShots), különben lemaradna a kézről
+  function carry(m){ const b=m._rock, u=1-Math.max(0,m._thr)/THR_T; if(!b || !m.fists) return; if(u>0.24) b.g.visible=true; m.fists.L.getWorldPosition(b.g.position); b.g.position.y-=0.10*m.scale;
+    if(u>=THR_OUT){ m._rock=null; if(b.aim||live()) hurl(m,b); else endRock(b,false); } }
+  function windUp(m,dt){ m._thr-=dt; if(m._thr<=0){ m._thr=0; if(m._rock){ endRock(m._rock,false); m._rock=null; } } }
   function grab(m,b){ m._thr=THR_T; m._rock=b; b.held=m; b.g.scale.setScalar(0.20*Math.min(1.45,0.75+0.45*m.scale)); b.g.visible=false; if(AUD.growl) AUD.growl(); }
   // CO-OP: a dobást a szerver dönti el és sebzi (mp-server/server.js siege), itt ugyanaz a mozdulat és kő látszik
   function coopRock(m,at,dur){ const b=m && m.alive && m.dying<=0 && m.fists && !(m._thr>0) && rocks.find(q=>!q.on && !q.held); if(!b) return; grab(m,b); b.aim={x:at.x,y:at.y,z:at.z,end:performance.now()+dur*1000}; }
@@ -231,5 +232,5 @@ const LTAC=(function(){
   // radar (22-radar.js): csak ami most használható; a rúnakő messziről is látszik a peremen
   function icons(draw){ if(coop) return; for(const o of pods) if(o.grow>=1) draw(o.q.x,o.q.z,'pod',0xb8f04a); for(const o of logs) if(o.st==='armed') draw(o.q.x,o.q.z,'log',0xffb050); for(const o of tars) if(o.st!=='dry') draw(o.q.x,o.q.z,'tar',o.st==='burn'?0xff7a2a:0x8a7a9a); if(shr.act) draw(shr.act.x,shr.act.z,'rune',shr.act.col); }
   for(const o of logs) poseLog(o);
-  return { update, reset, afterMove, groundHit, conduct, splash, igniteNear, waterHit, siege, coopRock, windUp, emptyHanded, throwPose, begin, plan, packCave, hot, enter, wayPoint, icons, hint, riding:()=>!!ride.z, get slow(){ return slow; }, get next(){ return next; }, get cur(){ return cur; }, get deckT(){ return deckT; }, set deckT(v){ deckT=v; }, pods, logs, tars, shr, bounces, zips, rocks, burst, release, ignite, wake, claim, seen };
+  return { update, reset, afterMove, groundHit, conduct, splash, igniteNear, waterHit, siege, coopRock, windUp, carry, emptyHanded, throwPose, begin, plan, packCave, hot, enter, wayPoint, icons, hint, riding:()=>!!ride.z, get slow(){ return slow; }, get next(){ return next; }, get cur(){ return cur; }, get deckT(){ return deckT; }, set deckT(v){ deckT=v; }, pods, logs, tars, shr, bounces, zips, rocks, burst, release, ignite, wake, claim, seen };
 })();

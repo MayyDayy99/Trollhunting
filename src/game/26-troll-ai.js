@@ -48,6 +48,10 @@ function _stepSpr(st, target, k, damp, dt){
 }
 // a kar- és ököl-ízületek (4,5,8,9) nagy íveket járnak be: ezeket gömbileg keverjük, a többit szögenként
 const _isArm=i=>i===4||i===5||i===8||i===9;
+// TÁVOLSÁGI TÁMADÁS (köpködő, lidérc): a felhúzás ennyivel a lövés előtt kezdődik, és csak akkor, ha a troll rálát a játékosra – így minden lövés előre látszik
+const SHOT_WIND=0.45, SHOT_OUT=0.8, shotPrep=m=>m.rangedTimer>0 && m.rangedTimer<SHOT_WIND?1-m.rangedTimer/SHOT_WIND:0;
+function shotClock(m,dt,can,cd){ const q=m.rangedTimer; m.rangedTimer=can?q-dt:q>SHOT_WIND?Math.max(SHOT_WIND,q-dt):Math.min(SHOT_WIND,q+dt*1.5);   // fedezékben a célpont: kivár, illetve leengedi
+  if(m.rangedTimer>0) return false; m.rangedTimer=cd; m._castRecoil=1; return true; }
 function animateMonster(m,dt){
   if(!m.gen || dt<=0 || m.spawnArc!=null) return;
   const s=motionRig(m), p=m.g.position, A=TrollGen.anim, dtS=Math.min(0.05,dt);
@@ -116,7 +120,9 @@ function animateMonster(m,dt){
       s.rig.genome.atk=s.style; A.raise(s.rig,Math.min(1,m._preRaise));   // a saját csapásának felhúzott pózába emel -> a lesújtás innen indul
     }
     if(m._thr>0) LTAC.throwPose(m,s.rig);   // kőhajítás bal kézzel
-    const cast=m.casting>0?1-Math.max(0,m.casting)/(m.type.castWind||1):0, recoil=m._castRecoil||0;
+    // elengedés: a felhúzott mozdulat ~3 képkocka alatt (0,05 mp) csap át előre, nem egyetlen képkockában ugrik; a lövedék a csapás végén indul (trollShots)
+    const rc=m._castRecoil||0, snap=Math.max(0,(rc-SHOT_OUT)/(1-SHOT_OUT)), recoil=Math.min(1,rc/SHOT_OUT)*(1-snap);
+    const cast=m.casting>0?1-Math.max(0,m.casting)/(m.type.castWind||1):snap, prep=Math.max(shotPrep(m),snap);
     if(m.typeId==='shaman'){
       const ch=Math.max(cast, m.beaming?0.75:0, (m.auraPulse||0)*0.85);
       if(ch>0 || recoil>0){
@@ -127,12 +133,18 @@ function animateMonster(m,dt){
         if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x, 0.38*ch + 0.25*recoil);
       }
     } else if(m.typeId==='spitter'){
-      const spitPrep=(m.rangedTimer!=null && m.rangedTimer>0 && m.rangedTimer<0.42)?1-m.rangedTimer/0.42:0;
-      if(spitPrep>0 || recoil>0){
-        m.torso.rotation.x+=-0.24*spitPrep + 0.52*recoil;
-        m.head.rotation.x+=-0.22*spitPrep + 0.36*recoil;
-        A.blendPose(s.rig,'spit',Math.min(1,spitPrep*0.7+recoil));                  // köpéskor hátrafeszülő karok
-        if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x, 0.22*spitPrep + 0.72*recoil);
+      if(prep>0 || recoil>0){
+        m.torso.rotation.x+=-0.38*prep + 0.52*recoil;                               // hátradől, teleszívja magát, majd előrebukva köp
+        m.head.rotation.x+=-0.34*prep + 0.36*recoil;
+        A.blendPose(s.rig,'spit',Math.min(1,prep*1.2+recoil));                      // köpéskor hátrafeszülő karok
+        if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x, 0.40*prep*prep + 0.72*recoil);
+      }
+    } else if(m.typeId==='wisp'){
+      if(prep>0 || recoil>0){
+        A.blendPose(s.rig,'cast',Math.min(1,prep*1.7),'R');                         // jobb tenyér a magasba: ott gyűlik a jég
+        A.blendPose(s.rig,'beam',Math.min(1,recoil*1.4),'R');                       // és a célpontra csapja
+        m.torso.rotation.x+=-0.18*prep + 0.30*recoil; m.torso.rotation.y+=-0.30*prep + 0.26*recoil;
+        m.head.rotation.x+=-0.10*prep + 0.10*recoil; m.head.rotation.y+=0.26*prep;
       }
     } else if(cast>0 || recoil>0 || m.beaming){
       A.blendPose(s.rig,'beam',Math.min(1,cast*3+recoil+(m.beaming?0.8:0)),'R');
@@ -451,13 +463,12 @@ function trollAI(m, dt, t){
       // MÓD A: NAGY TÁVRÓL arkán lövedék (telegrafált felhúzás -> lövés)
       if(tactics.clear && d>T.castRange && d<T.castMax){ if(m.casting<=0){ m.castTimer-=dt; if(m.castTimer<=0) m.casting=T.castWind; }
         if(m.casting>0){ m.casting-=dt; m.arms.R.rotation.x=-0.9; if(m.staffCrystal) staffGlow(m,1.4+2.2*(1-Math.max(0,m.casting)/T.castWind));
-          if(m.casting<=0){ m._castRecoil=1; shamanCast(m); m.castTimer=T.castCd*rand(0.9,1.2); } } }
+          if(m.casting<=0){ m._castRecoil=1; m._shot=1; m.castTimer=T.castCd*rand(0.9,1.2); } } }
       else m.casting=0;
       // MÓD B: KÖZELRŐL folyamatos gyengítő-nyaláb (4Hz akkumulátor -> tick-független, pontosan beamDps/mp)
       if(tactics.clear && d < (m.beaming?T.beamDrop:T.beamNear)){ m.beaming=true; m.beamAcc=(m.beamAcc||0)+dt; const period=1/T.beamTickHz;
         while(m.beamAcc>=period){ m.beamAcc-=period; damagePlayerFrom(m, T.beamDps*period); } applyWither(0.3);
-        if(m.staffCrystal) m.staffCrystal.getWorldPosition(_shSp); else _shSp.set(p.x,p.y+m.bodyCY,p.z);
-        drawBeam(_shSp.x,_shSp.y,_shSp.z, player.pos.x, player.pos.y-0.3, player.pos.z, t); }
+        m._beam=_beamTo.set(player.pos.x,player.pos.y-0.3,player.pos.z); }
       else m.beaming=false;
       m.healTimer-=dt;
       if(m.healTimer<=0 && m.statusEl!=='poison'){ m.healTimer=T.healCd;   // MÉREG elnémítja a sámán gyógyítását
@@ -471,11 +482,10 @@ function trollAI(m, dt, t){
     case 'spitter': {
       if(d<T.bandMin){ moveToward(-0.9); walkAnim(); }
       else if(d>T.bandMax){ moveToward(0.8); walkAnim(); }
-      else if(!coop && (!tactics.clear || m.rangedTimer>0.38)){ moveToward(tactics.clear?0.32:0.58); walkAnim(); }
+      else if(!coop && (!tactics.clear || m.rangedTimer>SHOT_WIND)){ moveToward(tactics.clear?0.32:0.58); walkAnim(); }
       else { m.arms.L.rotation.x=0.3; m.arms.R.rotation.x=0.3;
         m.torso.rotation.x=(T.postureLean||0)+Math.sin(t*1.8)*0.03; m.torso.rotation.z=0; m.head.rotation.x=-Math.sin(t*1.8)*0.03; }   // idle-légzés: torzó előre-hátra + fej-bólintás EGYÜTT (nincs oldal-ingás, a fej nem válik le)
-      m.rangedTimer-=dt;
-      if(tactics.clear && m.rangedTimer<=0 && d>=T.bandMin-1 && d<=T.bandMax+3){ m.rangedTimer=T.rangedCd*rand(0.85,1.15); m._castRecoil=1; m.arms.R.rotation.x=-0.6; spitterFire(m); if(wave>10) spitterFire(m, rand(0.10,0.22)*(Math.random()<0.5?1:-1)); }   // FEJLESZTÉS: a 2. lövedék CSAK wave 10 felett (mint a brute-osztódás)
+      if(shotClock(m,dt,tactics.clear && d>=T.bandMin-1 && d<=T.bandMax+3,T.rangedCd*rand(0.85,1.15))) m._shot=wave>10?2:1;   // a 2. lövedék CSAK a 10. hullám fölött (mint a brute-osztódás)
       break;
     }
     case 'grunt': {
@@ -503,12 +513,12 @@ function trollAI(m, dt, t){
       else meleeAttack('shardJab',0.30,()=>{ m.atkCd=0.8; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); });
       break;
     }
-    case 'wisp': { m.rangedTimer=(m.rangedTimer==null?T.rangedCd*rand(0.5,1.0):m.rangedTimer-dt);   // FEJLESZTÉS: távolról jég-lövedék, közelről harap; aura-szorzók
-      if(!far(2.2)){ meleeAttack('wispBite',0.45,()=>{ m.atkCd=0.9; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }); }
+    case 'wisp': {   // távolról jég-lövedék, közelről harap; aura-szorzók
+      const near=!far(2.2), fire=shotClock(m,dt,!near && tactics.clear && d>=T.bandMin-1 && d<=T.bandMax+3,T.rangedCd*rand(0.85,1.15));
+      if(near){ meleeAttack('wispBite',0.45,()=>{ m.atkCd=0.9; damagePlayerFrom(m, meleeBase()*m.dmgMul*(m.wispBuff?(TROLL_TYPES.wisp.auraDmg||1.35):1)); }); }
       else { if(d>T.bandMax){ moveToward(0.9*(m.wispBuff?(TROLL_TYPES.wisp.auraSpd||1.25):1)); } else if(d<T.bandMin){ moveToward(-0.7); } else if(!coop && !tactics.clear) moveToward(0.6); walkAnim();   // takarásban oldalra kerül, amíg rá nem lát
-       
         { const raise=raiseAmt(2.2); if(raise>0){ m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-0.35,raise); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.35,raise); m.head.rotation.x=lerp(m.head.rotation.x,-0.25*raise,0.5); } }   // hátrahúzódzó harapás-felvezetés
-        if(tactics.clear && m.rangedTimer<=0 && d>=T.bandMin-1 && d<=T.bandMax+3){ m.rangedTimer=T.rangedCd*rand(0.85,1.15); m._castRecoil=1; m.arms.R.rotation.x=-0.7; wispFire(m); } }
+        if(fire) m._shot=1; }
       break; }
     default: {
       const REACH=2.2*m.scale;

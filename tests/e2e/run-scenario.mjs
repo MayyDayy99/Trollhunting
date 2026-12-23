@@ -90,6 +90,59 @@ function pageStep({ n, phase, renderEvery }) {
     monsters: M.monsters.length, wave: M.wave, running: M.running, loopErr: window.__loopErr || null };
 }
 
+// Runs inside the page: every ranged attack has to leave the staff, hand or mouth the player sees, after a visible wind-up.
+// Only the game logic is stepped (nothing is drawn), so this costs about as much as a few rendered frames.
+function pageRanged() {
+  const M = window.__MR, E = window.__E2E, P = M.player, a = new M.THREE.Vector3(), out = [];
+  if (!M.running) M.closeShop(false);
+  const shots = { cast: M.abolts, bolt: M.wbolts, spit: M.ebombs }, at = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(a); };
+  for (const [attack, type, dist, from, limit] of [['cast', 'shaman', 13, 'staff crystal', 0.05], ['beam', 'shaman', 4.2, 'staff crystal', 0.05],
+    ['bolt', 'wisp', 9, 'right hand', 0.2], ['spit', 'spitter', 10, 'mouth', 0.45], ['rock', 'grunt', 9, 'left hand', 0.15]]) {
+    for (const m of M.monsters) { M.scene.remove(m.g); M.disposeMonster(m); }
+    M.monsters.length = 0; M.toSpawn = 0; M.CARN.packQ.length = 0;
+    const keep = () => { P.pos.x = 2; P.pos.z = 8; P.hp = P.maxHp; P.alive = true; };
+    keep();
+    let m = null;
+    for (let seed = 1; !m; seed++) { const q = M.makeMonster(type, 1, 1e5, 2.2, null, seed); if (attack !== 'rock' || M.LTAC.emptyHanded(q)) m = q; else M.disposeMonster(q); }
+    m.g.position.set(2, 0, 8 - dist); M.monsters.push(m);
+    const joint = () => attack === 'rock' ? m.fists.L : type === 'shaman' ? m.staffCrystal : type === 'wisp' ? m.fists.R : m.jaw;
+    let gap = null, wind = 0, rock = null;
+    for (let i = 0; i < 600 && gap == null; i++) {
+      if (attack === 'rock' && i === 30) { M.LTAC.coopRock(m, { x: 2, y: 0, z: 8 }, 1.6); rock = m._rock; }
+      const flying = new Set((shots[attack] || []).filter(b => b.active));
+      keep(); E.t += 1 / 60; M.update(1 / 60, E.t);
+      if (attack === 'beam') {                                            // a beam has no wind-up: walking up to the shaman is the player's choice
+        if (m.beaming && M.beamTube.visible) { const t = M.beamTube.position; gap = at(joint()).distanceTo({ x: 2 * t.x - P.pos.x, y: 2 * t.y - P.pos.y + 0.3, z: 2 * t.z - P.pos.z }); wind = 60; }
+      } else if (attack === 'rock') {
+        if (rock && m._rock === rock && rock.g.visible) { wind++; gap = null; m._gap = Math.max(m._gap || 0, at(joint()).distanceTo(rock.g.position)); } else if (wind) gap = m._gap;
+      } else {
+        const b = shots[attack].find(s => s.active && !flying.has(s));
+        if (b) gap = at(joint()).distanceTo(b.g.position);
+        else if (attack === 'cast' ? m.casting > 0 || m._shot : shots[attack].some(s => s.hold && s.g.visible)) wind++; else wind = 0;
+      }
+    }
+    out.push({ attack, from, limit, gap: gap == null ? null : +gap.toFixed(3), windup: +(wind / 60).toFixed(2) });
+  }
+  return out;
+}
+
+// Runs inside the page: draw the arena from the ground and from the decks, level and looking down, all the way round. Which rocks, plants and
+// props are in view (and so the draw order) differs in every picture; one bad combination stops the whole frame. `mixed` counts the known cause:
+// materials shared by instanced meshes with and without instance colours (three r128 throws if the coloured one is drawn first).
+function pageLookAround() {
+  const M = window.__MR, c = M.camera, keep = [c.position.clone(), c.quaternion.clone()], out = { views: 0, failed: [] }, uses = new Map();
+  M.scene.traverse((o) => { if (o.isInstancedMesh) for (const m of [].concat(o.material)) uses.set(m, (uses.get(m) || 0) | (o.instanceColor ? 1 : 2)); });
+  out.materials = uses.size; out.mixed = [...uses.values()].filter((v) => v === 3).length;
+  const spots = [[18.8, 9, 4.1], [8, 18, 4.1], [37, -17.5, 4], [0, 0, 0.3], [-16, 6, 0], [14, -14, 0], [-20, -20, 4], [28, 26, 4]];
+  for (const [x, z, floor] of spots) for (const [i, pitch] of [-1.14, -0.7, 0, -1.14, -0.7, 0].entries()) {
+    c.position.set(x, floor + 1.7, z); c.rotation.set(pitch, -2.08 + i * Math.PI / 3, 0, 'YXZ'); c.updateMatrixWorld();
+    out.views++;
+    try { M.renderFrame(); } catch (e) { if (out.failed.length < 5) out.failed.push({ x, z, floor, pitch, i, error: String(e.message).slice(0, 160) }); }
+  }
+  c.position.copy(keep[0]); c.quaternion.copy(keep[1]); c.updateMatrixWorld();
+  return out;
+}
+
 // Collapse a CDP CPU profile into the most expensive functions (self time and inclusive time).
 function summariseProfile(profile) {
   const byId = new Map(profile.nodes.map(n => [n.id, n]));
@@ -190,7 +243,11 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
       await step(frames, name);
     }
     const end = phases[phases.length - 1];
-    return { dir, channel, gpu, viewport: { width, height }, scale, warmupMs, afterWarmup, phases,
+    const looks = await page.evaluate(pageLookAround);
+    log(`look around: ${JSON.stringify(looks)}`);
+    const ranged = await page.evaluate(pageRanged);
+    log(`ranged attacks: ${JSON.stringify(ranged)}`);
+    return { dir, channel, gpu, viewport: { width, height }, scale, warmupMs, afterWarmup, phases, looks, ranged,
       runtimePrograms: end.programs - afterWarmup.programs, errors: [...errors, ...failed],
       gpuRenderer: await page.evaluate(() => { const gl = window.__MR.renderer.getContext();
         const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); }) };

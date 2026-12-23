@@ -24,6 +24,14 @@ function weldGeo(g){
   g.setIndex(new THREE.BufferAttribute(I,1)); return n-m;
 }
 
+/* ---- KÖZÖS ANYAG, EGYEDI SZÍN: a three r128 egy anyaghoz egyetlen példányos programot jegyez meg. Ha két, közös anyagú InstancedMesh közül csak az egyiknek van
+   instanceColor-ja, és az rajzolódik előbb, a másik egy nem létező attribútumot keres, és a teljes képkocka elszáll (a kavicsok és a sziklák így állították meg a képet,
+   ha a játékos magasról lefelé nézett). Ezért aki színes társsal osztozik az anyagon, fehér színeket kap. Visszatérés: hány halmaz kapott. ---- */
+function evenInstanceColors(root){ const by=new Map(); let n=0; root.traverse(o=>{ if(o.isInstancedMesh) for(const q of [].concat(o.material)){ if(!by.has(q)) by.set(q,[]); by.get(q).push(o); } });
+  for(let again=true;again;){ again=false; for(const [mat,L] of by){ const bare=L.filter(o=>!o.instanceColor); if(!bare.length || bare.length===L.length) continue;   // többanyagú halmaz továbbadhatja: amíg van változás
+    for(const o of bare){ o.instanceColor=new THREE.BufferAttribute(new Float32Array(o.instanceMatrix.count*3).fill(1),3); n++; } mat.needsUpdate=true; again=true; } }
+  return n; }
+
 /* ---- a trollok rövidebb indexlistái: a csúcsokat testrészenként egy rácsba ejtjük, cellánként a középponthoz legközelebbi marad, az összeeső
    háromszögek kiesnek. Az ellentétes irányba néző csúcsok külön cellát kapnak, különben a vékony ruha és fül két oldala összeolvadna (foltos fények). Az indexpuffer eleje a teljes háló, utána a két rövid lista (a hely az összevonáskor lefoglalva): váltani csak a drawRange-et kell. */
 const LOD_ROOM=1.1, LOD_CELL=[0.075,0.125];   // tartalék az indexpufferben; a két lista rácsmérete (m, a troll saját léptékében)

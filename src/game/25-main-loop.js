@@ -350,7 +350,7 @@ function update(dt,t){
     if(!m.alive){ aliveCount--; continue; }    // ELEM: a DoT just killed it → hand over to the dying animation
     if(coopIsRemote(m)){ /* CO-OP: server owns this monster's movement/attacks; skip local AI (interpolated in coopTick) */ }
     else { if(m.gen) motionRig(m); const bossOwns=m.boss && running && bossTick(m,dt); if(!bossOwns) trollAI(m, dt, t);
-      if(running && player.alive){ animateMonster(m,dt); mobStep(m,dt); } } // típus-függő mozgás/támadás (belül running&&alive gate)
+      if(running && player.alive){ animateMonster(m,dt); mobStep(m,dt); trollShots(m,dt,t); } } // típus-függő mozgás/támadás (belül running&&alive gate)
     // sérülés-villanás a szemeken
     if(m.hurtFlash>0){ m.hurtFlash-=dt; const f=m.hurtFlash>0?1:0; for(const e of m.eyes) e.material.emissiveIntensity=2+f*4; setTrollFlash(m, f?Math.min(0.34,m.hurtFlash*2.0):0); }
     else { for(const e of m.eyes) e.material.emissiveIntensity=2; if(m._flashV) setTrollFlash(m,0); }
