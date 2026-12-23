@@ -24,6 +24,7 @@ function motionRig(m){
     pose[j]=n.rotation.x; pose[j+1]=n.rotation.y; pose[j+2]=n.rotation.z;
     pose[j+3]=n.position.x; pose[j+4]=n.position.y; pose[j+5]=n.position.z; }
   return m._motion={rig,nodes,pose,idle:new Float64Array(pose.length),phase:m.walkPhase||0,
+    style:TrollGen.anim.styleFor(m.genome,{brute:'bruteSlam',scout:'scoutClaw',shard:'shardJab',wisp:'wispBite'}[m.typeId]||'gruntSmash'),atk:0,u0:0,c0:0,
     time:(m.seed||0)%97,weight:0,x:m.g.position.x,z:m.g.position.z,hp:m.hp,hit:0,hf:-1,hl:0,
     yaw:m.g.rotation.y||0,bank:0,lookY:0,spr:{hy:{x:0,v:0},hx:{x:0,v:0},jaw:{x:0,v:0},wz:{x:0,v:0}}};
 }
@@ -33,6 +34,8 @@ function _stepSpr(st, target, k, damp, dt){
   st.x+=st.v*dt;
   return st.x;
 }
+// a kar- és ököl-ízületek (4,5,8,9) nagy íveket járnak be: ezeket gömbileg keverjük, a többit szögenként
+const _isArm=i=>i===4||i===5||i===8||i===9;
 function animateMonster(m,dt){
   if(!m.gen || dt<=0 || m.spawnArc!=null) return;
   const s=motionRig(m), p=m.g.position, A=TrollGen.anim, dtS=Math.min(0.05,dt);
@@ -71,14 +74,19 @@ function animateMonster(m,dt){
     const heavy=m.genome.caste==='brute' || ['maul','trunk','boulder'].includes(m.genome.weapon);
     const hit=ATK_HITFRAC[m.atkKind]||0.5, clipHit=(heavy?0.60:0.53)+0.125;
     const u=Math.max(m.atkPhase,Math.min(1,m.atkT/(m.atkDur||1)));
-    const clipU=u<=hit?u/hit*clipHit:clipHit+(u-hit)/(1-hit)*(1-clipHit);
-    s.rig.genome.atk=({bruteSlam:'slam',scoutClaw:'claw',shardJab:'thrust',wispBite:'bite'})[m.atkKind]||m.genome.atk;
+    // a közeledve már felemelt fegyver onnan sújt le, ahol épp tart: a klip a felhúzás megfelelő pontján indul (a sebzés ideje nem változik)
+    if(!s.atk){ s.u0=u<hit-1e-3?u:0; s.c0=s.u0?A.raisedAt(m.genome,m._preRaise||0):0; }
+    s.atk+=dt;
+    const clipU=u<=hit?s.c0+(u-s.u0)/(hit-s.u0)*(clipHit-s.c0):clipHit+(u-hit)/(1-hit)*(1-clipHit);
+    s.rig.genome.atk=A.styleFor(m.genome,m.atkKind);
     A.attack(s.rig,clipU);
   } else {
+    s.atk=0;
     const speedK=clamp(distance/Math.max(1e-6,dt*m.speed),0.25,2.2);
     A.walk(s.rig,s.phase/(4+3*speedK),speedK);
     for(let i=0;i<s.nodes.length;i++){ const n=s.nodes[i], j=i*6, w=s.weight;
-      n.rotation.set(lerp(s.idle[j],n.rotation.x,w),lerp(s.idle[j+1],n.rotation.y,w),lerp(s.idle[j+2],n.rotation.z,w));
+      if(_isArm(i)) A.mixRot(n.rotation,s.idle[j],s.idle[j+1],s.idle[j+2],w);
+      else n.rotation.set(lerp(s.idle[j],n.rotation.x,w),lerp(s.idle[j+1],n.rotation.y,w),lerp(s.idle[j+2],n.rotation.z,w));
       n.position.set(lerp(s.idle[j+3],n.position.x,w),lerp(s.idle[j+4],n.position.y,w),lerp(s.idle[j+5],n.position.z,w)); }
     // Kanyarodási/oldalazási bedőlés + tekintet-követés (egyenes járásnál 0 -> determinisztikus teszt-invariáns)
     if(Math.abs(s.bank)>1e-5){
@@ -90,26 +98,17 @@ function animateMonster(m,dt){
     if(m.dashTimer>0 && m.typeId==='scout'){
       const rush=Math.min(1,m.dashTimer*5);
       m.pelvis.position.y-=0.11*rush; m.torso.rotation.x+=0.34*rush; m.head.rotation.x-=0.24*rush;
-      m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,0.85,rush*0.6); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,0.85,rush*0.6);
-      m.arms.L.rotation.z+=0.38*rush; m.arms.R.rotation.z-=0.38*rush;
+      A.blendPose(s.rig,'dash',rush*0.8);   // hátracsapott karok, a penge a test mögött
     }
     if(m._preRaise>0 && !['shaman','spitter','wisp'].includes(m.typeId)){
-      const raise=m._preRaise;
-      m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-1.85,raise);
-      m.elbows.R.rotation.x=lerp(m.elbows.R.rotation.x,-1.35,raise);
-      if(m.typeId==='brute'||m.typeId==='scout'){
-        m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-1.85,raise);
-        m.elbows.L.rotation.x=lerp(m.elbows.L.rotation.x,-1.35,raise); }
-      m.torso.rotation.x-=0.18*raise;
+      s.rig.genome.atk=s.style; A.raise(s.rig,Math.min(1,m._preRaise));   // a saját csapásának felhúzott pózába emel -> a lesújtás innen indul
     }
     const cast=m.casting>0?1-Math.max(0,m.casting)/(m.type.castWind||1):0, recoil=m._castRecoil||0;
     if(m.typeId==='shaman'){
       const ch=Math.max(cast, m.beaming?0.75:0, (m.auraPulse||0)*0.85);
       if(ch>0 || recoil>0){
-        m.arms.R.rotation.x=lerp(m.arms.R.rotation.x, recoil>0.2?0.45:-1.95, Math.min(1,ch*1.25+recoil));
-        m.elbows.R.rotation.x=lerp(m.elbows.R.rotation.x, -0.55, Math.min(1,ch+recoil));
-        m.arms.L.rotation.x=lerp(m.arms.L.rotation.x, m.beaming?-1.05:-1.25, ch*0.85);
-        m.arms.L.rotation.z=lerp(m.arms.L.rotation.z, 0.42, ch*0.85);
+        if(!m.beaming) A.blendPose(s.rig,'cast',Math.min(1,ch*1.25));               // botot a magasba, szabad kéz az ég felé
+        A.blendPose(s.rig,'beam',Math.min(1,(m.beaming?1:0)+recoil*1.3));          // sugár / lövés: a kristályt a célpontra szegezi
         m.torso.rotation.x+=-0.20*cast + 0.34*recoil + (m.beaming?0.12:0);
         m.head.rotation.x+=-0.16*cast + 0.20*recoil;
         if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x, 0.38*ch + 0.25*recoil);
@@ -119,13 +118,11 @@ function animateMonster(m,dt){
       if(spitPrep>0 || recoil>0){
         m.torso.rotation.x+=-0.24*spitPrep + 0.52*recoil;
         m.head.rotation.x+=-0.22*spitPrep + 0.36*recoil;
-        m.arms.L.rotation.x+=0.45*recoil; m.arms.R.rotation.x+=0.45*recoil;
-        m.arms.L.rotation.z+=0.32*recoil; m.arms.R.rotation.z-=0.32*recoil;
+        A.blendPose(s.rig,'spit',Math.min(1,spitPrep*0.7+recoil));                  // köpéskor hátrafeszülő karok
         if(m.jaw) m.jaw.rotation.x=Math.max(m.jaw.rotation.x, 0.22*spitPrep + 0.72*recoil);
       }
     } else if(cast>0 || recoil>0 || m.beaming){
-      m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-1.15,Math.min(1,cast*3+recoil+(m.beaming?0.8:0)));
-      m.elbows.R.rotation.x-=0.65*Math.max(cast,recoil);
+      A.blendPose(s.rig,'beam',Math.min(1,cast*3+recoil+(m.beaming?0.8:0)),'R');
       m.head.rotation.x-=recoil*0.12;
     }
     // Másodlagos rugó-mozgás: fej-utánkövetés, állkapocs és fegyver-tehetetlenség
@@ -134,7 +131,8 @@ function animateMonster(m,dt){
       m.head.rotation.y+=_stepSpr(s.spr.hy, chestY, 85, 0.58, dtS)-chestY;
       m.head.rotation.x+=_stepSpr(s.spr.hx, m.torso.rotation.x*0.35, 105, 0.62, dtS)-m.torso.rotation.x*0.35;
       if(m.jaw) m.jaw.rotation.x=Math.max(0, m.jaw.rotation.x + _stepSpr(s.spr.jaw, m.head.rotation.x*0.22, 130, 0.4, dtS)*0.45);
-      if(m._club) m._club.rotation.z+=_stepSpr(s.spr.wz, -m.arms.R.rotation.x*0.14, 70, 0.52, dtS);
+      { const sway=m.torso.rotation.z*0.9+m.torso.rotation.y*0.35, lag=_stepSpr(s.spr.wz, sway, 70, 0.42, dtS)-sway;   // a fegyver súlya a csuklóban kicsit késik (a nyél a marokban marad)
+        if(m._club && !(m._preRaise>0.5)) m.fists.R.rotation.x+=clamp(lag,-0.3,0.3); }
     }
   }
   if(m.bossState){
@@ -146,40 +144,36 @@ function animateMonster(m,dt){
       m.legs.L.rotation.x=lerp(m.legs.L.rotation.x, -0.32, e); m.legs.R.rotation.x=lerp(m.legs.R.rotation.x, -0.20, e);
       m.torso.rotation.x+=(0.48+pant*0.05)*e;
       m.head.rotation.x+=(0.38+pant*0.07)*e; m.head.rotation.z+=Math.sin(b.t*3.2)*0.12*e;
-      m.arms.L.rotation.x=lerp(m.arms.L.rotation.x, 0.96+pant*0.06, e); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x, 1.02+pant*0.06, e);
-      m.elbows.L.rotation.x=lerp(m.elbows.L.rotation.x, -0.18, e); m.elbows.R.rotation.x=lerp(m.elbows.R.rotation.x, -0.18, e);
+      A.blendPose(s.rig,'knees',e);   // előrerogyva, a fegyverére / térdére támaszkodva zihál
       if(m.jaw) m.jaw.rotation.x=(0.34+0.12*pant)*e;
     } else if(b.kind==='charge'){
       if(b.t<b.wind){
         const w=easeInOut(wind), paw=Math.sin(b.t*14)*w;
         m.pelvis.position.y=0.95-0.18*w;
         m.torso.rotation.x+=0.42*w; m.head.rotation.x-=0.28*w;
-        m.arms.L.rotation.x=lerp(m.arms.L.rotation.x,-0.62,w); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,-0.62,w);
-        m.arms.L.rotation.z=0.44*w; m.arms.R.rotation.z=-0.44*w;
-        m.elbows.L.rotation.x=lerp(m.elbows.L.rotation.x,-1.05,w); m.elbows.R.rotation.x=lerp(m.elbows.R.rotation.x,-1.05,w);
+        A.blendPose(s.rig,'roar',w*Math.min(1,(1-w)*3)); A.blendPose(s.rig,'dash',w*w);   // széttárt karú üvöltés, majd hátravitt fegyver, vállal előre
         m.legs.R.rotation.x=paw*0.34; m.knees.R.rotation.x=0.22+Math.max(0,paw)*0.55;
         if(m.jaw) m.jaw.rotation.x=0.55*w;
       } else {
         m.pelvis.position.y-=0.12; m.torso.rotation.x+=0.48; m.torso.rotation.y+=0.18; m.head.rotation.x-=0.34;
-        m.arms.L.rotation.z+=0.34; m.arms.R.rotation.z-=0.34;
+        A.blendPose(s.rig,'dash',0.92);
         if(m.jaw) m.jaw.rotation.x=0.42;
       }
     } else if(b.kind==='rocks'){
       s.rig.genome.atk='slam';
-      if(b.t<b.wind){
-        A.attack(s.rig, wind*0.48);
+      const lead=0.12;   // a lesújtás a felhúzás utolsó 0.12 mp-e: a fegyver pontosan akkor ér földet, amikor a szikla becsapódik
+      if(b.t<b.wind-lead){
+        A.attack(s.rig, Math.min(1,b.t/(b.wind-lead))*0.52);
         m.torso.rotation.z+=Math.sin(b.t*24)*0.03*wind;
       } else {
-        const cyc=((b.t-b.wind)/0.28)%1;
-        A.attack(s.rig, 0.48+Math.min(1,cyc*1.35)*0.52);
+        const f=b.t<b.wind?1-(b.wind-b.t)/lead*0.38:((b.t-b.wind)/0.28)%1;
+        A.attack(s.rig, f<0.15?0.725+f/0.15*0.07:f<0.62?lerp(0.795,0.52,easeInOut((f-0.15)/0.47)):lerp(0.52,0.725,(f-0.62)/0.38));
       }
     } else {
       s.rig.genome.atk='slam';
-      const post=b.t>=b.wind?Math.min(1,(b.t-b.wind)/0.15):0;
-      const clipU=b.t<b.wind?wind*0.50:0.50+post*0.50;
-      A.attack(s.rig, clipU);
-      if(b.t<b.wind) m.torso.rotation.z+=Math.sin(b.t*26)*0.028*wind;
-      if(b.kind==='roots'){ m.arms.L.rotation.z+=0.30; m.arms.R.rotation.z-=0.30; }
+      const lead=0.12, up=b.wind-lead;   // felhúzás -> holtpont -> a sebzés pillanatában (b.wind) csapódik a földbe, és ott marad a kizökkenésig
+      A.attack(s.rig, b.t<up?Math.min(1,b.t/up)*0.52:b.t<b.wind?lerp(0.52,0.725,(b.t-up)/lead):0.725+Math.min(1,(b.t-b.wind)/0.15)*0.10);
+      if(b.t<up) m.torso.rotation.z+=Math.sin(b.t*26)*0.028*wind;
     }
   }
   m._castRecoil=Math.max(0,(m._castRecoil||0)-dt*4);
@@ -189,9 +183,12 @@ function animateMonster(m,dt){
     if(m.typeId!=='wisp' && !(m.bossState && m.bossState.kind==='charge' && m.bossState.t<m.bossState.wind))
       m.pelvis.position.y+=s.rig.g.position.y*s.weight;
   }
-  const alpha=m.atkPhase>0?1:1-Math.exp(-dt*18);
+  // csapás közben a póz 1:1 a klip; az első 0.12 mp-ben (ha nem a becsapódásnál vagyunk) belesimul az előző pózból
+  const alpha=m.atkPhase>0?(s.u0||s.atk>dt*1.5||m.atkPhase<0.05?Math.max(1-Math.exp(-dt*26),Math.min(1,s.atk/0.12)):1)
+    :1-Math.exp(-dt*(m.bossState && m.bossState.kind!=='recover' && m.bossState.kind!=='charge'?45:18));
   for(let i=0;i<s.nodes.length;i++){ const n=s.nodes[i], j=i*6;
-    n.rotation.set(lerp(s.pose[j],n.rotation.x,alpha),lerp(s.pose[j+1],n.rotation.y,alpha),lerp(s.pose[j+2],n.rotation.z,alpha));
+    if(_isArm(i)) A.mixRot(n.rotation,s.pose[j],s.pose[j+1],s.pose[j+2],alpha);
+    else n.rotation.set(lerp(s.pose[j],n.rotation.x,alpha),lerp(s.pose[j+1],n.rotation.y,alpha),lerp(s.pose[j+2],n.rotation.z,alpha));
     n.position.set(lerp(s.pose[j+3],n.position.x,alpha),lerp(s.pose[j+4],n.position.y,alpha),lerp(s.pose[j+5],n.position.z,alpha));
     s.pose[j]=n.rotation.x; s.pose[j+1]=n.rotation.y; s.pose[j+2]=n.rotation.z;
     s.pose[j+3]=n.position.x; s.pose[j+4]=n.position.y; s.pose[j+5]=n.position.z; }
@@ -202,8 +199,11 @@ function animateMonster(m,dt){
 }
 function animateDeathJoints(m,k){
   if(!m.gen) return;
-  const f=easeOutCubic(Math.min(1,k/0.55)), fold=m.deathStyle==='crumple';
+  const f=easeOutCubic(Math.min(1,k/0.55)), fold=m.deathStyle==='crumple', armZ=m.deathStyle!=='topple' && m.deathStyle!=='burst' && m.deathStyle!=='split';
   for(const side of ['L','R']){
+    const i=side==='L'?0:1, a0=m._deathPose[4+i], w0=m._deathPose[8+i];   // a harci póz váll- és csukló-csavarása is kisimul (különben a haláltusa kifordult karral fagyna be)
+    m.arms[side].rotation.y=a0.y*(1-f); if(armZ) m.arms[side].rotation.z=a0.z*(1-f);
+    m.fists[side].rotation.y=w0.y*(1-f); m.fists[side].rotation.z=w0.z*(1-f);
     m.elbows[side].rotation.x=lerp(m._deathElbows[side],fold?-1.1:-0.15,f);
     m.knees[side].rotation.x=lerp(m._deathKnees[side],fold?1.9:0.5,f);
     m.fists[side].rotation.x=m._deathWrists[side]*(1-f);
@@ -217,7 +217,8 @@ function animateDeathJoints(m,k){
   const blend=easeInOut(Math.min(1,k/0.22));
   motionRig(m).nodes.forEach((n,i)=>{
     const from=m._deathPose[i];
-    n.rotation.set(lerp(from.x,n.rotation.x,blend),lerp(from.y,n.rotation.y,blend),lerp(from.z,n.rotation.z,blend));
+    if(_isArm(i) && blend>0) TrollGen.anim.mixRot(n.rotation,from.x,from.y,from.z,blend);
+    else n.rotation.set(lerp(from.x,n.rotation.x,blend),lerp(from.y,n.rotation.y,blend),lerp(from.z,n.rotation.z,blend));
   });
 }
 const ATK_HITFRAC = { gruntSmash:0.55, scoutClaw:0.30, bruteSlam:0.50, shardJab:0.45, wispBite:0.45 };
@@ -346,7 +347,7 @@ function trollAI(m, dt, t){
         p.x+=tx*step*1.4; p.z+=tz*step*1.4; _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z; } }
     else { m._stuckT=0; m._stuckSide=0; } };
   const startAtk=(dur,kind)=>{ if(m.atkPhase>0) return; m.atkPhase=0.0001;
-    const wf={gruntSmash:0.40,bruteSlam:0.45,scoutClaw:0.08,shardJab:0.15,wispBite:0.20}[kind]||0;   // ha már közeledés közben FELEMELTE a fegyvert, a windup-fázis arányosan kimarad -> odaérve azonnal lesújt
+    const wf={gruntSmash:0.40,bruteSlam:0.40,scoutClaw:0.08,shardJab:0.15,wispBite:0.20}[kind]||0;   // ha már közeledés közben FELEMELTE a fegyvert, a windup-fázis arányosan kimarad -> odaérve azonnal lesújt
     m.atkT=dur*wf*Math.min(1,m._preRaise||0);
     m.atkDur=dur; m.atkHit=false; m.atkKind=kind; m.lungeBase={x:p.x,z:p.z}; };
   const lunge=(amt)=>{ if(!m.lungeBase) return; const _pm=pushMob(m.lungeBase.x+(dx/d)*amt, m.lungeBase.z+(dz/d)*amt, (m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z; };   // pushMob: a lunge ne toljon fába/kőbe
@@ -362,7 +363,7 @@ function trollAI(m, dt, t){
     const fn=ATK[kind]; if(fn) fn(m,u,lunge);
     if(!m.atkHit && u>=(ATK_HITFRAC[kind]||0.5)){ m.atkHit=true;
       // BECSAPÓDÁS-EFFEKT az ütés pillanatában (találattól függetlenül — a csapás a földet/levegőt éri)
-      { const ix=p.x+(dx/d)*1.1*m.scale, iz=p.z+(dz/d)*1.1*m.scale;
+      { const reach=Math.min(d,(kind==='bruteSlam'?1.9:kind==='gruntSmash'?1.45:1.1)*m.scale), ix=p.x+(dx/d)*reach, iz=p.z+(dz/d)*reach;   // ott, ahová a fegyver feje tényleg lecsap
         if(kind==='gruntSmash'||kind==='bruteSlam'){ const big=(kind==='bruteSlam');
           EFX.ring(ix,GROUND_Y+0.05,iz,big?0xd8c8a8:0xbfcab0,0.30,(big?2.8:1.7)*m.scale,0.35,0.55);
           for(let i2=0;i2<(big?10:6);i2++) RP.spawn(ix+rand(-0.3,0.3),GROUND_Y+0.1,iz+rand(-0.3,0.3), rand(-1.5,1.5),rand(0.5,2.2),rand(-1.5,1.5), pick([0x8a795c,0xa89a78,0x6f7a5a]), rand(0.4,0.7),0.05, rand(0.3,0.6), 4,1);

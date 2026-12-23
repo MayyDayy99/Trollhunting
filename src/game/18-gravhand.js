@@ -70,7 +70,7 @@ const GRAVHAND=(function(){
   }
   function reset(){ view.show=0; view.k=0; view.root.visible=false; ghost.root.visible=false; }
   function warm(){ view.root.visible=true; ghost.root.visible=true; ghostMat.opacity=0.4; ghostRune.opacity=0.8; ghost.root.position.set(120,GROUND_Y+1,124); }
-  return { ready, gesture, spectral, update, reset, warm };
+  return { ready, gesture, spectral, update, reset, warm, stow(){ view.show=0; }, get shown(){ return view.k>0.3; } };
 })();
 const _gvF=new THREE.Vector3(), _gvA=new THREE.Vector3(), _gvB=new THREE.Vector3();
 function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közelebbiek előre

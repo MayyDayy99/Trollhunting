@@ -94,76 +94,12 @@ const _coopSample = { x:0, y:0, z:0, yaw:0 };   // scratch, reused each sample
 var coopHudEl = null, coopHudRoomEl = null, coopHudPlayersEl = null, coopHudDotEl = null, coopHudCopyEl = null;
 var coopConnected = false;                        // drives the status dot (open/close)
 
-/* ---- peer ARCHER avatar: low-poly ranger (head/hood, tunic torso, 2 arms, 2 legs, held recurve bow).
-   Feet at local y=0; ~1.7 tall; faces +Z. Built ONCE per peer. Reuses mesh()/existing materials only. ---- */
+/* ---- társ létrehozása (a figura: 29-coop-avatar.js) ---- */
 function coopMakePeer(id, name){
   if(coopPeers.has(id)) return coopPeers.get(id);
-  const g = new THREE.Group();
-  // COOP-COLOR: minden játékos kap egy megkülönböztető színt (csatlakozási sorrend szerint)
-  const PCOL=[0x36c5ff,0xffd27a,0x9f6aff,0x5fd08a]; const colHex=PCOL[coopPeers.size % PCOL.length];
-  const trimMat=new THREE.MeshStandardMaterial({color:colHex, emissive:colHex, emissiveIntensity:0.35, roughness:0.6});
-
-  // --- legs: two tapered cloth shanks + boot toes, planted at y=0, hips at ~0.90 ---
-  [-1,1].forEach(s=>{
-    const leg = mesh(new THREE.CylinderGeometry(0.115,0.095,0.86,7), clothMat, s*0.135,0.44,0);
-    leg.rotation.x = s*0.04;                                   // tiny stance splay
-    g.add(leg);
-    g.add(mesh(new THREE.CylinderGeometry(0.085,0.10,0.16,6), skinDark, s*0.135,0.07,0.02)); // boot ankle
-    const toe = mesh(new THREE.ConeGeometry(0.10,0.22,5), skinDark, s*0.135,0.045,0.16);     // boot toe
-    toe.rotation.x = Math.PI/2; g.add(toe);
-  });
-
-  // --- torso: tapered ranger tunic + a slung quarter-belt + a hooded cowl ridge on the back ---
-  const torso = mesh(new THREE.CylinderGeometry(0.255,0.215,0.78,9), clothMat, 0,1.27,0);
-  g.add(torso);
-  g.add(mesh(new THREE.CylinderGeometry(0.265,0.265,0.10,9), skinDark, 0,1.00,0));   // waist belt
-  g.add(mesh(new THREE.SphereGeometry(0.30,9,7), hairMat, 0,1.62,-0.10, 1.0,0.7,1.1)); // hood cowl over shoulders/back
-  g.add(mesh(new THREE.SphereGeometry(0.20,8,6), clothMat, 0,1.58,0.02, 1.05,0.9,1.0)); // upper-chest mantle fill
-
-  // --- head: green-skin face with a pulled-up ranger hood (hairMat) framing it ---
-  g.add(mesh(new THREE.SphereGeometry(0.185,10,8), skinMat, 0,1.86,0.03));            // head/face
-  g.add(mesh(new THREE.SphereGeometry(0.215,10,8), hairMat, 0,1.90,-0.04, 1.05,1.08,1.0)); // hood shell (back/top)
-  g.add(mesh(new THREE.ConeGeometry(0.12,0.20,7), hairMat, 0,2.10,-0.05));            // hood peak
-
-  // --- arms: LEFT extended forward gripping the bow; RIGHT bent back at the string (draw pose) ---
-  const armL = new THREE.Group(); armL.position.set(0.235,1.55,0); g.add(armL);       // left shoulder
-  armL.rotation.set(-1.15,0,0.10);                                                     // raise straight out front
-  armL.add(mesh(new THREE.CylinderGeometry(0.075,0.06,0.62,6), clothMat, 0,-0.31,0));  // sleeve
-  armL.add(mesh(new THREE.SphereGeometry(0.07,7,6), skinMat, 0,-0.62,0));              // bow hand
-
-  const armR = new THREE.Group(); armR.position.set(-0.235,1.55,0); g.add(armR);       // right shoulder
-  armR.rotation.set(-0.55,0.55,-0.10);                                                 // pull back toward face
-  armR.add(mesh(new THREE.CylinderGeometry(0.075,0.06,0.50,6), clothMat, 0,-0.25,0));  // sleeve
-  armR.add(mesh(new THREE.SphereGeometry(0.07,7,6), skinMat, 0,-0.50,0));              // string hand
-
-  // --- bow: ONE smooth recurve stave (CatmullRom -> Tube) + a straight pale string, held upright in the LEFT hand, aimed +Z.
-  //     Attached to the BODY (g) at the computed hand point — NOT to the tilted arm — so no compound rotations = clean & predictable. ---
-  const bow = new THREE.Group();
-  bow.position.set(0.20,1.30,0.52);          // forward left-hand grip point (chest height, out front)
-  g.add(bow);
-  const bowCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0,-0.46,-0.175), new THREE.Vector3(0,-0.40,-0.115), new THREE.Vector3(0,-0.22,-0.035),
-    new THREE.Vector3(0, 0.00, 0.000),                                    // belly (grip) bulges toward +Z target
-    new THREE.Vector3(0, 0.22,-0.035), new THREE.Vector3(0, 0.40,-0.115), new THREE.Vector3(0, 0.46,-0.175)
-  ]);
-  const stave = new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 28, 0.018, 6, false), woodMat); stave.castShadow=true; bow.add(stave);
-  bow.add(mesh(new THREE.SphereGeometry(0.024,6,5), woodDark, 0,-0.46,-0.175));   // lower nock tip
-  bow.add(mesh(new THREE.SphereGeometry(0.024,6,5), woodDark, 0, 0.46,-0.175));   // upper nock tip
-  bow.add(mesh(new THREE.CylinderGeometry(0.030,0.030,0.15,7), woodDark, 0,0,0.005));  // leather grip wrap at the belly
-  bow.add(mesh(new THREE.CylinderGeometry(0.006,0.006,0.92,4), tuskMat, 0,0,-0.175));  // straight bowstring (nock to nock)
-  bow.scale.setScalar(1.9);   // ~2x nagyobb, prominensebb íj — a grip-origó körül skálázódik, így a kézben marad
-
-  // --- COOP-COLOR: per-player cloak trim + sash + glózó háti tegez-toll a játékos színében ---
-  g.add(mesh(new THREE.CylinderGeometry(0.235,0.235,0.05,9), trimMat, 0,1.66,0));                 // színes gallér-szegély
-  // mell-sash KIVÉVE — fura kék téglalapként olvasott a hason
-  g.add(mesh(new THREE.CylinderGeometry(0.05,0.06,0.42,7), woodDark, -0.14,1.5,-0.22));            // háti tegez
-  for(let i=0;i<3;i++){ const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:colHex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending})); fl.scale.setScalar(0.12); fl.position.set(-0.14+(i-1)*0.04,1.74,-0.22); g.add(fl); }
-
-  g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
-  scene.add(g);
-  const peer = { g, name:name||'Archer', color:colHex,
-                 buf:[], has:false, lastX:0, lastZ:0,
-                 armR, armL, bow, armRB:[armR.rotation.x,armR.rotation.y,armR.rotation.z], armLB:[armL.rotation.x,armL.rotation.y,armL.rotation.z], drawT:0 };  // + húzás-animáció refek (kar-alap-forgatások + timer)
+  const PCOL=[0x36c5ff,0xffd27a,0x9f6aff,0x5fd08a], colHex=PCOL[coopPeers.size % PCOL.length], av=AVATAR.build(colHex);   // minden játékos kap egy megkülönböztető színt (csatlakozási sorrend szerint)
+  scene.add(av.g);
+  const peer={ g:av.g, av, name:name||'Archer', color:colHex, buf:[], has:false };
   coopPeers.set(id, peer);
   if(coopHudEl) coopUpdateHudPlayers();
   return peer;
@@ -171,7 +107,7 @@ function coopMakePeer(id, name){
 function coopRemovePeer(id){
   const p = coopPeers.get(id); if(!p) return;
   scene.remove(p.g);
-  p.g.traverse(o=>{ if(o.isMesh && o.geometry) o.geometry.dispose(); });
+  AVATAR.dispose(p.av);
   coopPeers.delete(id);
   if(coopHudEl) coopUpdateHudPlayers();
 }
@@ -280,19 +216,14 @@ function coopInterp(dt){
   const renderTime = coopNow() - COOP_INTERP_DELAY_MS;   // render everyone slightly in the past
   // ---- peers: sample buffered transform, keep local walk-cycle facing ----
   for(const p of coopPeers.values()){
-    // HÚZÁS: lövéskor indított húz->elenged (a jobb/húr-kar hátrahúz + visszaenged; bal/íj-kar enyhén megfeszül). Bufferig-független.
-    if(p.drawT>0 && p.armR){
-      p.drawT=Math.max(0,p.drawT-dt);
-      const DUR=0.42, t=1-p.drawT/DUR, amt=Math.sin(Math.min(1,t)*Math.PI);   // 0->1 (teljes húzás középen) ->0
-      p.armR.rotation.set(p.armRB[0]-0.62*amt, p.armRB[1]+0.36*amt, p.armRB[2]);
-      p.armL.rotation.set(p.armLB[0]-0.10*amt, p.armLB[1], p.armLB[2]);
-      if(p.drawT===0){ p.armR.rotation.set(p.armRB[0],p.armRB[1],p.armRB[2]); p.armL.rotation.set(p.armLB[0],p.armLB[1],p.armLB[2]); }   // vissza az alap-pózba
-    }
-    if(!p.has || p.buf.length===0) continue;
+    if(!p.has || p.buf.length===0){ AVATAR.pose(p.av,dt,0,0); continue; }
+    const ox=p.g.position.x, oz=p.g.position.z;
     if(coopSampleBuf(p.buf, renderTime, _coopSample)){
       p.g.position.set(_coopSample.x, _coopSample.y, _coopSample.z);
       p.g.rotation.y = _coopSample.yaw;   // yaw already interpolated along shortest arc
     }
+    { const c=Math.cos(p.g.rotation.y), s=Math.sin(p.g.rotation.y), k=1/Math.max(dt,1e-3), vx=(p.g.position.x-ox)*k, vz=(p.g.position.z-oz)*k, j=Math.hypot(vx,vz)>30?0:1;   // világ -> saját tér (teleportnál nincs lépés)
+      AVATAR.pose(p.av, dt, (vx*c-vz*s)*j, (vx*s+vz*c)*j); }
   }
   // ---- remote monsters: sample buffered position; face the interpolated travel dir ----
   for(const m of coopRemoteById.values()){
@@ -334,7 +265,7 @@ function coopShowPeerArrow(a){
   tr.wrap.visible=true; tr.active=true; tr.life=0; tr.el=a.el;
   tr.vx=a.dir.x; tr.vy=a.dir.y; tr.vz=a.dir.z; tr.sp=(22+ (a.power||0)*30);
   sparks.burst(a.from.x,a.from.y,a.from.z,4, (a.el&&a.el!=='base'&&EL[a.el])?EL[a.el].glow:0xffd27a, 4, 0.25);
-  const _pr = (a.id!=null) ? coopPeers.get(a.id) : null; if(_pr) _pr.drawT = 0.42;   // HÚZÁS: a lövő társon indul a húz->elenged animáció
+  const _pr = (a.id!=null) ? coopPeers.get(a.id) : null; if(_pr) _pr.av.shot = 0;   // a lövő társon indul a kihúz -> elenged -> új nyíl mozdulat
 }
 function coopUpdatePeerArrows(dt){
   for(const tr of coopPeerArrows){ if(!tr.active) continue;

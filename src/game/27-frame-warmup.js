@@ -49,7 +49,7 @@ function warmup(done){
       bossHazards[0].prop.geometry=_boulderGeo; bossHazards[0].prop.material=_boulderMat; bossHazards[0].prop.position.set(wx,wy,wz); bossHazards[0].prop.visible=true;
       bossHazards[1].prop.geometry=_thornGeo; bossHazards[1].prop.material=_thornMat; bossHazards[1].prop.position.set(wx+2,wy,wz); bossHazards[1].prop.visible=true;
     }
-    ICEWALL.warm(wx+4,wz); MARKS.warm(wx,wy+2,wz); GHOST.warm(wx+2,wy,wz); GRAVHAND.warm();   // jégfal-tüskék (példányosított) + elemi jelek
+    ICEWALL.warm(wx+4,wz); MARKS.warm(wx,wy+2,wz); GHOST.warm(wx+2,wy,wz); GRAVHAND.warm(); BOWHANDS.warm();   // jégfal-tüskék (példányosított) + elemi jelek
     BLOOD.warm(wx+5,GROUND_Y,wz); GIBS.warm(wx+6,GROUND_Y,wz);   // vér + cafatok
     VFX.warm();   // a teljes VFX-készlet (szalagok, gyűrűk, matricák, láng, tűzgolyó, kristály, örvény, oszlop, jelzők) látható -> a bemelegítő renderek lefordítják a shadereit
   }catch(_e){} });
@@ -83,11 +83,11 @@ function warmup(done){
     beamTube.visible=false; resetAbolts(); resetBombs(); if(wbolts[0]) wbolts[0].g.visible=false;
     for(let i2=0;i2<4;i2++){ const a=arrows[i2]; if(!a) break; a.el='base'; a.flames=null; applyArrowVisual(a); a.g.visible=false; a.active=false; }   // a felmelegítő nyilak nullára
     if(typeof BOW_SKINS!=='undefined'){ dressBow(equippedBow); BOW_SKINS.sigil.g.visible=false; }
-    ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset();
+    ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset(); BOWHANDS.reset();
     clearBossHazards(); BLOOD.reset(); GIBS.reset(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();
     if(loadingEl) loadingEl.classList.add('hide');
     done();
   })();
 }
-Promise.all([PROPS_READY, FIREBURST.ready, POISONPOOL.ready, DUSTPOOF.ready, ZAPBURST.ready, POISONCLOUD.ready, POISONSKULL.ready, ICEWALL.ready, GRAVHAND.ready, SMOKE_ATLAS.ready]).then(() => warmup(frame));   // a generált tereptárgyak (07), a Blender flipbook- és füst-atlaszok (15) is készen legyenek, mire a shaderek lefordulnak
+Promise.all([PROPS_READY, FIREBURST.ready, POISONPOOL.ready, DUSTPOOF.ready, ZAPBURST.ready, POISONCLOUD.ready, POISONSKULL.ready, ICEWALL.ready, GRAVHAND.ready, BOWHANDS.ready, SMOKE_ATLAS.ready]).then(() => warmup(frame));   // a generált tereptárgyak (07), a Blender flipbook- és füst-atlaszok (15) is készen legyenek, mire a shaderek lefordulnak
 

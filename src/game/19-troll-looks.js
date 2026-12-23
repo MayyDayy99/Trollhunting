@@ -175,7 +175,8 @@ var USE_TROLLGEN = true;
 function makeMonster(type, scale, hp, speed, el, seed){
   if(!(USE_TROLLGEN && window.TrollGen)) return makeMonsterLegacy(type, scale, hp, speed, el);
   try { return makeMonsterGen(type, scale, hp, speed, el, seed); }
-  catch(e){ console.warn('[TrollGen] build hiba -> legacy rig:', e && e.message); return makeMonsterLegacy(type, scale, hp, speed, el); }
+  catch(e){ console.error('[TrollGen] build hiba -> legacy rig:', e && e.message);   // hiba, nem figyelmeztetés: a böngészős teszt ettől pirosodik ki
+    return makeMonsterLegacy(type, scale, hp, speed, el); }
 }
 /* ELŐRE ÉPÍTETT TROLLOK: egy troll megszobrászása 10-30 ms CPU — idézéskor ez akadás lenne. Ezért a következő trollokat a háttérben,
    képkockánként egy építési lépéssel készítjük el; az idézés a kész testet kapja. (Csak egyjátékos: co-opban a magot a szerver adja.) */
@@ -187,7 +188,7 @@ function tickTrollPrep(){
   if(!P.next){ const id=pickTrollType(); P.next={id, el:rollMonsterEl(id)}; prepTroll(id, P.next.el); }
   const j=P.jobs.find(q=>!q.gen); if(!j) return;
   try{ if(!j.it){ j.G=TrollGen.describe(j.seed,{caste:j.id, el:j.el, tier:'normal'}); j.it=TrollGen.buildSteps(j.G,3); }
-    TrollGen.setDetail(gfxTier==='low'?1.32:(gfxTier==='medium'?1.12:1)); const r=j.it.next(); if(r.done) j.gen=r.value; }catch(e){ console.warn('[TrollGen] előépítés hiba:', e && e.message); P.jobs.splice(P.jobs.indexOf(j),1); }
+    TrollGen.setDetail(gfxTier==='low'?1.32:(gfxTier==='medium'?1.12:1)); const r=j.it.next(); if(r.done) j.gen=r.value; }catch(e){ console.error('[TrollGen] előépítés hiba:', e && e.message); P.jobs.splice(P.jobs.indexOf(j),1); }
 }
 function takeTroll(id, el){ const J=TROLLPREP.jobs; let j=J.find(q=>q.gen && q.id===id && q.el===(el||null)) || J.find(q=>q.id===id && q.el===(el||null)); if(!j) return null;
   J.splice(J.indexOf(j),1); if(!j.gen){ if(!j.it) return null; let r; do r=j.it.next(); while(!r.done); j.gen=r.value; } return j; }

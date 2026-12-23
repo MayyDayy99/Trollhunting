@@ -2,18 +2,12 @@
 const GRAV=9.2;
 const JUMP_V=5.2;
 const arrows=[];
-const arrowBandMat=std({color:0x2e8fa8, roughness:.6});   // festett jelölő-sáv a tollazat előtt (megosztott — 30 nyíl)
+const ARROW_GEO=arrowBodyGeo(0.82,0.012,0.040);   // közös test mind a 30 nyílnak
 function makeArrow(){
   const g=new THREE.Group();
-  const shaft=mesh(new THREE.CylinderGeometry(0.010,0.013,0.82,7), arrowWood,0,0,0); shaft.rotation.x=Math.PI/2; g.add(shaft);   // karcsú, hegy felé enyhén vastagodó vessző
-  { const band=mesh(new THREE.CylinderGeometry(0.0135,0.0135,0.05,7), arrowBandMat,0,0,0.30); band.rotation.x=Math.PI/2; g.add(band); }
+  g.add(new THREE.Mesh(ARROW_GEO, arrowBodyMat));   // vessző + tollak + nock egy rajzhívásban
   // PENGE-FEJ: lapított 4-oldalú kúp (broadhead) + fém nyakgyűrű
   const tip=mesh(new THREE.ConeGeometry(0.052,0.16,4), metalMat.clone(),0,0,-0.46, 1,1,0.30); tip.rotation.x=-Math.PI/2; g.add(tip);  // ELEM: own material clone so the head can be tinted per element
-  { const col=mesh(new THREE.CylinderGeometry(0.012,0.015,0.03,7), metalMat,0,0,-0.375); col.rotation.x=Math.PI/2; g.add(col); }
-  // 3 valódi toll-lap enyhe spirál-csavarral (a doboz-fletchek helyett)
-  [0,1,2].forEach(i=>{ const f=mesh(new THREE.PlaneGeometry(0.11,0.052), featherMat,0,0,0.35);
-    f.rotation.y=Math.PI/2; f.rotation.z=i*(Math.PI*2/3); f.rotation.x=0.10; g.add(f); });
-  { const nk=mesh(new THREE.CylinderGeometry(0.012,0.009,0.02,7), hornMat,0,0,0.415); nk.rotation.x=Math.PI/2; g.add(nk); }   // szaru-nock a végén
   // ELEM: per-arrow additive glow sprite (color/opacity set by applyArrowVisual)
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
   glow.scale.setScalar(0.55); glow.position.set(0,0,-0.42); g.add(glow); enableBloom(glow);

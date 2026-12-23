@@ -32,14 +32,15 @@ const KEEP_CLEAR = [
   [-20,24,4.6],[-20,21.1,3.6],[-5,21.1,3.4],[-9.5,21.1,3.4],[-14,21.1,3.4],[-18.5,21.1,3.4],    // TH4 (északnyugat)
   [27.3,-17.8,2.8],[30.6,-14.6,2.8],[33.9,-11.3,2.8],                          // híd TH2<->TH1
   [32.3,-3.8,2.8],[27.6,0.5,2.8],[22.8,4.8,2.8],                               // híd TH1<->A-kilátó
-  [-28.8,-10.2,2.8],[-26.6,-2.4,2.8],[-24.4,5.5,2.8],[-22.2,13.4,2.8]          // híd TH3<->TH4 (hosszú nyugati átkelő)
+  [-28.8,-10.2,2.8],[-26.6,-2.4,2.8],[-24.4,5.5,2.8],[-22.2,13.4,2.8],         // híd TH3<->TH4 (hosszú nyugati átkelő)
+  ...LEVEL.clear       // pályaterv: ösvények, patak, csapdák, tájegység-építmények (07-level-plan.js)
 ];
 function zoneFree(x,z,pad){ if(inCaveFoot(x,z,(pad||0)+0.8)) return false; for(const c of KEEP_CLEAR){ if(Math.hypot(x-c[0],z-c[1]) < c[2]+(pad||0)) return false; } return true; }
 
 // --- KÖZÉPSŐ LANDMARKOK ütközői (a buildLandmarks() vizuáljaihoz illesztve) ---
 solidCyl(11.55, 7.90, 1.5);                 // oldWell kőperem
 solidCyl(-7.3, 8.2, 1.0);                   // cairnShrine alap
-solidBox(-16.3, 7.65, 5.0, 1.1, {mob:true});            // fallenTree fekvő törzs (kb. 11 hosszú, forgatva ~vízszintes) — trollok se menjenek át rajta
+for(let i=0;i<6;i++) solidCyl(-18.69+i*1.216, 4.89+i*1.408, 0.95, {mob:true});   // fallenTree: a törzs valódi, ~49°-os vonalán (a régi, tengely-párhuzamos doboz láthatatlan falként állt a rönk mellett)
 solidCyl(-15.9, -15.2, 1.3);                // brokenPillars #1 oszlop-csokor
 solidCyl(3.7, -19.6, 1.3);                  // brokenPillars #2
 

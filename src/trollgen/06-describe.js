@@ -66,7 +66,7 @@ function describe(seed, opts) {
   if (g.hair === 'beard' || g.hair === 'braids') drop('scarf');
   if (g.hair === 'mohawk' || g.hair === 'topknot') { if (g.horn === 'crown' || g.horn === 'single') g.horn = 'none'; }
   if (g.eyeCount === 1) { g.wounds = g.wounds.filter(w => w !== 'missingEye'); if (g.horn === 'single') g.horn = 'bull'; }
-  if (g.wounds[0] === 'hookArm' && (g.weapon === 'daggers' || g.weapon === 'shield')) g.wounds = [];
+  if (g.wounds[0] === 'hookArm' && (g.weapon === 'daggers' || g.weapon === 'shield' || g.weapon === 'boulder' || twoHanded(g))) g.wounds = [];   // a bal kéz kell a fegyverhez
   if (g.wounds[0] === 'brokenHorn' && (g.horn === 'none' || g.horn === 'crown' || g.horn === 'single')) g.wounds = ['scars'];
   g.atk = R.weighted(ATK_POOL(g));   // T\u00c1MAD\u00c1S-ST\u00cdLUS: a fegyverb\u0151l \u00e9s a kasztb\u00f3l, seed-stabilan
   return g;

@@ -37,17 +37,34 @@ function skinPainter(G, R) {
 function handSculpt(kind) {   // jobb kéz, a csukló az origóban; a bal tükrözve
   const k = 'hand-' + kind + SCULPT_CELL; if (_partCache[k]) return _partCache[k];
   const p = [], tips = [];
-  if (kind === 'grip') {
-    p.push(vC([0, .07, 0], [.05, -.02, .04], .085, .085, .06), vE(.115, -.07, .10, .078, .125, .125, .06), vE(.09, -.05, .02, .08, .10, .08, .06));
-    for (let i = 0; i < 3; i++) { const y = .015 - i * .088, r = .049 - i * .002; p.push(vC([.12, y, .17], [.055, y, .232], r, r, .03), vC([.055, y, .232], [-.055, y, .212], r, r * .94, .025), vC([-.055, y, .212], [-.078, y, .135], r * .94, r * .8, .025)); }
-    p.push(vC([.06, .05, .05], [-.045, .065, .10], .052, .046, .04), vC([-.045, .065, .10], [-.03, .055, .19], .046, .036, .025));
-  } else {
+  {
     p.push(vC([0, .07, 0], [0, -.03, .01], .085, .088, .06), vE(.01, -.12, .02, .072, .115, .125, .06));
     for (let i = 0; i < 3; i++) { const z = .115 - i * .098, r = .05 - i * .003, sp = 1.25; p.push(vC([.01, -.19, z], [-.01, -.31, z * sp + .02], r, r * .92, .035), vC([-.01, -.31, z * sp + .02], [-.085, -.395, z * sp + .035], r * .92, r * .7, .025)); tips.push([[-.075, -.385, z * sp + .035], [-.62, -.75, .05]]); }
     p.push(vC([-.01, -.07, .10], [-.05, -.15, .19], .052, .046, .04), vC([-.05, -.15, .19], [-.115, -.225, .20], .046, .034, .025)); tips.push([[-.108, -.218, .20], [-.6, -.75, .05]]);
   }
   const S = sculpt(p, .040, 2), ao = new Float32Array(S.n); for (let q = 0; q < S.n; q++) ao[q] = S.ao(q, .05);
   return _partCache[k] = { P: Float32Array.from(S.P), N: S.N, I: S.I, n: S.n, ao, tips };
+}
+/* MAROK: a nyélre záródó ujjak. Keret: x = kézhát felé (kifelé), y = a nyél iránya a fegyver feje felé, z = az ujjak felőli oldal, origó = a nyél közepe.
+   Minden ujj egy cső a csuklótól a bütykön át a nyél köré, ezért külön-külön kivehető; hr = a nyél sugara. Visszaadja a csukló–nyél távolságot. */
+const gripDist = (s, hr) => hr + .040 * s + .070 * s;
+function gripHand(K, X, group, sd, s, hr, arm, gl) {
+  const G = X.G, rf = .047 * s, rw = hr + rf * .86, L = gripDist(s, hr), P = (u, y, v) => [u * sd, y, v], hump = (t, c, w) => Math.exp(-Math.pow((t - c) / w, 2));
+  const base = X.paint(7 * sd, -.1, .1, sd * .7, .25, .5, 1, 0, .16, gl * .9), kn = mix3(base, LIN(G.accent), .42), nail = LIN(G.skinDeep);
+  K.at(group, X.skin).xf(GRIP_V[0] * L, GRIP_V[1] * L, GRIP_V[2] * L, GRIP_PHI, 0, 0);
+  K.ball(0, 0, -L * .97, Math.max(.080 * s, arm * 1.02), Math.max(.078 * s, arm), .080 * s, mul3(base, .9), 9).ball(rw * .40 * sd, .006 * s, -rw * .74, .062 * s, .122 * s, .088 * s, mul3(base, .82), 9);
+  for (let i = 0; i < 3; i++) {
+    const y = (1 - i) * .090 * s, q = 1 - Math.abs(i - 1) * .04 - (i === 2 ? .08 : 0), r = rf * q;
+    const pts = curve([P(.018 * s, y * .45, -L), P(rw * .84, y * .82, -rw * .74), P(rw * 1.07, y, rw * .24), P(rw * .56, y, rw * 1.0), P(-rw * .44, y, rw * .98), P(-rw * 1.0, y * .98, rw * .24), P(-rw * .80, y * .94, -rw * .46)], 11);
+    K.tube(pts, t => r * (t < .36 ? 1.04 + .20 * hump(t, .36, .12) : 1.24 - .20 * ss(.36, .5, t) + .10 * hump(t, .62, .06) - .40 * ss(.72, 1, t)), 7,
+      (t, A) => { const side = Math.pow(Math.abs(Math.cos(A)), 3), inn = Math.max(0, Math.sin(A) * sd), k = (1 - .50 * side) * (1 - .45 * inn) * (t > .9 ? .85 : 1); return mul3(mix3(base, kn, .8 * hump(t, .36, .10) + .3 * hump(t, .62, .06)), k); }, { up: [0, 1, 0] });
+    K.at(group, X.prop); const e = P(-rw * .80, y * .94, -rw * .46); K.horn([e, [e[0] + .012 * s * sd, e[1], e[2] - .038 * s], [e[0] + .040 * s * sd, e[1], e[2] - .066 * s]], .026 * s, 5, X.horn0, X.horn1, { n: 4 }); K.at(group, X.skin);
+  }
+  /* hüvelykujj: a mutatóujj fölött, a nyélen végigfektetve zár */
+  const th = curve([P(.012 * s, .070 * s, -L * .84), P(-.30 * rw, .118 * s, -rw * 1.12), P(-rw * 1.02, .158 * s, -rw * .40), P(-rw * .98, .196 * s, rw * .30)], 8);
+  K.tube(th, t => .050 * s * (1.10 + .14 * hump(t, .5, .16) - .36 * ss(.62, 1, t)), 7, (t, A) => mul3(mix3(base, kn, .7 * hump(t, .5, .14)), 1 - .30 * Math.pow(Math.abs(Math.sin(A)), 3)), { up: [0, 1, 0] });
+  K.at(group, X.prop); { const e = P(-rw * .98, .196 * s, rw * .30); K.horn([e, [e[0], e[1] + .040 * s, e[2] + .030 * s], [e[0] + .012 * s * sd, e[1] + .066 * s, e[2] + .066 * s]], .030 * s, 5, X.horn0, X.horn1, { n: 4 }); }
+  K.xf(); return L;
 }
 function footSculpt(kind) {
   const k = 'foot-' + kind + SCULPT_CELL; if (_partCache[k]) return _partCache[k];
@@ -178,10 +195,12 @@ function* buildSteps(G, sb) {
   yield;
   /* kéz + láb */
   const hs = G.hand * (.75 + .25 * G.armThick), hook = G.wounds.indexOf('hookArm') >= 0;
-  [-1, 1].forEach(sd => { const k = sd < 0 ? 'L' : 'R', grip = sd > 0 ? (G.weapon !== 'none' && G.weapon !== 'shield' && G.weapon !== 'boulder') : G.weapon === 'daggers';
+  const armRig = { R: .13, L: .13 }, haftR = (HAFT_R[G.weapon] || .04) * weaponScale(G);
+  [-1, 1].forEach(sd => { const k = sd < 0 ? 'L' : 'R', grip = GP.grips(G, sd);
     if (hook && sd < 0) { K.at(fists[k], prop).lathe([[0, .05], [.13, .05, mul3(lea, .6)], [.14, -.10, lea], [.10, -.16, mul3(lea, .5)], [0, -.17]], 10, lea); K.at(fists[k], metal).horn([[0, -.14, 0], [0, -.30, 0], [0, -.42, .08], [0, -.38, .20], [0, -.27, .20]], .042, 7, X.iron0, X.iron1, { n: 12 }); }
-    else { const H = handSculpt(grip ? 'grip' : 'open'), s = hs * (grip ? 1 : 1.04), pv = grip ? [0, -.06, .12] : [0, 0, 0];
-      fists[k].add(new T3.Mesh(partGeo(H, sd, s, pv, (x, y, z, nx, ny, nz, ao) => paint(x + 7, y, z, nx, ny, nz, ao, 0, grip ? ss(.15, .25, z) * .45 : ss(-.16, -.36, y) * .5, gl * .9)), bodySkin));
+    else if (grip) armRig[k] = gripHand(K, X, fists[k], sd, hs, sd < 0 && G.weapon === 'trunk' ? haftR * .78 : haftR, .092 * G.armThick * (1 + sd * G.asym * .8), gl);
+    else { const H = handSculpt('open'), s = hs * 1.04, pv = [0, 0, 0];
+      fists[k].add(new T3.Mesh(partGeo(H, sd, s, pv, (x, y, z, nx, ny, nz, ao) => paint(x + 7, y, z, nx, ny, nz, ao, 0, ss(-.16, -.36, y) * .5, gl * .9)), bodySkin));
       K.at(fists[k], prop); const cs = .032 * s; for (const [a, b] of H.tips) K.horn([[(a[0]) * s * sd, a[1] * s, a[2] * s], [(a[0] + b[0] * .06) * s * sd, (a[1] + b[1] * .07) * s, a[2] * s], [(a[0] + b[0] * .10) * s * sd, (a[1] + b[1] * .15) * s, (a[2] + .01) * s]], cs, 6, X.horn0, X.horn1, { n: 4 }); }
     if (wr) return;
     const F = footSculpt(G.toad ? 'toad' : 'std'), fs = 1.02 + .32 * (G.legThick - .8);
@@ -199,7 +218,7 @@ function* buildSteps(G, sb) {
 
   yield;
   /* ------------------------------------------------- KELLÉKEK, FEGYVER ---- */
-  const rig = { g, torso, pelvis: pelvisIn, head, jaw, arms, elbows, fists, legs, knees, ankles, tw, sw, shX, shY, aL, hx };
+  const rig = { armRig, g, torso, pelvis: pelvisIn, head, jaw, arms, elbows, fists, legs, knees, ankles, tw, sw, shX, shY, aL, hx };
   if (wr) buildCloak(rig, X); else { addCrest(rig, X); addWear(rig, X); }
   addGear(rig, X); addGrowths(rig, X); addWounds(rig, X);
   yield;
@@ -215,7 +234,7 @@ function* buildSteps(G, sb) {
   g.scale.setScalar(G.scale); const sc = G.scale;
 
   return {
-    g, legs, knees, ankles, arms, elbows, fists, head, jaw, eyes: [eye], weapon, tierFx, pose,
+    g, legs, knees, ankles, arms, elbows, fists, head, jaw, eyes: [eye], weapon, tierFx, pose, armRig, chain: weapon && weapon.userData.chain || null,
     torso: spineJ, pelvis: pelvisJ, torsoIn: torso,
     bodySkin, eyeMat: eyeM, _mats: perMat,
     genome: G, scale: sc,

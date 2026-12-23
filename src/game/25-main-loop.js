@@ -79,11 +79,10 @@ function update(dt,t){
     // NYÍL-RÁHELYEZÉS (~0.2 mp, VALÓS idő): a nyíl a tegez felől a húrhoz kerül, a VÉGE (nock)
     // a nyugalmi húrvonalra ül — és csak EZUTÁN kezd hátrafeszülni a húrral együtt (lásd pull).
     drawT+=dt; drawNockIn=Math.min(1, drawT/0.20);
-    if(drawNockIn<1){ const fe=easeOutCubic(drawNockIn), gz=Z_TIP-0.775;   // gz: a nyílcsoport z-je, amikor a vég a húron van
-      nockArrow.position.set(lerp(0.16,0.046,fe), lerp(-0.30,0.060,fe), lerp(gz+0.28,gz,fe));
-      nockArrow.rotation.set(lerp(-0.35,0,fe), lerp(0.30,0,fe), lerp(0.5,0,fe)); }
-    else { nockArrow.rotation.set(0,0,0);
-      if(!seatFired){ seatFired=true; if(AUD.nock) AUD.nock(); } }   // a nyíl "bekattan" a húrra
+    seatArrow(Z_TIP);
+    if(drawNockIn<1){ const fe=easeOutCubic(drawNockIn), p=nockArrow.position, r=nockArrow.rotation; GRAVHAND.stow();   // a bal kéz hozza fel a nyilat: a varázsló kéz közben eltűnik
+      p.set(lerp(0.16,p.x,fe), lerp(-0.30,p.y,fe), lerp(p.z+0.28,p.z,fe)); r.set(lerp(-0.35,r.x,fe), lerp(0.30,r.y,fe), lerp(0.5,0,fe)); }
+    else { if(!seatFired){ seatFired=true; if(AUD.nock) AUD.nock(); } }   // a nyíl "bekattan" a húrra
     if(currentElement==='base' && nockArrow._glow) nockArrow._glow.material.opacity=0; animateNock(t); }
   else if(running && shotCd>0){
     // === ÍJ-ÚJRATÖLTÉS: a cooldown alatt üres, FELAJZOTT íj (csak a húr látszik) — a nyíl MAJD a húzáskor kerül a húrra ===
@@ -115,7 +114,7 @@ function update(dt,t){
   const pull  = charge*PULL*easeOutCubic(drawNockIn) + twang;   // hátrahúzás CSAK a nyíl-ráhelyezés után indul
   nock.position.set(0.008, 0.060, Z_TIP + Math.max(0,pull));
   // a nyíl VÉGE (a modellben +0.775) a húr-ponton ül és azzal együtt csúszik hátra
-  if(drawing && drawNockIn>=1) nockArrow.position.set(0.046, 0.060, Z_TIP + Math.max(0,pull) - 0.775);
+  if(drawing && drawNockIn>=1) seatArrow(nock.position.z);
 
   // a szárak valódi behajlása húzáskor (a tipek a húr után fordulnak), elengedéskor visszacsapódnak
   let flex=Math.min(0.36, charge*0.30)*easeOutCubic(drawNockIn);
@@ -186,6 +185,7 @@ function update(dt,t){
   bow.rotation.z=bowAdj.rz + charge*0.045 + bowKickRot*0.05*Math.sin(idleT*40) + presentRotZ + meleeRotZ - bowLag.x*3.0 + sprK*0.62 + Math.sin(stepPhase)*stepWeight*sprK*0.035 - dSide*0.55 - swp*0.55;   // közelharc-dőlés + reload-present
   bow.rotation.x=bowAdj.rx - sk*0.14 + presentRotX + meleeRotX + bowLag.y*2.4 - sprK*0.26 + landDip*0.9 - ftK*0.10 + bowLag.air*1.5;   // közelharc: le-ível + reload-present + varázslat-emelés
   if(bowKickRot>0) bowKickRot=Math.max(0, bowKickRot - dt*5.0);
+  BOWHANDS.update(dt, drawing && running, Math.min(1,charge), GRAVHAND.shown);
 
   /* --- nyilak (szünetben befagynak) --- */
   if(running) for(const a of arrows){ if(!a.active) continue; try {
@@ -380,6 +380,7 @@ function update(dt,t){
   }
   if(running) separateMonsters();   // troll-vs-troll szétválás (a torlódás/beszorulás ellen)
   if(running) updateGravHand(dt);   // GRAVITÁCIÓS KÉZ: lebegtetés / döngölés / ellökés a mozgás UTÁN (az AI ne írja felül a magasságot)
+  for(const m of monsters) if(m.gen && m.gen.chain) tickFlail(m,dt);   // láncos buzogány: a golyó ingája a kész póz után
 
   /* --- hullám-vezérlés --- */
   if(running && !coopShouldSuppressLocalSpawner()){

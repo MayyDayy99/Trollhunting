@@ -63,11 +63,6 @@ gradTint(skirtGeo, 0x5f7663, 0xffffff, -0.7, 1.4, undefined, 'z');   // mélyed�
 const bogSkirt=new THREE.Mesh(skirtGeo, bogMossMat);
 bogSkirt.rotation.x=-Math.PI/2; bogSkirt.position.y=-0.15; bogSkirt.receiveShadow=true; bogSkirt.renderOrder=-1;
 // (a régi láp-szoknyát a dombos külső táj váltotta — lásd hillH)
-/* kitaposott ösvények lépőkövei: a talaj-shader föld-sávjaiba süllyesztett lapos, vésett kövek (1 drawcall) */
-(function(){ const N=44, im=new THREE.InstancedMesh(ROCK_GEOS[1], envRock, N), m=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), e=new THREE.Euler(); let i=0;
-  for(let k=0;k<4;k++){ const ang=k*Math.PI/2+Math.PI/4; for(let j=0;j<11;j++){ const d=6.5+j*4.2+rand(-0.8,0.8), w=rand(0.55,1.0);
-      p.set(Math.cos(ang)*d+rand(-0.9,0.9), GROUND_Y-0.02, Math.sin(ang)*d+rand(-0.9,0.9)); e.set(0,rand(0,6.28),0); q.setFromEuler(e); s.set(w,0.16,w*rand(0.8,1.2)); m.compose(p,q,s); im.setMatrixAt(i++,m); } }
-  im.instanceMatrix.needsUpdate=true; im.receiveShadow=true; im.castShadow=false; im.frustumCulled=false; scene.add(im); })();
 /* dombos külső táj a sziklafalon túl: lágy, zaj-alapú hullámzás (a fák/sziklák a hillH() magasságára ülnek) */
 function hillH(x,z){ const r=Math.hypot(x,z); if(r<64) return 0; const k=clamp((r-64)/40,0,1); return k*k*(3-2*k)*(0.8+6.2*fbm3(x*0.028+3.1,0.5,z*0.028+7.7,3)); }
 (function(){ const g=new THREE.RingGeometry(62.5,215,140,16); g.rotateX(-Math.PI/2); const p=g.attributes.position;

@@ -1,7 +1,7 @@
 /* ===================== Állapot-vezérlés ===================== */
 function cancelDraw(){ drawing=false; charge=0; prevCharge=0; bowKick=0; bowKickRot=0; relTwang=0; shotCd=0; meleeCd=0; lmbHeld=false; powwrap.classList.remove('on','reload','ready'); if(powlabel) powlabel.textContent=''; powfill.style.width='0%'; powfill.style.background=''; nockArrow.visible=false; drawT=0; drawNockIn=1; nock.position.set(0.008,0.060,Z_TIP);
   // megszakított reload (halál/szünet) helyreállítása: nyíl nyugalmi pózba + jelzők nullára
-  raspFired=swingFired=tapFired=seatFired=false; nockArrow.position.set(0.046,0.060,0.04*bowAdj.mz); nockArrow.rotation.set(0,0,0); nockArrow.scale.setScalar(1); if(nockArrow._glow) nockArrow._glow.material.opacity=0; }
+  raspFired=swingFired=tapFired=seatFired=false; seatArrow(Z_TIP); BOWHANDS.reset(); nockArrow.scale.setScalar(1); if(nockArrow._glow) nockArrow._glow.material.opacity=0; }
 function resetGame(){
   stepPhase=0; stepWeight=0; bowLag.yaw=bowLag.pitch=bowLag.x=bowLag.y=bowLag.sprint=bowLag.air=bowLag.swap=0; sprintNow=false;
   equippedBow='starter'; ownedBows.clear(); ownedBows.add('starter'); if(!coop) dressBow('starter');
@@ -136,7 +136,7 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ monsters, RUN, RUNM, applyUpgr
   get equippedBow(){return equippedBow}, get ownedBows(){return [...ownedBows]}, get spellCd(){return spellCd}, get coop(){return coop}, get running(){return running},
   arrows, makeMonster, disposeMonster, trollAI, update, animateMonster, motionRig, animateDeathJoints, statusAura, fxSteps, emitArrowTrail, elementalImpact, EFX, RP, SMK, coopInterp, coopRemoteById,
   fireVihar, gainUlt, tryDash, setElement, spawnMonster, STATS, SET, get combo(){return combo}, get slowT(){return slowT}, set bossPending(v){bossPending=v}, releaseDraw, startDraw, get charge(){return charge}, get USE_TROLLGEN(){return USE_TROLLGEN}, set USE_TROLLGEN(v){USE_TROLLGEN=v},
-  HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
+  coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
   setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
   get bloomOn(){return bloomOn}, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
   ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS,

@@ -99,54 +99,57 @@ function addGrowths(rig, X) {
 /* ---------------------------------------------------------------- FEGYVER -- */
 function addWeapon(rig, X) {
   const G = X.G, kind = G.weapon; if (kind === 'none') return null;
-  const K = X.K, R = X.R, W = new T3.Group(), wh = G.hand > 1.3 ? 1.12 : 1, w0 = X.wood0, w1 = X.wood1, i0 = X.iron0, i1 = X.iron1, b0 = X.bone0, b1 = X.bone1, big = G.caste === 'brute' ? 1.15 : G.caste === 'scout' ? 1.05 : 1;
-  /* a nyél a marok tengelyében fut (y): x 0, z .12 */
-  W.position.set(0, -.06, .12); W.scale.setScalar(big);
+  const K = X.K, R = X.R, W = new T3.Group(), wh = G.hand > 1.3 ? 1.12 : 1, w0 = X.wood0, w1 = X.wood1, i0 = X.iron0, i1 = X.iron1, b0 = X.bone0, b1 = X.bone1, big = weaponScale(G);
+  /* a nyél pontosan az ujjak tengelyében fut: a fegyver és a marok közös kerete (GRIP_*, 12-grip-poses.js) */
+  const mount = (o, L) => { o.position.set(0, GRIP_V[1] * L, GRIP_V[2] * L); o.rotation.set(GRIP_PHI, 0, 0); o.scale.setScalar(big); };
+  mount(W, rig.armRig.R);
   const haft = (y0, y1, r0, r1, bend) => K.at(W, X.prop).tube(curve([[0, y0, 0], [bend || 0, y0 + (y1 - y0) * .35, 0], [-(bend || 0) * .6, y0 + (y1 - y0) * .7, 0], [0, y1, 0]], 12), t => (r0 + (r1 - r0) * t) * (1 + .05 * Math.sin(t * 30)), 8, (t, a) => mix3(w0, w1, .45 + .35 * Math.sin(a * 3 + t * 9) + .2 * Math.sin(t * 40)));
   const lash = (y, r, n, c) => { K.at(W, X.prop); for (let i = 0; i < (n || 3); i++) K.tube(ringLoc(0, y + i * .026, 0, r, 10), .015, 5, mul3(c || X.rope, .85 + .15 * (i % 2)), { closed: true, up: [0, 1, 0] }); };
   if (kind === 'club') {
-    W.rotation.set(1.05, 0, -.12); haft(-.30, .55, .042, .055, .012);
+    haft(-.30, .55, .042, .055, .012);
     K.tube(curve([[0, .38, 0], [.02, .62, 0], [0, .86, .01], [0, 1.00, 0]], 10), t => .058 + .125 * Math.pow(Math.sin(Math.min(1, t * .86 + .08) * 2.75), 1.2), 10, (t, a) => mix3(w0, w1, .5 + .4 * Math.sin(a * 4 + t * 7) - .2 * t)); lash(.36, .068, 4); lash(-.27, .052, 2, X.dye);
     for (let i = 0; i < 9; i++) { const a = i * 2.4, y = .62 + (i % 3) * .12, r = .155; K.horn([[Math.cos(a) * r * .8, y, Math.sin(a) * r * .8], [Math.cos(a) * (r + .06), y + .015, Math.sin(a) * (r + .06)], [Math.cos(a) * (r + .13), y + .05, Math.sin(a) * (r + .13)]], .032, 6, b0, b1, { n: 3 }); }
     K.at(W, X.metal).lathe([[.150, .70, i0], [.182, .705, i1], [.182, .745, i1], [.150, .75, i0]], 12, i1);
   } else if (kind === 'maul') {
-    W.rotation.set(.62, 0, -.14); haft(-.42, 1.05, .056, .062, .01); lash(.62, .085, 6); lash(-.30, .070, 3, X.dye);
+    haft(-.42, 1.05, .056, .062, .01); lash(.62, .085, 6); lash(-.30, .070, 3, X.dye);
     K.rock(0, .98, 0, .24, .27, .38, (x, y, z) => mix3(mix3(X.rock0, X.rock1, ss(-.7, .9, y + Math.abs(z) * .3)), X.moss0, G.moss > .3 ? ss(.35, .9, y) * .7 : 0), G.pal * 3 + 2, 2);
     K.at(W, X.metal); for (const z of [-.15, .15]) { const p = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; p.push([Math.cos(a) * .245, .98 + Math.sin(a) * .265, z]); } K.tube(p, .032, 6, mix3(i0, i1, .4), { closed: true, up: [0, 0, 1], flat: .5 }); }
     K.at(W, X.prop); for (const z of [-1, 1]) for (let i = 0; i < 3; i++) { const a = i * 2.09 + .5; K.horn([[Math.cos(a) * .10, .98 + Math.sin(a) * .11, z * .30], [Math.cos(a) * .13, .98 + Math.sin(a) * .14, z * .40], [Math.cos(a) * .14, .98 + Math.sin(a) * .16, z * .49]], .042, 6, b0, b1, { n: 3 }); }
   } else if (kind === 'daggers') {
-    [[rig.fists.L, -1], [rig.fists.R, 1]].forEach(([f, s]) => { const d = new T3.Group(); d.position.set(0, -.06, .12); d.rotation.set(1.25, 0, s * -.10); f.add(d); W.add(new T3.Group());
+    [[rig.fists.L, -1], [rig.fists.R, 1]].forEach(([f, s]) => { const d = new T3.Group(); mount(d, rig.armRig[s < 0 ? 'L' : 'R']); f.add(d);
       K.at(d, X.prop).tube([[0, -.13, 0], [0, .11, 0]], .030, 7, (t) => mul3(X.lea, .7 + .4 * Math.sin(t * 40))).ball(0, -.15, 0, .038, .034, .038, b1, 7);
       K.at(d, X.metal).ball(0, .125, 0, .078, .024, .036, X.gold, 8); blade(K, 0, .14, 0, .52, .058, .018, i0, i1, .10 * s); });
     return W;
   } else if (kind === 'spear') {
-    W.rotation.set(.95, 0, -.08); haft(-.62, 1.10, .030, .028, .008); lash(.98, .038, 4); lash(-.10, .036, 5, X.dye);
+    haft(-.62, 1.10, .030, .028, .008); lash(.98, .038, 4); lash(-.10, .036, 5, X.dye);
     K.at(W, X.metal); blade(K, 0, 1.06, 0, .46, .092, .026, i0, i1, 0); K.at(W, X.prop); for (const s of [-1, 1]) K.horn([[s * .02, 1.07, 0], [s * .10, 1.10, 0], [s * .13, 1.20, 0]], .022, 5, b0, b1, { n: 4 });
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + .4; K.sheet(2, 4, (u, v) => [Math.cos(a) * (.035 + v * .05) + (u - .5) * .045 * Math.sin(3 * (v * .85 + .12)) * -Math.sin(a), .97 - v * .22, Math.sin(a) * (.035 + v * .05) + (u - .5) * .045 * Math.sin(3 * (v * .85 + .12)) * Math.cos(a)], (u, v) => v > .7 ? X.bone1 : X.dye, .005); }
   } else if (kind === 'axe') {
-    W.rotation.set(1.0, 0, -.10); haft(-.32, .92, .040, .048, .014); lash(.58, .062, 3); lash(-.26, .052, 3, X.dye);
+    haft(-.32, .92, .040, .048, .014); lash(.58, .062, 3); lash(-.26, .052, 3, X.dye);
     K.at(W, X.metal); const ax = (s, k) => K.sheet(10, 6, (u, v) => { const a = (u - .5) * 2.1, r = .05 + v * .30 * k, h = .11 + .20 * v * v * k; return [0, .76 + Math.sin(a) * h * 1.15, s * (.02 + r * (.62 + .38 * Math.cos(a)))]; }, (u, v) => v > .82 ? mul3(i1, 1) : mul3(mix3(i0, i1, .25 + .25 * n3(u * 7, v * 5, G.pal)), .85), .055 - .02 * k);
     ax(1, 1); if (G.caste === 'brute' || G.pal % 2) ax(-1, .95); else K.at(W, X.prop).horn([[0, .76, -.03], [0, .79, -.15], [0, .75, -.27]], .05, 7, b0, b1, { n: 5 });
     K.at(W, X.metal).lathe([[.05, .66, i0], [.072, .665, i1], [.072, .855, i1], [.05, .86, i0]], 10, i1).ball(0, .95, 0, .045, .05, .045, X.gold, 8);
   } else if (kind === 'staff') {
     const gc = LIN(G.glow), c0 = mul3(gc, .3), c1 = [1 + gc[0] * 1.5, 1 + gc[1] * 1.5, 1 + gc[2] * 1.5];
-    W.rotation.set(.16, 0, -.06); haft(-1.0, .92, .036, .042, .03); lash(.30, .05, 4, X.dye); lash(-.22, .05, 3);
+    haft(-1.0, .92, .036, .042, .03); lash(.30, .05, 4, X.dye); lash(-.22, .05, 3);
     for (let i = 0; i < 4; i++) { const a = i * 1.571 + .4, c = Math.cos(a), s = Math.sin(a); K.at(W, X.prop).horn([[c * .02, .84, s * .02], [c * .15, .98, s * .15], [c * .17, 1.17, s * .17], [c * .05, 1.34, s * .05]], .036, 6, w0, mul3(w1, 1.2), { n: 8 }); }
     const cr = new T3.Group(); cr.position.set(0, 1.12, 0); W.add(cr); W.userData.crystal = cr; K.at(cr, X.prop).gem([0, -.13, 0], [0, 1, 0], .30, .085, c1, c1, 6).gem([0, .04, 0], [0, -1, 0], .24, .08, c1, c1, 6); enableBloom(cr);
     const sp = new T3.Sprite(new T3.SpriteMaterial({ map: GLOW, color: G.glow, transparent: true, opacity: .55, depthWrite: false, blending: T3.AdditiveBlending })); sp.scale.setScalar(.75); cr.add(sp); enableBloom(sp);
     K.at(W, X.prop); for (const s of [-1, 1]) { K.tube([[s * .03, .80, .02], [s * .09, .70, .04], [s * .10, .56, .05]], .008, 4, X.rope).ball(s * .10, .54, .05, .025, .025, .025, X.dye, 6).sheet(2, 4, (u, v) => [s * .10 + (u - .5) * .055 * Math.sin(3 * (v * .85 + .12)), .52 - v * .20, .05 + v * .02], (u, v) => v > .65 ? mul3(X.dye, .4) : X.bone1, .005); } skull(K, 0, .74, .075, 0, .72, b0, b1);
   } else if (kind === 'flail') {
-    W.rotation.set(1.0, 0, -.12); haft(-.30, .42, .042, .048, .006); lash(-.24, .054, 3, X.dye); K.at(W, X.metal).lathe([[.04, .36, i0], [.062, .365, i1], [.062, .44, i1], [0, .45, i0]], 9, i1);
-    for (let i = 0; i < 6; i++) { K.xf(0, .47 + i * .055, 0, 0, i % 2 ? 1.57 : 0, 0); K.tube(ringLoc(0, 0, 0, .034, 8, true), .012, 5, mix3(i0, i1, .7), { closed: true, up: [0, 0, 1] }); } K.xf();
-    K.ball(0, .95, 0, .15, .15, .15, (x, y) => mix3(i0, i1, .3 + .3 * y), 12); K.at(W, X.metal); for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [.7, .7, 0], [-.7, .7, 0], [0, .7, .7], [0, .7, -.7], [.7, -.5, .5], [-.7, -.5, -.5]]) K.horn([[d[0] * .13, .95 + d[1] * .13, d[2] * .13], [d[0] * .19, .95 + d[1] * .19, d[2] * .19], [d[0] * .27, .95 + d[1] * .27, d[2] * .27]], .034, 6, i0, mul3(i1, 1.1), { n: 3 });
+    haft(-.30, .42, .042, .048, .006); lash(-.24, .054, 3, X.dye); K.at(W, X.metal).lathe([[.04, .36, i0], [.062, .365, i1], [.062, .44, i1], [0, .45, i0]], 9, i1);
+    const ch = new T3.Group(); ch.position.set(0, .45, 0); W.add(ch); W.userData.chain = ch; const cy = -.45; K.at(ch, X.metal);
+    for (let i = 0; i < 6; i++) { K.xf(0, .47 + cy + i * .055, 0, 0, i % 2 ? 1.57 : 0, 0); K.tube(ringLoc(0, 0, 0, .034, 8, true), .012, 5, mix3(i0, i1, .7), { closed: true, up: [0, 0, 1] }); } K.xf();
+    K.ball(0, .95 + cy, 0, .15, .15, .15, (x, y) => mix3(i0, i1, .3 + .3 * y), 12);  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [.7, .7, 0], [-.7, .7, 0], [0, .7, .7], [0, .7, -.7], [.7, -.5, .5], [-.7, -.5, -.5]]) K.horn([[d[0] * .13, .95 + cy + d[1] * .13, d[2] * .13], [d[0] * .19, .95 + cy + d[1] * .19, d[2] * .19], [d[0] * .27, .95 + cy + d[1] * .27, d[2] * .27]], .034, 6, i0, mul3(i1, 1.1), { n: 3 });
   } else if (kind === 'trunk') {
-    W.rotation.set(.72, 0, -.16); const c2 = LIN(0xe0b878); K.at(W, X.prop).tube(curve([[0, -.42, 0], [.02, .1, 0], [-.02, .65, .02], [0, 1.30, 0]], 12), t => .062 + .15 * Math.pow(t, 1.3) + .012 * Math.sin(t * 23), 11, (t, a) => t > .995 ? c2 : mix3(mul3(w0, .7), w1, .35 + .45 * Math.sin(a * 6 + t * 5)));
+    const c2 = LIN(0xe0b878); K.at(W, X.prop).tube(curve([[0, -.42, 0], [.02, .1, 0], [-.02, .65, .02], [0, 1.30, 0]], 12), t => .062 + .15 * Math.pow(t, 1.3) + .012 * Math.sin(t * 23), 11, (t, a) => t > .995 ? c2 : mix3(mul3(w0, .7), w1, .35 + .45 * Math.sin(a * 6 + t * 5)));
     K.lathe([[.215, 1.295, w0], [.17, 1.305, c2], [.10, 1.307, mul3(c2, .75)], [.05, 1.308, c2], [0, 1.309, mul3(c2, .7)]], 11, c2); for (let i = 0; i < 4; i++) { const a = i * 1.9, y = .55 + i * .19, r = .13 + i * .02; K.tube([[Math.cos(a) * r * .6, y, Math.sin(a) * r * .6], [Math.cos(a) * (r + .07), y + .06, Math.sin(a) * (r + .07)], [Math.cos(a) * (r + .13), y + .14, Math.sin(a) * (r + .13)]], t => .045 - .012 * t, 7, t => t > .98 ? c2 : w0); }
     for (let i = 0; i < 12; i++) { const a = i * 2.4, y = .6 + (i / 12) * .62; K.tuft(Math.cos(a) * .15, y, Math.sin(a) * .15, Math.cos(a) * .8, .3, Math.sin(a) * .8, .11, .05, X.moss0, X.moss1, 1.4); } K.at(W, X.metal); for (const y of [.42, .98]) K.lathe([[.10 + y * .10, y, i0], [.125 + y * .105, y + .005, i1], [.128 + y * .105, y + .06, i1], [.10 + y * .10, y + .065, i0]], 12, i1);
   } else if (kind === 'boulder') {
-    W.scale.setScalar(1); W.position.set(0, -.30, .10); K.at(W, X.prop).rock(0, 0, 0, .34, .30, .34, (x, y) => y > .5 ? X.moss1 : mix3(X.rock0, X.rock1, ss(-.7, .8, y)), G.pal * 2 + 1, 2);
+    W.rotation.set(0, 0, 0); W.position.set(-BOULDER_R * big, -.27 * big, 0); K.at(W, X.prop).rock(0, 0, 0, .47, .43, .46, (x, y) => y > .5 ? X.moss1 : mix3(X.rock0, X.rock1, ss(-.7, .8, y)), G.pal * 2 + 1, 2);
   } else if (kind === 'shield') {
-    const sh = new T3.Group(); sh.position.set(-.13, -.02, .06); sh.rotation.set(0, -1.25, .05); rig.fists.L.add(sh); K.at(sh, X.prop).xf(0, 0, 0, Math.PI / 2, 0, 0);
+    const sh = new T3.Group(), hold = new T3.Group(); mount(hold, rig.armRig.L); rig.fists.L.add(hold); sh.position.z = .13 * G.hand; sh.scale.setScalar(1.22); hold.add(sh);
+    K.at(hold, X.prop).tube([[0, -.30, .06 * G.hand], [0, -.18, .01], [0, 0, 0], [0, .18, .01], [0, .30, .06 * G.hand]], .026, 6, w1); K.at(sh, X.prop).xf(0, 0, 0, Math.PI / 2, 0, 0);
     K.lathe([[0, -.02, w0], [.34, -.02, w0], [.36, .0, w1], [.35, .03, w1], [.18, .065, w1], [0, .08, w1]], 18, w1); K.xf(); K.at(sh, X.metal).tube(ringLoc(0, 0, .01, .36, 22, true), .024, 6, i1, { closed: true, up: [0, 0, 1] }).ball(0, 0, .08, .085, .085, .06, (x, y) => mix3(i0, i1, .5 + .5 * y), 10);
     for (let i = 0; i < 8; i++) { const a = i * .785; K.ball(Math.cos(a) * .27, Math.sin(a) * .27, .055, .018, .018, .016, X.gold, 6); } for (const s of [0, 1]) K.at(sh, X.prop).sheet(8, 1, (u, v) => [(u - .5) * .56, (s ? 1 : -1) * (.10 + v * .06), .082 - Math.pow((u - .5) * 2, 2) * .035], X.dye, .006);
     return W;

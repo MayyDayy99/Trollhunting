@@ -30,25 +30,6 @@ function gaitFor(G) {
 }
 const easeInOut = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const lerpN = (a, b, t) => a + (b - a) * t;
-/* MAROK-TÁBLA fegyverenként: nyugalmi / felhúzási / becsapódási csúkló-szög.
-   Rövid, egykezes fegyver nagyot csuklik (ostorcsapás); a hosszú kétkezes
-   (buzogány, fatörzs, lándzsa) alig — azt a VÁLL viszi, nem a csúkló, különben
-   a fegyver vége akkora ívet ver le, hogy leváltnak látszik. */
-const WGRIP = {
-  none:    { rest: 0,    wind: -.55,  hit:  .40 },
-  daggers: { rest: 0,    wind: -.60,  hit:  .50 },
-  boulder: { rest: 0,    wind: -.35,  hit:  .30 },
-  shield:  { rest: 0,    wind: -.30,  hit:  .25 },
-  club:    { rest: -.55, wind: -1.30, hit: 1.40 },
-  axe:     { rest: -.55, wind: -1.30, hit: 1.40 },
-  flail:   { rest: -.45, wind: -1.15, hit: 1.20 },
-  staff:   { rest: 0,    wind: -.75,  hit:  .80 },
-  spear:   { rest: 0,    wind: -.40,  hit:  .45 },
-  maul:    { rest: -.12, wind: -.60,  hit:  .55 },
-  trunk:   { rest: -.10, wind: -.45,  hit:  .40 },
-};
-const grip = (G) => WGRIP[G.weapon] || WGRIP.none;const wristRest = (G) => grip(G).rest;
-
 /* ===== TÁMADÁS-STÍLUSOK ===================================================
    Nem mindenki ugyanazt az előrehajolós mozdulatot csinálja: a stílus a fegyverből
    és a kasztból sorsolódik (seed-stabilan, a genomba mentve).
@@ -56,39 +37,21 @@ const grip = (G) => WGRIP[G.weapon] || WGRIP.none;const wristRest = (G) => grip(
      backhand — fonák, a másik irányból    thrust   — döfés, nagy belépéssel
      slam     — kétkezes földre csapás     claw     — váltott karmú marcangolás
      bite     — fegyvertelen, fejjel előre harapás
-   Minden mező [felhúzás, becsapódás] pár; a nyugalmi érték a `ra()`-ból jön.
-   p=medence · s=gerinc · a/e=jobb váll,könyök · l/lE=bal · h=fej
-   root=belépés-szorzó · jaw=állkapocs · wri=csúkló-amplitúdó (0 = a fegyver nem csuklik) */
+   Minden mező [felhúzás, becsapódás] pár: p=medence · s=gerinc · h=fej · root=belépés-szorzó · jaw=állkapocs.
+   A karok és a fegyver kulcspózai külön táblában vannak (SWINGS, 12-grip-poses.js). */
 const ATK = {
-  overhead: { pY: [.34, -.30], pZ: [.07, -.06], sY: [.46, -.40], sX: [-.34, .42], sZ: [-.10, .12],
-              aX: [-1.95, 1.10], aZ: [-.26, .52], eX: [-1.90, -.30],
-              lX: [-.52, 1.05], lZ: [.30, -.14], lE: [-1.15, -.28],
-              hX: [-.26, .30], root: 1, jaw: .60, wri: 1 },
-  sweep:    { pY: [.74, -.68], pZ: [.10, -.10], sY: [.88, -.80], sX: [-.16, .10], sZ: [-.06, .06],
-              aX: [-.34, .26], aZ: [-.95, 1.18], eX: [-1.55, -.55],
-              lX: [-.30, .62], lZ: [.88, -.36], lE: [-1.20, -.40],
-              hX: [-.12, .14], root: .65, jaw: .45, wri: .6 },
-  backhand: { pY: [-.64, .72], pZ: [-.08, .10], sY: [-.76, .86], sX: [-.12, .16], sZ: [.06, -.08],
-              aX: [-.24, .36], aZ: [1.08, -.88], eX: [-1.70, -.45],
-              lX: [.56, -.36], lZ: [-.36, .82], lE: [-.45, -1.20],
-              hX: [-.10, .18], root: .55, jaw: .40, wri: .6 },
-  thrust:   { pY: [.30, -.18], pZ: [.05, -.03], sY: [.34, -.22], sX: [-.28, .30], sZ: [-.05, .04],
-              aX: [-.78, 1.02], aZ: [-.05, .04], eX: [-2.05, -.06],
-              lX: [.12, -.58], lZ: [.20, .30], lE: [-.80, -1.35],
-              hX: [-.18, .22], root: 1.55, jaw: .35, wri: .35 },
-  slam:     { pY: [0, 0], pZ: [0, 0], sY: [0, 0], sX: [-.54, .64], sZ: [0, 0],
-              aX: [-2.35, 1.25], aZ: [-.16, .30], eX: [-1.55, -.20],
-              lX: [-2.35, 1.25], lZ: [.16, -.30], lE: [-1.55, -.20],
-              hX: [-.42, .44], root: .45, jaw: .80, wri: 1 },
-  claw:     { pY: [.44, -.42], pZ: [.06, -.06], sY: [.52, -.50], sX: [-.30, .40], sZ: [-.10, .14],
-              aX: [-1.55, 1.30], aZ: [-.55, .78], eX: [-1.35, -.55],
-              lX: [.82, -.72], lZ: [.55, -.30], lE: [-.55, -1.30],
-              hX: [-.30, .36], root: .90, jaw: .90, wri: .5 },
-  bite:     { pY: [.10, -.08], pZ: [0, 0], sY: [.12, -.10], sX: [-.46, .80], sZ: [0, 0],
-              aX: [-.85, -.30], aZ: [-.42, -.58], eX: [-.55, -.95],
-              lX: [-.85, -.30], lZ: [.42, .58], lE: [-.55, -.95],
-              hX: [-.55, .64], root: 1.70, jaw: 1.5, wri: 0 },
+  overhead: { pY: [.34, -.30], pZ: [.07, -.06], sY: [.46, -.40], sX: [-.34, .42], sZ: [-.10, .12], hX: [-.26, .30], root: 1, jaw: .60 },
+  sweep:    { pY: [.74, -.68], pZ: [.10, -.10], sY: [.88, -.80], sX: [-.16, .10], sZ: [-.06, .06], hX: [-.12, .14], root: .65, jaw: .45 },
+  backhand: { pY: [-.64, .72], pZ: [-.08, .10], sY: [-.76, .86], sX: [-.12, .16], sZ: [.06, -.08], hX: [-.10, .18], root: .55, jaw: .40 },
+  thrust:   { pY: [.30, -.18], pZ: [.05, -.03], sY: [.34, -.22], sX: [-.20, .30], sZ: [-.05, .04], hX: [-.18, .22], root: 1.55, jaw: .35 },
+  slam:     { pY: [0, 0], pZ: [0, 0], sY: [0, 0], sX: [-.42, .58], sZ: [0, 0], hX: [-.42, .44], root: .45, jaw: .80 },
+  claw:     { pY: [.44, -.42], pZ: [.06, -.06], sY: [.52, -.50], sX: [-.30, .40], sZ: [-.10, .14], hX: [-.30, .36], root: .90, jaw: .90 },
+  bite:     { pY: [.10, -.08], pZ: [0, 0], sY: [.12, -.10], sX: [-.46, .80], sZ: [0, 0], hX: [-.55, .64], root: 1.70, jaw: 1.5 },
 };
+/* a játék támadás-fajtája -> mozdulat; a fegyverhez illőt választja (lándzsával szúr, bunkóval sújt, nem karmol vele) */
+const styleFor = (G, kind) => kind === 'wispBite' ? 'bite' : kind === 'bruteSlam' ? 'slam'
+  : kind === 'scoutClaw' ? (G.weapon === 'spear' ? 'thrust' : G.weapon === 'club' ? 'sweep' : 'claw')
+    : kind === 'shardJab' ? (G.weapon === 'club' ? 'overhead' : 'thrust') : G.atk;
 const ATK_POOL = (g) => {
   const w = g.weapon;
   if (w === 'spear')   return [['thrust', 6], ['sweep', 2], ['overhead', 1]];
@@ -120,12 +83,9 @@ const anim = {
     m.head.rotation.y = Math.sin(t * .43) * .28 - (m.pelvis.rotation.y + m.torso.rotation.y) * .7;
     m.head.rotation.x = Math.sin(t * .7) * .06 - G.lean * .5;
     m.head.rotation.z = -m.torso.rotation.z * .8;
-    if (m.fists) { const wr = wristRest(G); m.fists.L.rotation.set(wr, 0, 0); m.fists.R.rotation.set(wr, 0, 0); }
-    ['L', 'R'].forEach((k, i) => {
-      const ph = t * 1.5 + i * .5;
-      m.arms[k].rotation.x = .34 + Math.sin(ph) * .05;
-      m.arms[k].rotation.z = (k === 'L' ? .09 : -.09) + Math.sin(ph * .7) * .02;
-      m.elbows[k].rotation.x = -.42 - Math.sin(ph) * .06;
+    GP.hold(m, Math.sin(t * 1.5) * .25, (k) => { const ph = t * 1.5 + (k === 'R' ? .5 : 0);
+      m.arms[k].rotation.set(.16 + Math.sin(ph) * .05, 0, (k === 'L' ? .05 : -.05) + Math.sin(ph * .7) * .02); m.elbows[k].rotation.set(-.52 - Math.sin(ph) * .06, 0, 0); if (m.fists) m.fists[k].rotation.set(-.10, 0, 0); });
+    ['L', 'R'].forEach((k) => {
       if (m.legs[k].rotation) { m.legs[k].rotation.x = 0; }
       if (m.knees[k]) m.knees[k].rotation.x = .06;
       if (m.ankles[k]) m.ankles[k].rotation.x = -.04;
@@ -140,8 +100,7 @@ const anim = {
     const G = m.genome, sp = speedK || 1;
     if (G.wraith) {
       m.g.position.y = .35 + Math.sin(t * 2.2) * .14;
-      m.arms.L.rotation.x = .25 + Math.sin(t * 2) * .18; m.arms.R.rotation.x = .25 - Math.sin(t * 2) * .18;
-      m.elbows.L.rotation.x = -.5 - Math.sin(t * 2) * .18; m.elbows.R.rotation.x = -.5 + Math.sin(t * 2) * .18;
+      GP.hold(m, Math.sin(t * 2) * .5, (k) => { const s = Math.sin(t * 2) * (k === 'L' ? 1 : -1); m.arms[k].rotation.set(-.42 + s * .18, 0, k === 'L' ? -.10 : .10); m.elbows[k].rotation.set(-.78 - s * .18, 0, 0); if (m.fists) m.fists[k].rotation.set(-.25, 0, 0); });   // kísértet: maga elé nyújtott, lebegő karok
       m.head.rotation.x = Math.sin(t * 2) * .05; m.torso.rotation.z = Math.sin(t * 1.3) * .05;
       return;
     }
@@ -191,22 +150,12 @@ const anim = {
     m.head.rotation.z = -chestZ * .85;
     m.head.rotation.x = -(G.lean + K.lean * sp) * .55 - c2 * .02;
 
-    /* --- KAR: ELLENOLDALI (bal kar előre, amikor a bal láb hátra) --- */
-    m.arms.L.rotation.x = K.armRest - s1 * K.armSwing;
-    m.arms.R.rotation.x = K.armRest + s1 * K.armSwing;
-    m.arms.L.rotation.z = .10 + cph * .035;
-    m.arms.R.rotation.z = -.10 + cph * .035;
-    /* a könyök akkor pumpál, amikor az adott kar ELŐRE lendül */
-    m.elbows.L.rotation.x = -.50 - lobe(s1, 1.3) * K.elbow;
-    m.elbows.R.rotation.x = -.50 - lobe(-s1, 1.3) * K.elbow;
-    /* CSÚKLÓ: a kéz és a fegyver késve követi a könyököt (a súly lendül a marokban).
-       Fegyveres trollon a nyugalmi csúkló-szög negatívabb: a nyél hátrafelé,
-       az alkar vonalában lóg, nem keresztben a has előtt. */
-    if (m.fists) {
-      const wr = wristRest(G);
-      m.fists.L.rotation.x = wr - s1 * .16; m.fists.L.rotation.z = 0;
-      m.fists.R.rotation.x = wr + s1 * .16; m.fists.R.rotation.z = 0;
-    }
+    /* --- KAR: a szabad kar ELLENOLDALI a lábbal, a könyök előre lendüléskor hajlik; a fegyveres kar a tartását viszi, alig leng
+       (vállra vetett bunkó, két kézre fogott pöröly, botként kopogó varázsbot — 12-grip-poses.js) --- */
+    GP.hold(m, s1, (k) => { const s = k === 'L' ? -s1 : s1;
+      m.arms[k].rotation.set(K.armRest - .16 + s * K.armSwing, 0, (k === 'L' ? .06 : -.06) + cph * .035);
+      m.elbows[k].rotation.set(-.50 - lobe(-s, 1.3) * K.elbow, 0, 0);
+      if (m.fists) m.fists[k].rotation.set(-.10 + s * .16, 0, 0); });
 
     if (m.jaw) m.jaw.rotation.x = .05 + Math.abs(c2) * .04;
   },
@@ -276,23 +225,12 @@ const anim = {
     m.torso.rotation.z = ra(sSpine, 0, A.sZ[0], A.sZ[1]) - m.pelvis.rotation.z;
     m.torso.position.y = 1.30;
 
-    /* --- VÁLL / KÖNYÖK / CSUKLÓ: egyre későbbi fázis -> ostorcsapás-érzet.
-       A szögek a STÍLUS-táblából jönnek, így egy döfés tényleg döfés, egy körbevágás
-       tényleg vízszintes — nem mindenki ugyanazt az előrehajolós mozdulatot csinálja. --- */
-    m.arms.R.rotation.x = ra(sArm, .34, A.aX[0] * (heavy ? 1.08 : 1), A.aX[1]);
-    m.arms.R.rotation.z = ra(sArm, -.09, A.aZ[0], A.aZ[1]);
-    m.elbows.R.rotation.x = ra(sElb, -.42, A.eX[0], A.eX[1]);
-    m.arms.L.rotation.x = ra(sArm, .34, A.lX[0], A.lX[1]);
-    m.arms.L.rotation.z = ra(sArm, .09, A.lZ[0], A.lZ[1]);
-    m.elbows.L.rotation.x = ra(sElb, -.42, A.lE[0], A.lE[1]);
-    if (m.fists) {
-      /* A fegyver a marokban HÁTRAMARAD a felhúzásnál, majd ÁTPÖRDÜL a becsapódáskor.
-         Az amplitúdó fegyverenként (WGRIP) ÉS stílusonként (A.wri) más. */
-      const gr = grip(G), wr = wristRest(G), k = A.wri;
-      m.fists.R.rotation.x = ra(sWri, wr, wr + (gr.wind - wr) * k, wr + (gr.hit - wr) * k);
-      m.fists.R.rotation.z = 0;
-      m.fists.L.rotation.x = ra(sWri, 0, -.30 * k, .25 * k); m.fists.L.rotation.z = 0;
-    }
+    /* --- VÁLL / KÖNYÖK / CSUKLÓ: egyre későbbi fázis -> ostorcsapás-érzet. A felhúzásból EGYENESEN a becsapódásba megy
+       (nem a nyugalmi pózon át), a fegyver a csuklóban hátramarad, és utolsónak érkezik. --- */
+    const stage = (x) => { const v = u - x; return v <= 0 ? ['carry', 'carry', 0] : v < K0 ? ['carry', 'wind', easeInOut(v / K0)] : v < K1 ? ['wind', 'wind', 0]
+      : v < K2 ? ['wind', 'hit', Math.pow((v - K1) / (K2 - K1), 1.55)] : v < K3 ? ['hit', 'thru', Math.sin((v - K2) / (K3 - K2) * Math.PI / 2)]
+        : ['thru', 'carry', easeInOut(Math.min(1, (v - K3) / (Math.max(K3 + .06, 1 - x) - K3)))]; };
+    GP.strike(m, ATK[G.atk] ? G.atk : 'overhead', stage(.065), stage(.095), stage(DW));
 
     /* --- FEJ: a célponton marad (a törzs fordulását kioltja), majd rábólint az ütésre --- */
     const chestY = m.pelvis.rotation.y + m.torso.rotation.y;
@@ -310,6 +248,17 @@ const anim = {
     /* --- ÁLLKAPOCS: kinyílik a felhúzásra, becsattan az ütésre --- */
     if (m.jaw) m.jaw.rotation.x = Math.max(0, -sPelv) * .60 + jolt * .26;
   },
+
+  styleFor,
+  /* FELVEZETÉS: közeledve a troll arányosan (k: 0..1) a saját csapásának felhúzott pózába emeli a fegyvert — k=1 pontosan a holtpont, innen a csapás ugrás nélkül folytatódik */
+  raise(m, k) {
+    const A = ATK[m.genome.atk] || ATK.overhead; GP.blend(m, GP.swing(m, ATK[m.genome.atk] ? m.genome.atk : 'overhead', 'wind'), k);
+    m.pelvis.rotation.y += A.pY[0] * k; m.torso.rotation.y += (A.sY[0] - A.pY[0]) * k; m.torso.rotation.x += A.sX[0] * k; m.torso.rotation.z += A.sZ[0] * k; m.head.rotation.y -= A.sY[0] * .62 * k; m.head.rotation.x += A.hX[0] * .5 * k;
+  },
+  blendPose(m, name, k, side) { GP.blend(m, GP.stance(m, name), k, side); },
+  mixRot(r, x, y, z, t) { GP.mixRot(r, x, y, z, t); },
+  /* hol tart a klip, amikor a troll már k arányban felemelt fegyverrel kezdi a csapást */
+  raisedAt(G, k) { const heavy = G.caste === 'brute' || G.weapon === 'maul' || G.weapon === 'trunk' || G.weapon === 'boulder'; return k <= 0 ? 0 : k >= .995 ? (heavy ? .52 : .44) : (heavy ? .42 : .36) * (k < .5 ? Math.sqrt(k / 2) : 1 - Math.sqrt((1 - k) / 2)); },
 
   DEATHS: ['topple', 'crumple', 'backflip', 'faceplant', 'spin', 'kneel', 'dissolve', 'shatter', 'burst'],
 
@@ -408,7 +357,7 @@ const anim = {
       case 'burst': {
         const r = Math.min(1, k / .9), blow = easeOutCubic(r);
         m.head.position.y = L(m.head.position.y, 3.6, .16); m.head.rotation.x += .16; m.head.rotation.z += .12;
-        m.arms.L.rotation.z = L(.09, 1.6, blow); m.arms.R.rotation.z = L(-.09, -1.6, blow);
+        m.arms.L.rotation.z = L(.09, -1.6, blow); m.arms.R.rotation.z = L(-.09, 1.6, blow);
         m.elbows.L.rotation.x = L(-.42, .3, blow); m.elbows.R.rotation.x = L(-.42, .25, blow);
         if (hasLegs) { m.legs.L.rotation.z = L(0, .9, blow); m.legs.R.rotation.z = L(0, -.9, blow); }
         g.rotation.y += .07;
@@ -454,7 +403,7 @@ const anim = {
     const G = m.genome, S = m.scale, RE = this.REST;
     m.g.rotation.set(0, 0, 0); m.g.position.set(0, 0, 0); m.g.scale.setScalar(S);
     if (m.pelvis) { m.pelvis.rotation.set(0, 0, 0); m.pelvis.position.y = .95; }
-    if (m.fists) { const wr = wristRest(G); m.fists.L.rotation.set(wr, 0, 0); m.fists.R.rotation.set(wr, 0, 0); }
+    if (m.fists) { m.fists.L.rotation.set(0, 0, 0); m.fists.R.rotation.set(0, 0, 0); }
     m.torso.rotation.set(G.lean, 0, 0); m.torso.position.y = 1.30;
     m.head.rotation.set(0, 0, 0); m.head.position.y = 2.50 + G.neckLen;
     ['L', 'R'].forEach(k => {
@@ -465,6 +414,7 @@ const anim = {
       if (m.ankles[k]) m.ankles[k].rotation.set(-.04, 0, 0);
     });
     if (m.jaw) m.jaw.rotation.x = 0;
+    GP.hold(m, 0, () => {});
     if (m._spr) Object.keys(m._spr).forEach(k => { m._spr[k].x = 0; m._spr[k].v = 0; });
     if (m.eyeMat) m.eyeMat.emissiveIntensity = .95;
   },

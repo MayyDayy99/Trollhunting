@@ -98,9 +98,10 @@ const bowInlayMat=new THREE.MeshStandardMaterial({color:0x0d1a24, emissive:0x36c
 
 /* --- húr (két szakasz a nock-ig) + nock-pont (string-pull point) --- */
 const nock=new THREE.Group(); bow.add(nock);
-const serving=mesh(new THREE.CylinderGeometry(0.006,0.006,0.060,8), servingMat,0,0,0); serving.rotation.x=Math.PI/2; nock.add(serving);
+nock.add(mesh(new THREE.SphereGeometry(0.0056,8,6), servingMat,0,0.012,0));   // nock-gyöngy a nyíl fölött
 // a húr maga (két vékony szakasz felső/alsó tip -> nock)
-function strSeg(){ const m=mesh(new THREE.CylinderGeometry(0.0034,0.0034,1,6), stringMat,0,0,0); m.castShadow=false; m.receiveShadow=false; return m; }
+const strGeo=new THREE.LatheGeometry([[0.0024,-0.5],[0.0024,0.42],[0.0038,0.44],[0.0038,0.5]].map(p=>new THREE.Vector2(p[0],p[1])),7);   // a nock felőli végén vastagabb: a húr tekercselése
+function strSeg(){ const m=mesh(strGeo, stringMat,0,0,0); m.castShadow=false; m.receiveShadow=false; return m; }
 const sUp=strSeg(), sLo=strSeg(); bow.add(sUp); bow.add(sLo);
 
 const _tipU=new THREE.Vector3(), _tipL=new THREE.Vector3();
@@ -120,16 +121,22 @@ function setString(){
   });
 }
 
+/* nyílvessző-test egyetlen hálóban (hegy -z felé, a vessző közepe az origóban): vessző, jelölő-sáv, nyakgyűrű, szaru-nock és három, egymással 120°-ot
+   bezáró, ferde élű toll; az egyik (vezértoll) világos. r: vessző-sugár, h: toll-magasság */
+function arrowBodyGeo(L, r, h){
+  const paint=(g,hex)=>gradTint(g,hex,hex,0,1), cyl=(a,b,l,n,z,hex)=>({geo:paint(new THREE.CylinderGeometry(a,b,l,n),hex), z, rx:Math.PI/2}), items=[cyl(r*0.85,r*1.05,L,8,0,0x8a6a40), cyl(r*1.2,r*1.2,L*0.05,8,L*0.30,0x2e8fa8), cyl(r*1.25,r*1.45,L*0.03,8,-L*0.475,0x9aa2ae), cyl(r*1.35,r*1.0,L*0.03,8,L*0.505,0x2c1c10)];
+  const z0=L*0.345, z1=L*0.475, prof=[[r*0.5,z0],[r+h*0.72,z0+h*0.9],[r+h,z1-h*0.25],[r+h*0.82,z1+h*0.30],[r*0.5,z1]];
+  for(let i=0;i<3;i++){ const a=Math.PI/2+i*Math.PI*2/3, c=Math.cos(a), s=Math.sin(a), pos=[]; for(let k=1;k<prof.length-1;k++) for(const t of [[0,k,k+1],[0,k+1,k]]) for(const v of t) pos.push(prof[v][0]*c,prof[v][0]*s,prof[v][1]);   // mindkét oldala látszik
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); items.push({geo:paint(g,i?0x8a1a12:0xe8d2a0)}); }
+  return mergeGeos(items);
+}
+const arrowBodyMat=std({vertexColors:true, roughness:0.72});
 /* --- nockolt nyíl (csak feszítéskor látszik) --- */
 const nockArrow=new THREE.Group();
 (function(){
-  const shaft=mesh(new THREE.CylinderGeometry(0.0055,0.0055,0.78,8), arrowWood,0,0,0.39); shaft.rotation.x=Math.PI/2; nockArrow.add(shaft);
+  nockArrow.add(mesh(arrowBodyGeo(0.775,0.0055,0.020), arrowBodyMat,0,0,0.3875));
   // tiszta 6-oldalú hegy (saját anyag-klón, hogy elemenként színezhető/izzítható legyen)
   const head=mesh(new THREE.ConeGeometry(0.020,0.085,6), metalMat.clone(),0,0,-0.04); head.rotation.x=-Math.PI/2; nockArrow.add(head);
-  const collar=mesh(new THREE.CylinderGeometry(0.007,0.009,0.02,8), metalMat,0,0,0.01); collar.rotation.x=Math.PI/2; nockArrow.add(collar);
-  // három tollazat a vég felé
-  [0,1,2].forEach(i=>{ const f=mesh(new THREE.PlaneGeometry(0.080,0.040), featherMat,0,0,0.70); f.rotation.y=Math.PI/2; f.rotation.z=i*(Math.PI*2/3); nockArrow.add(f); });
-  nockArrow.add(mesh(new THREE.CylinderGeometry(0.008,0.0065,0.014,8), hornMat,0,0,0.775));   // szaru-nock a vég
   // ELEM: elem-glow + elem-fej tartó a hegyen — feszítés közben is látszik a kiválasztott elem
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})); glow.scale.setScalar(0.18); glow.position.set(0,0,-0.06); nockArrow.add(glow); enableBloom(glow);
   const elemHolder=new THREE.Group(); elemHolder.position.set(0,0,-0.07); elemHolder.scale.setScalar(0.42); nockArrow.add(elemHolder);
@@ -137,8 +144,11 @@ const nockArrow=new THREE.Group();
   nockArrow._tip=head; nockArrow._glow=glow; nockArrow._elemHolder=elemHolder;
 })();
 nockArrow.visible=false;
-nockArrow.rotation.y=Math.PI; // a ~180°-os íjpózban a nyíl hegye a jelenetbe (a célkereszt felé) mutasson
 bow.add(nockArrow);
+// a nyíl a húron ül (a vége = nock-pont), és a polc fölött, a riser mellett fut el: húzás közben a szöge magától simul
+const ARROW_REST=new THREE.Vector3(0.021,0.0645,0.008);
+function seatArrow(z){ const dx=ARROW_REST.x-0.008, dy=ARROW_REST.y-0.060, dz=ARROW_REST.z-z, l=Math.hypot(dx,dy,dz), k=0.775/l;
+  nockArrow.position.set(0.008+dx*k, 0.060+dy*k, z+dz*k); nockArrow.rotation.set(Math.atan2(dy,-dz), Math.asin(-dx/l), 0); }
 
 /* --- feszítés/lövés animációs állapot --- */
 const BOW_BASE_X=MOBILE_INPUT?0.40:0.34, BOW_BASE_Y=MOBILE_INPUT?-0.13:-0.10, BOW_BASE_Z=-0.62, BOW_BASE_ROTZ=0.13;   // telefonon az íj jobbra-lejjebb húzódik (kevesebbet takar)
@@ -156,7 +166,6 @@ const bowTuneEl=document.createElement('div');
 bowTuneEl.style.cssText='position:fixed;left:12px;top:12px;z-index:20;display:none;font:600 12px/1.5 ui-monospace,Consolas,monospace;color:#ffe7b8;background:rgba(8,14,28,.88);border:1px solid rgba(255,210,122,.4);padding:8px 12px;border-radius:8px;white-space:pre;';
 document.body.appendChild(bowTuneEl);
 function applyBowAdj(){ bow.scale.set(bowAdj.s*bowAdj.mx, bowAdj.s, bowAdj.s*bowAdj.mz);
-  nockArrow.rotation.y=(bowAdj.mz>0?Math.PI:0); // nyíl-hegy iránya a görbület-tükörhöz igazítva
   bowTuneEl.textContent=(lang==='hu'?'ÍJ HANGOLÁS  (B = kilép)':'BOW TUNING  (B = exit)')+'\nJ/L yaw='+bowAdj.ry.toFixed(2)+'   I/K pitch='+bowAdj.rx.toFixed(2)+'\nU/O roll='+bowAdj.rz.toFixed(2)+'   N/M '+(lang==='hu'?'méret':'size')+'='+bowAdj.s.toFixed(2)+'\nP '+(lang==='hu'?'balra-jobbra':'left-right')+'='+bowAdj.mx+'   Z '+(lang==='hu'?'görbület-tükör':'curve mirror')+'='+bowAdj.mz+'\n=> '+(lang==='hu'?'írd meg a számokat, és beégetem':'send me these numbers and I will bake them in'); }
 applyBowAdj();
 // KÖZELHARC vágás-ív: jól látható, képernyőn átsuhanó fénylő ív az ütésnél (a kiválasztott elem színében) — kamerára szerelt
@@ -252,7 +261,7 @@ const BOW_SKINS=(function(){
   runeRiser.add(coreGem); runeCrystals.push(coreGem); runeRiser.visible=false; bow.add(runeRiser); groups.rune.push(runeRiser);
 
   // Varázs-feszítés szimbólum (a nyílhegy körül pörgő kettős arkán rúnagyűrű, amikor a varázslat kész)
-  const sigG=new THREE.Group(); sigG.position.set(0.046, 0.060, -0.14); sigG.visible=false;
+  const sigG=new THREE.Group(); sigG.position.set(0.026, 0.065, -0.14); sigG.visible=false;
   const sigOuterMat=new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending, fog:false, toneMapped:false});
   const sigInnerMat=sigOuterMat.clone();
   const sigOuter=new THREE.Mesh(new THREE.RingGeometry(0.058, 0.068, 24), sigOuterMat); sigOuter.renderOrder=995; enableBloom(sigOuter);

@@ -178,10 +178,15 @@ const STY_FRAG={
     '  diffuseColor.rgb*=0.74+0.46*n1;',
     '  { float gl=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(gl*0.82,gl*1.02,gl*0.9),0.38); }',   // kevésbé neon: holdfényes, tompább zöld
     '  diffuseColor.rgb=mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.25,1.08,0.62), smoothstep(0.52,0.72,n2)*0.5);',      // sárgás, szárazabb foltok
-    '  float sp=abs(fract((atan(g.y,g.x)-0.7854)/1.5708+0.5)-0.5)*1.5708, dP=sin(min(sp,1.5))*r, wob=(n2-0.5)*2.2;',
-    '  float path=(1.0-smoothstep(0.9,2.4,dP+wob))*smoothstep(4.0,6.5,r)*(1.0-smoothstep(49.0,56.0,r));',
-    '  path=max(path, 1.0-smoothstep(0.8,1.9,abs(r-5.6)+wob*0.45));',
-    '  diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.105,0.082,0.058)*(0.72+0.56*n3)*(0.8+0.4*n2), path*0.92); }' ].join('\n')   // kitaposott föld-ösvények + gyűrű az oltár körül
+    '  vec4 sm=texture2D(uSplat,(g+vec2(n2-0.5,sn2(g*0.42+31.0)-0.5)*1.5+(n3-0.5)*0.22)/128.0+0.5);',
+    '  { vec2 u=g/max(r,1.0), q=u*u; vec4 w=vec4(u.y<0.0?q.y:0.0,u.x>0.0?q.x:0.0,u.y>0.0?q.y:0.0,u.x<0.0?q.x:0.0);',                                              // tájegység: észak, kelet, dél, nyugat
+    '    vec3 tc=vec3(0.74,0.95,1.34)*w.x+vec3(0.86,1.16,0.92)*w.y+vec3(1.46,1.05,0.62)*w.z+vec3(1.10,0.80,1.30)*w.w; diffuseColor.rgb*=mix(vec3(1.0),tc,0.72*smoothstep(11.0,24.0,r)); }',
+    '  float path=clamp(sm.r*1.25-0.10,0.0,1.0), rut=0.5+0.5*sn2(g*vec2(1.7,1.7)+3.0);',
+    '  diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.128,0.096,0.064)*(0.66+0.6*n3)*(0.72+0.5*n2)*(0.8+0.3*rut), path*0.94);',                                      // kitaposott föld
+    '  if(sm.a>0.02){ vec2 b=g*0.78; b.x+=0.5*floor(b.y); vec2 id=floor(b), f=abs(fract(b)-0.5); float e=max(f.x,f.y)+(n3-0.5)*0.05, k=sh1(id.x*7.1+id.y*31.7);',   // régi, moha-foltos kövezet
+    '    float slab=(1.0-smoothstep(0.43,0.475,e))*step(0.22+0.5*(1.0-sm.a),k)*smoothstep(0.05,0.45,sm.a);',
+    '    diffuseColor.rgb*=1.0-0.45*smoothstep(0.1,0.7,sm.a)*(1.0-slab); diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.155,0.170,0.205)*(0.62+0.55*k)*(0.82+0.36*n3), slab*0.92); }',
+    '  float wt=smoothstep(0.08,0.75,sm.g); diffuseColor.rgb*=mix(vec3(1.0),vec3(0.46,0.50,0.52),wt); wetG=wt; }' ].join('\n')   // nedves, sötét part
 };
 // baked: világ-térbe összevont hálóhoz (12-world-batch) — a háló-térbeli pozíciót (vOP: a deszka-minta ezt olvassa) az aOP attribútum hordozza
 function applyStylized(mat, kind, baked){
@@ -190,6 +195,8 @@ function applyStylized(mat, kind, baked){
       .replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\nvWN=normalize((vec4(transformedNormal,0.0)*viewMatrix).xyz);')   // világ-normál a three skálázás-helyes (inverz-transzponált) normáljából
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvOP='+(baked?'aOP':'position')+'; { vec4 wp_=vec4(position,1.0);\n#ifdef USE_INSTANCING\n wp_=instanceMatrix*wp_;\n#endif\n vWP=(modelMatrix*wp_).xyz; }');
     sh.fragmentShader='varying vec3 vWP; varying vec3 vWN; varying vec3 vOP;\n'+STY_NOISE+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+STY_FRAG[kind]);
+    if(kind==='ground'){ sh.uniforms.uSplat=SPLAT_U.uSplat;   // talajtérkép (07-level-plan.js); a nedves part csillog
+      sh.fragmentShader='uniform sampler2D uSplat; float wetG=0.0;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor*=1.0-0.62*wetG;'); }
   };
   mat.customProgramCacheKey=function(){ return 'sty-'+kind+(baked?'-b':''); }; return mat;
 }

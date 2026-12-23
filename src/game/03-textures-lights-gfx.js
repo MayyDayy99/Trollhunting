@@ -45,6 +45,7 @@ const GROUND_T=groundTexture(); GROUND_T.encoding=THREE.sRGBEncoding;
 /* LÁTVÁNY-TURBÓ: SZÉL — a fű/páfrány/lomb vertex-shaderben hajladozik (nulla CPU), a fű a játékos lába elől kihajlik.
    Az instanceMatrix UTÁN, világ-térben tolunk (így a szél iránya koherens, nem pengénként forog). */
 const WIND_U={ uWind:{value:0}, uPlayer:{value:new THREE.Vector3(0,-99,0)} };
+const SPLAT_U={ uSplat:{value:null} };   // talajtérkép (07-level-plan.js tölti fel): ösvény / víz / fű / kövezet
 // baked (csak 'canopy'): a világ-térbe összevont lombokhoz (12-world-batch). Az eredeti háló-térbeli magasságot (aOH) és a
 // háló-tér (1,0,0.6) kitérés-irányának világ-képét (aSD) csúcs-attribútum hordozza -> ugyanaz a hajladozás, háló-transzform nélkül.
 function applyWind(mat, kind, baked){
