@@ -8,6 +8,8 @@
    Színek: a palettát sRGB-ben adjuk meg, a csúcs-szín lineáris. Az 1 fölötti
    csúcs-szín IZZIK (a troll-shader az 1 fölötti részt emissive-ként kezeli).
    ========================================================================== */
+/* KIAD: LIN, mix3, mul3, glow3, ss, n3, vE, vC, vSub, sculpt, sculptGeo, rawGeo, skinSlices, curve, Kit
+   ÍRHATÓ: SCULPT_CELL */
 const _L1 = (v) => Math.pow(v / 255, 2.2);
 const LIN = (hex) => [_L1(hex >> 16 & 255), _L1(hex >> 8 & 255), _L1(hex & 255)];
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

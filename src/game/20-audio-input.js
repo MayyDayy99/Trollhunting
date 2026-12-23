@@ -1,6 +1,9 @@
 /* ===================== Effektek (szikra / por / szilánk) =====================
    A régi "izzó pötty" részecskék helyett a VFX-készletet hívják (a hívási felület változatlan):
    sparks = sebesség mentén megnyúlt, pattogó SZIKRA-csíkok; gore = tömör, nem izzó TÖRMELÉK-lapkák (moha, hús, kő, föld). */
+/* KIAD: sparks, gore, AUD, keys, SHOT_CD, MIN_CHARGE, MELEE_CD, MELEE_DMG, mobileMove, lockHint, showLockHint, ensureLock, TOUCH_LOOK_X, TOUCH_LOOK_Y, applyLook,
+     uiScale, buzz, updateMobileStick, clearKeys, startDraw, releaseDraw, meleeSwing
+   ÍRHATÓ: shake, drawing, charge, shotCd, meleeCd, lmbHeld, mobileSprint, mobileJump, mobileStickEl, dragLook, touchAimK */
 const sparks={ burst(x,y,z,n,color,spd,up){ VFX.spray(x,y,z,n,color,spd,{up:-1,lift:spd*(up||0.3),life:0.5,grav:9,drag:0.8,w:0.02,len:0.05}); } };
 const gore={ burst(x,y,z,n,color,spd,up){ VFX.debris(x,y,z,n,color,spd,{up:-1,lift:spd*(up||0.3),life:0.75,grav:12,w:0.055}); } };
 let shake=0;

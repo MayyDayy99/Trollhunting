@@ -5,6 +5,7 @@
      ÉSZAK (-z) Holdromok, hideg ezüst   ·  KELET (+x) Vízimalom és patak, üde zöld
      DÉL   (+z) Trolltábor, meleg okker  ·  NYUGAT (-x) Gombaliget, ibolya
    A nedves észak a villám/jég, a száraz dél a tűz/szurok terepe; a csapdák (11-tactic-props.js, 17-level-tactics.js) és az élővilág (18-level-life.js) erre épül. */
+/* KIAD: LEVEL */
 const LEVEL=(function(){
   // az ösvények, a patak, a csapdák és a rúnakövek helye közös a co-op szerverrel: src/shared/level.js (a csapdák számai: TRAPS, src/shared/config.js)
   const { lanes, river, lanePts, riverPts, smooth, beside }=SHARED.MAP, own=L=>L.map(q=>Object.assign({},q));   // saját másolat: a játék a tárgyakat is ráakasztja (11-tactic-props.js)

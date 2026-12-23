@@ -9,6 +9,8 @@
    Miért: 8 bites, anyagonként tone-mappelt képben a halmozódó effektek fehérre égtek, és a szelektív bloom miatt a teljes
    jelenet kétszer rajzolódott. Itt a tónusgörbe a legvégén fut, ezért a tűz telített marad, a jelenet-pass pedig feleződött.
    ALACSONY fokozat (mobil alap) és HDR-képtelen GPU: közvetlen renderelés, anyagonkénti tone-map — mint eddig. */
+/* KIAD: BLOOM_LAYER, NOBLOOM_LAYER, enableBloom, BLOOM_PASS_U, bloomOn, TONE_GLSL, invToneColor, HDR_U, HDR_OUT, hdrDisplayMat, LIT, FXD, FXS, HDR, HDR_K, setHdr,
+     renderFrame */
 const BLOOM_LAYER = 1;
 const NOBLOOM_LAYER = 2;   // nagy áttetsző rétegek (köd, fény-tócsa): történeti réteg-jelölés, a kamera mindkettőt látja
 const enableBloom = (o)=>{ if(o) o.traverse(c=>c.layers.enable(BLOOM_LAYER)); };

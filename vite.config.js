@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { concatModules, stripDevOnly } from './build/concat-modules.js';
+import { OUTSIDE } from './build/module-map.js';
 
 // numbers shared with the co-op server, visible to the game code as `SHARED`
 const sharedConfig = JSON.stringify(fileURLToPath(new URL('./src/shared/config.js', import.meta.url)).replace(/\\/g, '/'));
@@ -12,8 +13,8 @@ const sharedConfig = JSON.stringify(fileURLToPath(new URL('./src/shared/config.j
 export default defineConfig({
   plugins: [
     concatModules({
-      'virtual:trollgen': { dir: 'src/trollgen', header: 'const global = window;\n' },
-      'virtual:game': { dir: 'src/game', header: `import * as SHARED from ${sharedConfig};\n` },
+      'virtual:trollgen': { dir: 'src/trollgen', header: 'const global = window;\n', outside: OUTSIDE.trollgen },
+      'virtual:game': { dir: 'src/game', header: `import * as SHARED from ${sharedConfig};\n`, outside: OUTSIDE.game },
     }),
     stripDevOnly(),
     viteSingleFile(),

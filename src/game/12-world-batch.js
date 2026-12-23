@@ -16,6 +16,7 @@
    Fejlesztői A/B: #dev + window.__noWorldBatch=true (betöltés ELŐTT, pl. addInitScript) -> régi rajzolás. Az összevont hálók ilyenkor
    is elkészülnek, csak nem kerülnek a jelenetbe: a three minden új objektum uuid-jához Math.random-ot húz, így a két mód
    véletlen-sorozata (részecskék, parázs...) azonos marad, és a képek pixelre összevethetők. */
+/* KIAD: worldBatchInfo */
 const WB_CELL=24;   // cella-méret (m): kisebb -> pontosabb culling, több rajzolási hívás (mérve: 16 m 605, 24 m 560, 48 m 494 hívás/képkocka)
 const _wbN=new THREE.Matrix3();
 let worldBatchInfo=null;

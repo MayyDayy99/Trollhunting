@@ -2,6 +2,7 @@
    Spóragömbök, szurokgödrök, rönkcsapdák, rúnakövek, ugrógombák, drótkötélpályák. Itt csak a látvány és az ütközők épülnek fel, a működés a
    17-level-tactics.js-ben van. Ami áll, az a közös festett anyagokból készül (a 12-world-batch.js összevonja); ami mozog vagy eltűnik, az
    példánymátrix vagy saját háló (frustumCulled=false -> kimarad az összevonásból). Új shader-változat nem kell hozzájuk. */
+/* KIAD: LOG_L, LOG_Y, LOG_UP, TPROPS */
 const LOG_L=SHARED.TRAPS.log.len, LOG_Y=SHARED.TRAPS.log.y, LOG_UP=SHARED.TRAPS.log.up;   // rönkcsapda: kötélhossz, a forgáspont magassága, a felhúzott szög (rad)
 const TPROPS=(function(){
   const smoothstep01=k=>{ k=clamp(k,0,1); return k*k*(3-2*k); };

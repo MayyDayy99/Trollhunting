@@ -1,10 +1,10 @@
 /* ===================== Minimap / radar ===================== */
+/* KIAD: drawRadar, buildRadarKey */
 const radarCv=document.getElementById('radar');
 const RADAR_PX=160, RADAR_DPR=2;   // mindig dupla felbontással rajzolunk: nagy kijelzőn felnagyítva (--hz) is éles marad
 radarCv.width=RADAR_PX*RADAR_DPR; radarCv.height=RADAR_PX*RADAR_DPR;
 const rctx=radarCv.getContext('2d'); rctx.scale(RADAR_DPR,RADAR_DPR);
 const R_CENTER=RADAR_PX/2, R_RIM=R_CENTER-8, R_WORLDMAX=SPAWN_R+3;
-function threatCss(m){ return m && m.threat!==undefined ? '#'+m.threat.toString(16).padStart(6,'0') : '#9bd0a0'; }
 // RADAR-JEL: SZÍN = ELEM (semleges = halvány kékesszürke; ugyanaz a paletta, mint az alsó elem-gombok)
 function blipElCss(m){ return (m && m.el && EL[m.el]) ? EL[m.el].ui : '#c3d2ea'; }
 // RADAR-JEL: FORMA = TÍPUS (csak path-t rajzol, a hívó fill+stroke; 7 kitölthető forma, hogy az elem-szín látsszon)

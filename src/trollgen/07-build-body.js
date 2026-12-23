@@ -4,6 +4,7 @@
    Kit gyűjti ízületenként EGY hálóba. Trollonként 3 festett anyag (bőr, kellék, fém) +
    a szem, ezért a rajzolási hívások száma a változatosságtól függetlenül alacsony.
    ========================================================================== */
+/* KIAD: DYES, LEATHERS, HAIRS, HORNS, build, buildSteps */
 const BIND_ARM = .78;        // a kar kötési dőlése: szobrászás közben eltartja a törzstől
 const SOLE = -.075;          // talp-magasság a bokához képest
 const _partCache = {};       // kéz/láb szobrok: típusonként egyszer készülnek el, trollonként csak átszínezzük

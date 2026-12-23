@@ -1,4 +1,5 @@
 /* ===================== LÁNCOS BUZOGÁNY: valódi inga ===================== */
+/* KIAD: tickFlail */
 // A lánc nem merev rúd: a golyó a nyél végén leng (Verlet, kötött hossz, talaj, test). Csapáskor a lendület viszi előre, járás közben himbálódzik,
 // halál után is tovább csúszik/lendül. Fagyott trollnál a lánc is megáll (a marokhoz képest).
 const _flP=new THREE.Vector3(), _flD=new THREE.Vector3(), _flQ=new THREE.Quaternion(), _flY=new THREE.Vector3(0,1,0), _flS=new THREE.Vector3();

@@ -7,6 +7,7 @@
      core=nyílhegy-emissive · mid=test/láng/folyadék · glow=külső halo
      spark=szikra · deep=korom/árnyék · light=PointLight · status=troll-tint
    ========================================================================== */
+/* KIAD: dsHex, EL */
 function dsHex(name, fallback) {
   if (typeof document === 'undefined') return fallback;
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();

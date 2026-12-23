@@ -6,6 +6,7 @@
    Mérték: [ki, fel, előre] a vállhoz képest, a teljes karhossz arányában; a "ki" mindkét oldalon a testtől elfelé mutat.
    (A korábbi szög-tábla előjele hibás volt: a becsapódás pillanatában a kar HÁTRAFELÉ lendült, a fegyver a troll mögött járt.)
    ========================================================================== */
+/* KIAD: BOULDER_R, GRIP_PHI, GRIP_V, HAFT_R, twoHanded, weaponScale, GP */
 const BOULDER_R = .56;   // a kő középpontja a tenyértől (egység: a fegyver-skála)
 const GRIP_PHI = 1.15;   // a nyél dőlése az ököl-keretben: ~114° az alkarral, mint a kalapács-fogásnál
 const GRIP_H = [0, Math.cos(GRIP_PHI), Math.sin(GRIP_PHI)], GRIP_V = [0, -Math.sin(GRIP_PHI), Math.cos(GRIP_PHI)];   // nyél-irány (a fegyver feje felé) · az ujjak felőli oldal

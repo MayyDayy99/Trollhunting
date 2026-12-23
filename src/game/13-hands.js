@@ -4,6 +4,7 @@
    Ugyanez a bal kéz simogatja a farkast is (place): lapos, laza tenyérrel végigsimít a feje búbján, hátra a tarkójáig.
    A tartások állandók, ezért betöltéskor egyszer kiszámoljuk a csontozott háló alakját, és sima hálóként rajzoljuk: nincs új shader,
    és nincs képkockánkénti csontszámítás. Kéz-tér: ujjak -z, hüvelyk +y, tenyér +x felé, az alkar +z irányban fut hátra. */
+/* KIAD: BOWHANDS */
 const BOWHANDS=(function(){
   const url=window.GAME_ASSETS && window.GAME_ASSETS.leftHand, FINGERS=['Index','Middle','Ring','Pinky'];
   const mat=std({color:0xffffff, vertexColors:true, roughness:0.72});

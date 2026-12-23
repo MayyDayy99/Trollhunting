@@ -4,6 +4,7 @@
    lábnyoma körül kerülünk. A propok klaszteresen ülnek (ligetek + kő-kibúvások),
    nem véletlen-átfedőn, és legalább ~1.0-re egymástól, hogy a 0.42 sugár elférjen
    vagy tisztán blokkoljon. */
+/* KIAD: R_CAVE, CAVES, zoneFree */
 
 // FÁZIS 5: barlang-spawnpontok az aréna peremén (a trollok innen bújnak elő, nem a falból). A szerver UGYANEZEKET a pozíciókat használja.
 const R_CAVE=SHARED.R_CAVE, CAVE_ANGS=SHARED.CAVE_ANGS;   // közös a co-op szerverrel: src/shared/config.js
@@ -84,4 +85,4 @@ for(const oc of OUTCROPS){ const ca=oc[0], cr=oc[1];
 // szórt kis kövek a peremen kívül (díszlet, ütköző peremen kívül – ártalmatlan)
 for(let i=0;i<24;i++){ const a=rand(0,6.28), r=rand(BOUND_R+8, 115); if(inCaveFoot(Math.cos(a)*r, Math.sin(a)*r, 0.5)) continue; rock(Math.cos(a)*r, Math.sin(a)*r, rand(0.6,1.8)); }
 // fű-foltok az arénában
-const grassMat=std({color:0x47803f,roughness:1});
+

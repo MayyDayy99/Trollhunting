@@ -2,6 +2,7 @@
    A gyep a kamerát követő, önmagába visszatérő csempe: a példányok helyét a csúcs-shader tekeri a játékos köré, a sűrűséget a talajtérkép
    (LEVEL: ösvény, víz, építmény), a színt a tájegység adja. Így közel sűrű a fű, mégsem kell az egész tisztásra példányt tenni.
    A szél, a játékos és a hat legközelebbi troll meghajlítja. A virágok és gombák egy-egy példányosított hálóban állnak (egy rajzolási hívás). */
+/* KIAD: growSpot, upNormals, updateGrass, decoMat, decoGeo, scatter, GLOWSHROOMS */
 const leafMat = std({color:0x8a5a3a, roughness:.95, side:THREE.DoubleSide}); // avar
 
 // ideiglenes változók a példány-mátrixokhoz

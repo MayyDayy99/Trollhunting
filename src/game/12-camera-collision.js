@@ -1,4 +1,5 @@
 /* ===================== Játékos / FPS kamera ===================== */
+/* KIAD: player, applyCamera, solidCyl, solidBox, shotCyl, shotStrip, OVERHEAD, pushMob, resolveMove, clampToBoundary, groundAt, ceilingAt, slidePlayer, movePlayerY */
 worldSeed(4);
 const player={ pos:new THREE.Vector3(0,1.7,0), yaw:0, pitch:0, hp:100, maxHp:100, alive:true, vy:0, feet:0, onGround:true, jumpReady:true, witherT:0 };   // witherT: sámán-nyaláb gyengítés (sebzés/újratöltés rontás)
 camera.rotation.order='YXZ';
@@ -163,16 +164,14 @@ function rampUp(x0, z0, dx, dz, steps, mat, posts){
 }
 // A-kilátó: rámpa (26,9)->(19,9) felfelé, majd fedélzet (18,9) tető=4.1
 rampUp(27, 9, -1, 0, 9, woodMat, true);   // FIX: 9 lépcső 27-ről -> a felső lépcsők (3.65 @ x20, 4.1 @ x19) a deck PLAYER_R-falzónáján KÍVÜL/átfedésben vannak, így nem akad el a deck előtt
-const DECK_A = climbStruct(18, GROUND_Y+3.6, 9, 3.4, 0.5, 3.4, woodMat);   // tető 4.1 (a 9. lépcső teteje már 4.1 -> sík átlépés a deckre)
+climbStruct(18, GROUND_Y+3.6, 9, 3.4, 0.5, 3.4, woodMat);   // tető 4.1 (a 9. lépcső teteje már 4.1 -> sík átlépés a deckre)
 // B-kilátó: rámpa (8,26)->(8,19) felfelé, majd fedélzet (8,18) tető=4.1
-rampUp(8, 27, 0, -1, 9, woodMat, true);   // FIX: ld. DECK_A — 9 lépcső 27-ről, hogy a deck előtt ne akadjon el
-const DECK_B = climbStruct(8, GROUND_Y+3.6, 18, 3.4, 0.5, 3.4, woodMat);
+rampUp(8, 27, 0, -1, 9, woodMat, true);   // FIX: ld. A-kilátó — 9 lépcső 27-ről, hogy a deck előtt ne akadjon el
+climbStruct(8, GROUND_Y+3.6, 18, 3.4, 0.5, 3.4, woodMat);
 // KÖTÉL-PALLÓ FÜGGŐHÍD-ÉPÍTŐ: belógó oldalkötelek + korlát + keresztpallók + tartókötelek + végoszlopok.
 // A járható ütközés a pallók alatt enyhén belóg (STEP-tűréssel végigsétálható), a látvány egy igazi rope-bridge.
 // Lejtős hidat is tud (atop != btop) — a belógás a fesztávval nő, a palló-lépcsők STEP alatt maradnak.
-const plankMat=std({color:0x835a32, roughness:.82, bumpMap:SKIN_N, bumpScale:0.015});   // meleg palló-fa
 const ropeMat =std({color:0x5e4326, roughness:.96});      // sodrott kötél
-const postMat =std({color:0x6e4a2c, roughness:.9});       // végoszlop / tartóláb
 function buildRopeBridge(ax,az,atop, bx,bz,btop){
   // PEREM-HORGONY: a hívó a fedélzet-KÖZÉPPONTOKAT adja át, de a híd minden eleme (palló, kötél,
   // végoszlop) a fedélzet SZÉLÉNÉL horgonyzik (E behúzás) -> a kötelek az oszlopoknál érnek véget,

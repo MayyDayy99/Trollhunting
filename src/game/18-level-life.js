@@ -6,6 +6,7 @@
      · békák a parton, ugró halak, hulló levelek és szirmok, lepkék a lámpások körül, forgó malomkerék, lobogó tábortűz
    Csak látvány és hang: a játékszabályt nem érinti, ezért co-opban is fut. Saját véletlen-sorozatot használ, hogy a játék sorsolásait ne tolja el.
    Minden állat a közös dísz-anyagból (decoMat) készül, példányosítva: nincs új shader, összesen 7 rajzolási hívás; ami nincs a képen, az nem kerül a készletbe. */
+/* KIAD: LIFE */
 const LIFE=(function(){
   let _s=31337; const R=(a,b)=>{ _s=(_s*1664525+1013904223)>>>0; return a+(b-a)*_s/4294967296; }, any=L=>L[(R(0,L.length))|0], HALF=MOBILE_INPUT?0.5:1;
   const M1=new THREE.Matrix4(), M2=new THREE.Matrix4(), MA=new THREE.Matrix4(), MH=new THREE.Matrix4(), MIR=new THREE.Matrix4().makeScale(-1,1,1), Q1=new THREE.Quaternion(), Q2=new THREE.Quaternion(), QF=new THREE.Quaternion();

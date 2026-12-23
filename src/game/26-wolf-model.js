@@ -4,6 +4,7 @@
    A csúcs-szín a bundán nem szín, hanem zóna (r: sötét hát, g: világos has, b: sörény): a négy tényleges színt az anyag adja, így a szőrszín játék közben is cserélhető.
    Mozgás-klipek nincsenek: a 26-wolf.js a talpak helyét adja meg, a lábak ebből számolódnak (kétcsontos inverz kinematika), ezért futáskor sem csúszik a talp.
    Tengelyek: +z előre, +y fel, +x a farkas BAL oldala; 1 egység = 1 méter, marmagasság 0,87 m. */
+/* KIAD: WOLFKIT */
 const WOLFKIT=(function(){
   /* ---- csontok: [x,y,z,szülő] a nyugalmi állásban ---- */
   const HK=1.24, HY=0.985, HZ=0.590, hy=y=>(y-1.075)*HK+HY, hz=z=>(z-0.615)*HK+HZ;   // a fej a saját terében készül, innen kerül (nagyítva) a nyak végére

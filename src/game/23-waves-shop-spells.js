@@ -1,4 +1,8 @@
 /* ===================== Hullám-rendszer / játékállapot ===================== */
+/* KIAD: RUN, RUNM, SHOP_DEFS, BOW_DEFS, ownedBows, activeBow, dressBow, buyBow, renderBowShop, applyUpgrades, sightBlocked, spellEvents, skyStrike, spellReady,
+     spellTarget, castElementSpell, bossDamageMultiplier, hitWithSpell, resolveSpell, updateSpells, updateArsenalHud, startWave, pickTrollType, rollMonsterEl,
+     spawnMonster, setHp
+   ÍRHATÓ: running, wave, score, toSpawn, spawnTimer, aliveCount, intermission, spawnAngles, eliteToSpawn, shopOpen, equippedBow, spellCd, spellKick */
 let running=false, wave=0, score=0, toSpawn=0, spawnTimer=0, aliveCount=0, intermission=0, spawnAngles=[], eliteToSpawn=0;
 // ===== FEJLESZTÉS-BOLT (Kovácsműhely): 5 hullámonként a SCORE-t költve, PER-RUN (nincs mentés) =====
 let shopOpen=false;
@@ -118,8 +122,6 @@ function sightBlocked(ax,ay,az,bx,by,bz,below){   // ugyanazok a látható alako
 }
 const spellEvents=[];
 // késleltetett, csak-látvány ütemek (mellék-villámcsapások, utórobbanások): előre lefoglalt sor -> nincs futás közbeni foglalás
-const spellFx=[]; for(let i=0;i<12;i++) spellFx.push({on:false,t:0,x:0,z:0,s:1});
-function laterStrike(delay,x,z,s){ for(const q of spellFx){ if(!q.on){ q.on=true; q.t=delay; q.x=x; q.z=z; q.s=s; return; } } }
 // égből lecsapó villám: fényoszlop + vastag, elágazó ív + becsapódási csillag + lökésgyűrű + izzó repedés + szétpattanó szikrák
 function skyStrike(x,z,s){
   const y=GROUND_Y;
@@ -390,8 +392,6 @@ function updateSpells(dt){
     const e=spellEvents[i]; e.delay-=dt;
     if(e.delay<=0){ spellEvents.splice(i,1); resolveSpell(e); }
   }
-  for(const q of spellFx){ if(!q.on) continue; q.t-=dt;
-    if(q.t<=0){ q.on=false; skyStrike(q.x,q.z,q.s); if(AUD.zap) AUD.zap(); if(typeof shake==='number') shake=Math.max(shake,0.14); } }
 }
 let arsenalText='';
 function updateArsenalHud(){

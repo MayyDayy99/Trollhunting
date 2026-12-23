@@ -9,15 +9,14 @@
 //   import 'virtual:game'      -> src/game/*.js     (00-core.js, 01-settings-stats.js, ...)
 //   import 'virtual:trollgen'  -> src/trollgen/*.js (behind `const global = window;`)
 //
+// What a file may use of the others is still limited: each lists the names it gives (KIAD / ÍRHATÓ), and
+// the build stops if a file reaches for something else (module-map.js).
+//
 // A source map points every line back to its fragment file, and each fragment is watched, so
 // `npm run dev` reloads on edits and the browser devtools show the real file names.
-import fs from 'node:fs';
 import path from 'node:path';
 import MagicString, { Bundle } from 'magic-string';
-
-export function listFragments(dir) {
-  return fs.readdirSync(dir).filter(f => /^\d\d-.+\.js$/.test(f)).sort().map(f => path.join(dir, f));
-}
+import { checkModules, readFragments } from './module-map.js';
 
 export function concatModules(modules) {
   const PREFIX = '\0';
@@ -31,11 +30,13 @@ export function concatModules(modules) {
       if (!id.startsWith(PREFIX)) return null;
       const cfg = modules[id.slice(PREFIX.length)];
       if (!cfg) return null;
-      const bundle = new Bundle({ separator: '' });
-      for (const file of listFragments(path.resolve(cfg.dir))) {
+      const bundle = new Bundle({ separator: '' }), fragments = readFragments(path.resolve(cfg.dir));
+      for (const { file, text } of fragments) {
         this.addWatchFile(file);
-        bundle.addSource({ filename: file, content: new MagicString(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')) });
+        bundle.addSource({ filename: file, content: new MagicString(text) });
       }
+      const { problems } = checkModules(fragments, cfg.outside);
+      if (problems.length) this.error(`${cfg.dir}: names shared between files (see build/module-map.js)\n  ${problems.join('\n  ')}`);
       if (cfg.header) bundle.prepend(cfg.header);
       return { code: bundle.toString(), map: bundle.generateMap({ hires: true, includeContent: true }) };
     },

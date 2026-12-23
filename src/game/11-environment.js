@@ -2,6 +2,8 @@
    Távoli hegylánc (mélység), sodródó talajköd-foszlányok, hold-fénypászmák, meleg fényű parázstartók a tisztás
    közepén (hideg hold <-> meleg tűz színkontraszt), pulzáló rúna-kör az oltáron. Minden olcsó: nincs új shader-pass,
    a nem-izzó áttetsző rétegek a NOBLOOM_LAYER-en vannak (a bloom-passban ki sem rajzolódnak). */
+/* KIAD: braziers, runeSeal, updateEnv
+   ÍRHATÓ: envUltK */
 const envLinear=(hex)=>new THREE.Color(hex).convertSRGBToLinear();
 /* Rétegzett hegyvonulatok (papírkivágás-szerű sziluett-rétegek, távolodva egyre halványabb = légköri perspektíva)
    + a peremerdő fenyő-csúcsos sziluettje. Sima zaj-gerinc a szögletes kúpok helyett; mind fog/tone-map nélküli síkszín. */

@@ -1,4 +1,8 @@
 /* ========================= 2) ELEMI KONFIG + FÜGGVÉNYEK ========================= */
+/* KIAD: EL, EL_ORDER, TROLL_EL, STATUS_CFG, applyArrowVisual, fxSteps, emitArrowTrail, elementalImpact, _poisonQ, poisonMounds, poisonPool, applyStatus, clearStatus,
+     tickStatus, statusAura, elementalDeath, _elHud, buildElementHUD, lastSwapT, updateNockElement, animateNock, nockLoopFx, setElement, gainUlt, buildUltHud, _ultLab,
+     updateUltHud, fireVihar, zones, ZONE_CFG, nearestTrolls, chainLightning
+   ÍRHATÓ: currentElement, ult, _lastUlt, burningCount */
 /* ===================== ELEMI NYÍLRENDSZER (Tűz / Jég / Méreg / Villám) =====================
    Troll Hunting Design System integráció. Forrás: tokens/elements.css (színek 0xRRGGBB),
    guidelines/elemental-combat-spec.md (hookok), guidelines/fx/element-fx.js (viselkedés).
@@ -426,7 +430,6 @@ function buildElemHead(a){
   for(const k in h._byEl) h._byEl[k].visible=(k===el);
   a.flames=(el==='fire')?h._flames:null;
 }
-function arcSpark(from,to,color,n){ const k=n*5; for(let i=0;i<k;i++){ const t=i/k; sparks.burst(from.x+(to.x-from.x)*t+rand(-0.15,0.15), from.y+(to.y-from.y)*t+rand(-0.15,0.15), from.z+(to.z-from.z)*t+rand(-0.15,0.15), 1, color, 0.2, 0); } }
 function nearestTrolls(x,z,exclude,radius,max){ const out=[]; for(const o of monsters){ if(!o.alive||o.dying>0||o===exclude||coopIsRemote(o)) continue; const d=Math.hypot(o.g.position.x-x,o.g.position.z-z); if(d-Math.min(o.bodyR||0.4,0.7)<radius) out.push([d,o]); } out.sort((a,b)=>a[0]-b[0]); return out.slice(0,max).map(e=>e[1]); }   // él-tudatos (a test széle számít), de a bónusz 0.7-re sapkázva, hogy a nagy AoE ne tarolja az arénát
 function chainLightning(hit,dmg){   // ELEM-ENV: nedves/tócsa-trollok vezetik → nagyobb hatótáv + több csomópont + erősebb ív
   const hx=hit.g.position.x, hz=hit.g.position.z;

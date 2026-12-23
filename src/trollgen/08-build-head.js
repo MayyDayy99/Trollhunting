@@ -1,6 +1,7 @@
 /* ------------------------------------------------------------------ FEJ ----
    Koponya + arc egy szoborból, az állkapocs külön (nyitható) szoborból. A szem a mélyített
    üregben, a szemöldök-párkány alatt ül: ettől van tekintete. */
+/* KIAD: buildHead, buildWraithHead */
 function* buildHead(head, jaw, X) {
   const G = X.G, R = X.R, f = G.face, K = X.K, paint = X.paint, one = G.eyeCount === 1;
   const er = one ? f.er * 1.75 : f.er, ex = one ? 0 : f.ex, ey = f.ey + (one ? .03 : 0), ez = one ? .235 : G.toad ? .12 : .215, pr = [], nl = G.noseLen, top = .37 * f.ch;

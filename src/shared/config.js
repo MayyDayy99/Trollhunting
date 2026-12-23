@@ -67,7 +67,7 @@ export const ULT = { perfect: 1.5, head: 2, kill: 2, killEl: 6, freeze: 4, react
 export const ORBS = { heal: 30, r: 1.6, respawn: 20, high: 2.2, at: [[6, 2, 0], [-6, -3, 0], [2, -9, 0], [18, 9, 4.1]] };   // [x, z, height of the ground under it]
 
 // Hit spheres of a troll of scale 1, above its feet: the body is the same for every type, the head is the middle of what the
-// troll generator makes of the type (tests/troll-shape.test.cjs measures it). The game uses the sizes of the actual troll,
+// troll generator makes of the type (measured on generated trolls). The game uses the sizes of the actual troll,
 // the server these, with some tolerance.
 export const HITZONE = {
   body: { y: 1.45, r: 0.80 }, leg: { y: 0.61, r: 0.58 },

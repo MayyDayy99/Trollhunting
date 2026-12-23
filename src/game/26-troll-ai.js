@@ -1,4 +1,6 @@
 /* ===================== Troll AI (típus-függő) ===================== */
+/* KIAD: separateMonsters, bumpTrolls, motionRig, SHOT_WIND, SHOT_OUT, shotPrep, animateMonster, animateDeathJoints, ATK_HITFRAC, ATK_WIND, applyWispAuras,
+     tacticalHeading, detour, KNOCK, knockPlayer, tickKnock, trollAmbient, strikeFX, trollAI */
 // TESTEK ÉRINTKEZÉSE: a trollok nem csúsznak egymásba, és a játékos sem sétál át rajtuk (korábban a kamera a troll testébe került).
 // A tolás súlyarányos (a kobold félrelökhető, a brute és a főnök szinte fal), a sebessége korlátos, ezért semmi sem ugrik.
 const BODY_K=0.82, SHOVE_TROLL=9, SHOVE_PLAYER=12, PLAYER_MASS=1.6;   // testsugár-szorzó · legnagyobb kitolás (m/s) · a játékos "súlya" (kobold 0,7 … főnök 9)

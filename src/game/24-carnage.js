@@ -3,6 +3,7 @@
    "leszakítása" csak annyi, hogy a csoportját a troll gyökere alá tesszük, és saját fizikát kap: NINCS új háló, anyag vagy rajzolási hívás.
    Minden vér / cafat pool-ból, példányosítva megy (összesen 4 rajzolási hívás). A játékmenet-hatások (láncrobbanás, vérdíj, VÉRSZOMJ)
    csak egyjátékosban élnek; co-opban ugyanez a látvány fut, a sebzés a szerveré. */
+/* KIAD: BLOOD, GIBS, EXEC_IDS, CARN, pickExecution, startExecution, hitStop, tickCorpse, carnageScore, startFrenzy, endFrenzy, hordeCap, updateCarnage, resetCarnage */
 if(SET.gore==null) SET.gore=true;
 const GORE_COL=()=>SET.gore?[0x8a0d10,0x6a070b,0xa8181a]:[0x5f9a2c,0x3f7420,0x86b84a];   // „Vér” kapcsoló ki: moha-zöld nedv
 
@@ -92,7 +93,7 @@ const GIBS=(function(){
 /* ---------- KIVÉGZÉSEK ---------- */
 const EXEC_IDS=['ragdoll','decap','headpop','bisect','legs','pin','gib','inferno','shatter','bloat','overload','splat','launch','storm','bowl','chain'];
 const CARN={ blasts:[], corpses:[], recent:[], multi:0, multiT:0, bestMulti:0, blood:0, frenzy:0, frenzies:0, hitStop:0, kinds:{}, album:loadJSON('mr_album')||{}, bounty:null, bountyN:0, seen:0, packQ:[], packT:9, feed:[] };
-const _cv=new THREE.Vector3(), _cv2=new THREE.Vector3(), _cq=new THREE.Quaternion(), _up=new THREE.Vector3(0,1,0), _ca=new THREE.Vector3();
+const _cv=new THREE.Vector3(), _cv2=new THREE.Vector3(), _cq=new THREE.Quaternion(), _ca=new THREE.Vector3();
 const corpseMax=()=>gfxTier==='low'?5:(gfxTier==='medium'?9:14);
 
 // melyik kivégzés jár ennek a halálnak? src: 'arrow' | 'bite' (a farkas) | 'dot' | 'grav' | 'slam' | 'push' | 'storm' | 'nova' | 'chain' | 'bowl' | 'trap' | 'spell' | …
@@ -139,7 +140,6 @@ function cutArm(m,k){ m.elbows[k].rotation.x=rand(-1.1,-0.1); return cutPart(m,m
 function cutLeg(m,k){ m.knees[k].rotation.x=rand(0.1,1.1); return cutPart(m,m.legs[k],0,-0.5,0,0.17); }
 function cutBody(m, legs){ if(legs) for(const k of legs) m.pelvis.attach(m.legs[k]); const b=cutPart(m,m.pelvis,0,0.42,0,0.42,!legs||legs.length<2); b.body=true; return b; }
 function partWorld(m, part, out){ out.copy(part.c).negate().applyQuaternion(part.q).add(part.pos); return m.g.localToWorld(out); }
-const goreOn=m=>m.corpse && m.corpse.gore;
 
 function startExecution(m, id, head, src, kx){
   if(SET.gore) _rimGore.value.set(0.30,0.010,0.016); else _rimGore.value.set(0.10,0.26,0.03);   // a levágott részek belső színe

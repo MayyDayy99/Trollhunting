@@ -4,6 +4,7 @@
    Itt találkozik a játékkal: sebzés, elem, hang, effekt, irányítás (E / mancs gomb / kontroller fel), kijelző, menüoldal.
    CO-OP: mindenki farkasát a szerver mozgatja és harcoltatja (mp-server/pets.js), egyforma erővel; itt a parancs megy el, és a mintáiból áll össze a kép.
    A tapasztalatot mindenki a saját gépén gyűjti, ugyanazért, mint egyedül. */
+/* KIAD: WOLF */
 I18N.hu.pet={ def:'Moha', tab:'Társ', row:'TÁRS',
   act:{send:'Küldés',call:'Vissza',love:'Simogatás',help:'Felsegítés'}, btn:{send:'KÜLD',call:'VISSZA',love:'SIMI',help:'SEGÍT'}, down:'FEKSZIK', mob:'MANCS',
   got:{2:'{name} megtanulta a LEFOGÁST: a kis trollokat a földre rántja.',3:'{name} megtanult VONYÍTANI: három vagy több kis troll közt megfutamítja őket.',5:'{name} megtanulta az ELEMI HARAPÁST: teljes erővel viszi az elemedet.'},

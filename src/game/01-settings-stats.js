@@ -1,4 +1,7 @@
 /* ===================== TURBÓ: új feliratok (HU/EN) + mentett beállítások + futam-statisztika ===================== */
+/* KIAD: loadJSON, saveJSON, SET_KEY, BEST_KEY, SET, BEST, STATS, SOLIDS, SHOTS, PLAYER_R, STEP, BOUND_R, scene, syncFogColor, MOON_DIR, SKY_U, THINNED, syncTreeShadows,
+     syncGrassCount, camera, renderer
+   ÍRHATÓ: skyGroup, grassIM, grassFar, _treeCastRef, RCULL */
 I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'KITÉRÉS · Q', combo:'sorozat', best:'rekord {n}', boss:'TROLL KIRÁLY',
   bossWave:'HULLÁM {n} — ☠ A TROLL KIRÁLY!', bossDown:'☠ A KIRÁLY ELESETT! +{n}', slam:'FÖLDRENGÉS — UGORJ!', perfect:'TÖKÉLETES!', flawless:'SÉRTETLEN HULLÁM +{n}',
   over:'TÚLTÖLTÉS {n}', inv:'SÉRTHETETLEN {n}', next:'új hullám {n} mp múlva', streaks:['DUPLA','TRIPLA','ÖLDÖKLÉS','MEGÁLLÍTHATATLAN','LEGENDA'],

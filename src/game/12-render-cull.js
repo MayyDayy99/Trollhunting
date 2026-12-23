@@ -6,6 +6,7 @@
      3. PÉLDÁNYOK: a fűből, virágból, gombából, nádból, sziklából csak a képmezőben lévő, pár képpontnál nagyobb darabok mennek a GPU-ra.
      4. TROLLOK: az árnyékhoz és távolról ugyanannak a csúcspuffernek egy rövidebb indexlistája rajzolódik (trollLodBuild).
    Fejlesztői A/B: #dev + window.__noCull=true (betöltés előtt) -> a régi, teljes rajzolás. */
+/* KIAD: evenInstanceColors, LOD_ROOM, TROLL_LODS, trollLodBuild, trollLodAdd, trollLodDrop */
 
 // az azonos csúcsok összevonása helyben; visszatérés: ennyi csúccsal lett kevesebb (0: nem érte meg, vagy nem erre való geometria)
 function weldGeo(g){

@@ -4,6 +4,7 @@
    A test, a lábak és a kar-szakaszok egy-egy összevont, vertex-színezett háló (társanként ~14 rajzhívás). Talppont y=0, arccal +z felé.
    Annyira húzza az íjat, amennyire a társ (a.k, a szervertől), a nyíl hegye az ő elemének színében izzik; lövéskor elengedi, a kéz továbblendül, majd új nyilat tesz fel.
    Az íj, a húr, a nyíl és mindkét kéz a váll magasságában lévő tengely körül együtt dől a játékos nézési szögével (a.pitch): a társ oda céloz, ahová lő. */
+/* KIAD: AVATAR */
 const AVATAR=(function(){
   const mat=std({vertexColors:true, roughness:0.85}), C=h=>{ const c=new THREE.Color(h); return [c.r,c.g,c.b]; };
   const CLOTH=[0.060,0.105,0.064], DARK=[0.034,0.060,0.038], LEATHER=C(0x5a3420), GOLD=C(0xb98a4a), SKIN=C(0xd9a98c), BOOT=C(0x2e2018), WOOD=C(0x8a5a2b);

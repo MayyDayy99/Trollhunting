@@ -1,4 +1,5 @@
 /* ===================== Nyíl-lövedékek (pool) ===================== */
+/* KIAD: GRAV, JUMP_V, arrows, ARROW_GEO, fireArrow, HIT_CHIPS, arrowThud, findRicochetTarget, orientArrow, arrowSweep, plantArrow */
 const GRAV=9.2;
 const JUMP_V=5.2;
 const arrows=[];

@@ -2,6 +2,7 @@
    A 26-wolf-model.js csontvázát mozgatja, felvett klipek nélkül. Bemenet: hol van, merre néz, mit csinál a farkas (V; egyjátékosban a src/shared/pet.js, co-opban a szerver adja).
    A sebességet a tényleges elmozdulásból méri: ebből jön a járásmód (séta, ügetés, vágta), a lépések üteme és hossza, így a talp a támasz alatt együtt halad a talajjal.
    Minden tevékenységnek saját testtartása van, ezek között simán úszik át; a fej közben arra néz, ami érdekli. */
+/* KIAD: WOLFANIM */
 const WOLFANIM=(function(){
   const LEGS=WOLFKIT.LEGS, PI2=Math.PI*2, wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), frac=x=>x-Math.floor(x), sm=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
   const tab=(X,Y,v)=>{ if(v<=X[0]) return Y[0]; for(let i=1;i<X.length;i++) if(v<=X[i]) return lerp(Y[i-1],Y[i],(v-X[i-1])/(X[i]-X[i-1])); return Y[Y.length-1]; };

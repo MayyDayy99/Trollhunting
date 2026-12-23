@@ -1,4 +1,5 @@
 /* ===== FÁZIS 4: ÉLET-GÖMBÖK (gyógyító pickup — meleg zöld, megkülönböztethető a kék dísztől; co-opban a szerver osztja, mindenkinek külön) ===== */
+/* KIAD: hpOrbs, ORB_HEAL, ORB_RESPAWN, resetHpOrbs, updateHpOrbs, takeHpOrb, playerHurtFX, damagePlayer, addScore, meleeBase, SPLITQ, tickSplitShards, killMonster */
 const hpOrbs=[];
 const ORB_GEO=new THREE.IcosahedronGeometry(0.30,0);
 const ORB_MAT=new THREE.MeshStandardMaterial({color:0x6fdf7a, emissive:0x37c259, emissiveIntensity:0.9, flatShading:false, roughness:0.35, metalness:0});

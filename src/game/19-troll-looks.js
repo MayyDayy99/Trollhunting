@@ -3,6 +3,9 @@
        kirajzolódik a sziluett. (2) TALÁLAT-VILLANÁS: a troll saját anyagai egy pillanatra kifehérednek (per-troll uniform).
    (3) SEBZÉS-SZÁMOK: a HP-változásból (bármilyen forrás: nyíl, DoT, reakció, co-op szerver) lebegő számok.
    (4) Előbújás-por a barlangszájnál, (5) lélek-szikrák + pont-felirat halálkor. Mind vizuál-only (SP + co-op). */
+/* KIAD: _rimGore, setTrollFlash, updateDmgNums, placeDmgNums, tickDmgNum, trollCollapseDust, trollSpawnFx, trollDeathFx, updateHpBar, makeMonster, TROLLPREP, prepTroll,
+     TROLL_BLOB_GEO, TROLL_BLOB_MAT, severSkin, disposeMonster
+   ÍRHATÓ: dnOn, USE_TROLLGEN */
 const _rimSharedU={value:0}, _rimT={value:0}, _rimZero={value:0}, _rimGore={value:new THREE.Vector3(0.30,0.010,0.016)}, _rimGlow={value:new THREE.Vector3(1,1,1)};
 function _rimKey(){ return 'troll-rim'; }
 function trollRimCompile(sh){

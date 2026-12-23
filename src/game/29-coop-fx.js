@@ -2,6 +2,7 @@
    A szerver (mp-server) dönt mindenről, ami a trollokkal és a játékosokkal történik. Amit ebből látni vagy hallani kell, azt tikkenként egy listában küldi
    (monster_fx): a COOP_FX mondja meg, melyikből mi lesz a képernyőn. Sebzést, gyógyulást, pontot innen semmi nem ad.
    Ami egy troll testén múlik (fordulás, fegyver-felhúzás, csapás, nyaláb), azt a coopAct játssza le a két jel között. */
+/* KIAD: absorbTell, coopHandleFx, coopAct, coopTumble */
 
 // ELNYELÉS-TELL (rossz elem): befelé-omló gyűrű + felfelé szálló motesok + 'ELNYELTE!' — másképp olvas, mint egy sebző becsapódás
 function absorbTellAt(x, z, el){ const y=GROUND_Y+1.2, col=(TROLL_EL[el]&&TROLL_EL[el].aura)||0x9becff;

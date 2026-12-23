@@ -1,4 +1,6 @@
 /* ===================== Anyagok / segédek ===================== */
+/* KIAD: std, skinMat, skinDark, bellyMat, hairMat, tuskMat, clothMat, woodMat, woodDark, rockMat, mossMat, rockDark, caveMouthMat, stemMat, capMat, glowCapM, eyeMat,
+     arrowWood, featherMat, metalMat, mossMatV, rockMatV, woodDarkV, canopyMat, groundMat, tuskMatV, mesh, jitter, gradTint, radialTint, mottleTint, mergeGeos */
 const std=(o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.9,metalness:0,flatShading:false},o));   // AA-indie: sima árnyalás (az éleket a smoothNormals tartja meg)
 const skinMat=std({color:0x6b9c6e,bumpMap:SKIN_N,bumpScale:0.015});
 const skinDark=std({color:0x3f6250,bumpMap:SKIN_N,bumpScale:0.015});

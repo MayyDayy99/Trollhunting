@@ -3,6 +3,8 @@
    lágy felület, de a valódi élek élesek maradnak), (2) vésett sziklák / lekerekített gerendák / sodort törzsek a
    dobozok-gömbök helyett, (3) festett hatású procedurális anyagok világ-térben (mohás kő, kéreg, deszka, ösvényes talaj),
    (4) levél-kártyás, puha lombkoronák. Minden geometria induláskor épül, a változatok megosztottak (kevés memória). */
+/* KIAD: _h3, vnoise3, fbm3, vkey, smoothNormals, vcolAttr, roundBox, makeRockGeo, GEO_DETAIL, ROCK_GEOS, pickGeo, makeMenhirGeo, taperTube, V3, makeTrunkGeo, makeCanopy,
+     STY_NOISE, applyStylized, envRock, envBark, envWood, envWoodV, leafCardMat, coniferMat, TREE_KIT, CONIFER_GEOS, treeCasters, contactBlob, buildContactBlobs */
 worldSeed(5);   // innentől a 12-camera-collision.js végéig épül a világ (00-core.js)
 function _h3(x,y,z){ const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453; return n-Math.floor(n); }
 function vnoise3(x,y,z){ const xi=Math.floor(x), yi=Math.floor(y), zi=Math.floor(z); let xf=x-xi, yf=y-yi, zf=z-zi;
@@ -64,20 +66,6 @@ function makeRockGeo(seed, detail, cuts){
   return smoothNormals(g,36);
 }
 const GEO_DETAIL=MOBILE_INPUT?1:2;
-/* TROLL HI-RES: a TrollGen a THREE-n keresztül hívja a primitíveket -> az építés idejére részletesebb változatokat
-   cserélünk be (több szegmens, eggyel finomabb ikozaéder, a nagyobb dobozok lekerekített élűek). Mobilon mérsékeltebb. */
-const _G0={ Sphere:THREE.SphereGeometry, Cyl:THREE.CylinderGeometry, Cone:THREE.ConeGeometry, Ico:THREE.IcosahedronGeometry, Tor:THREE.TorusGeometry, Box:THREE.BoxGeometry };
-const _HQ=MOBILE_INPUT?1.2:1.45;
-const _GB={
-  SphereGeometry:function(r,w,h,a,b,c,d){ return new _G0.Sphere(r, Math.min(18,Math.max(10,Math.round((w||8)*_HQ))), Math.min(12,Math.max(7,Math.round((h||6)*_HQ))), a,b,c,d); },
-  CylinderGeometry:function(rt,rb,h,rs,hs,o,ts,tl){ return new _G0.Cyl(rt,rb,h, Math.min(16,Math.max(10,Math.round((rs||8)*_HQ))), Math.max(1,hs||1), o,ts,tl); },
-  ConeGeometry:function(r,h,rs,hs,o,ts,tl){ return new _G0.Cone(r,h, Math.min(16,Math.max(8,Math.round((rs||8)*_HQ))), Math.max(1,hs||1), o,ts,tl); },
-  IcosahedronGeometry:function(r,d){ return new _G0.Ico(r, Math.min(MOBILE_INPUT?1:2,(d||0)+(r>=0.2?1:0))); },   // csak a nagy testrészek kapnak finomabb ikozaédert
-  TorusGeometry:function(r,t,rs,ts,arc){ return new _G0.Tor(r,t, Math.min(8,Math.round((rs||6)*_HQ)), Math.min(24,Math.round((ts||10)*_HQ)), arc); },
-  BoxGeometry:function(w,h,d,a,b,c){ const m=Math.min(w,h,d); return m>0.035 ? roundBox(w,h,d,m*0.32) : new _G0.Box(w,h,d,a,b,c); }
-};
-function withHiResGeo(fn){ const keys=Object.keys(_GB), saved={}; for(const k of keys){ saved[k]=THREE[k]; THREE[k]=_GB[k]; }
-  try{ return fn(); } finally{ for(const k of keys) THREE[k]=saved[k]; } }
 const ROCK_GEOS=[1,2,3,4,5,6].map(i=>makeRockGeo(i*3.7, GEO_DETAIL, 9));
 const pickGeo=(arr)=>arr[(Math.random()*arr.length)|0];
 /* Álló menhir / kőtömb: nyújtott, felfelé keskenyedő vésett hasáb. */

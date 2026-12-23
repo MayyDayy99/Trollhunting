@@ -4,6 +4,10 @@
    `coop` and the coopXxx() helpers are FUNCTION-DECLARATION / var hoisted to the IIFE top,
    so the hook edits in update()/fireArrow()/collision can reference them regardless of the
    fact that this block is textually inserted after frame(). ----------------------------- */
+/* KIAD: coop, coopMyId, coopPeers, coopRemoteById, coopWaveNum, coopV2, coopWaitRoster, coopInWaitRoom, coopRenderWait, coopShowWait, coopHideWait, _coopRoom,
+     coopActive, coopMap, COOP_INTERP_DELAY_MS, coopNow, coopPushSnap, coopSampleBuf, coopHudEl, coopConnected, coopMakePeer, coopRemovePeer, coopKillRemote, coopInterp,
+     coopTick, coopOnShot, coopOnLocalHit, coopShouldSuppressLocalSpawner, coopIsRemote, coopOnReset, coopSetStatus, coopUpdateHudPlayers
+   ÍRHATÓ: coopOver, coopStarted, coopUltAt, coopWaitCountEl, coopHudKey */
 var coop = null;                                  // the connectCoop handle (null offline)
 var coopMyId = null;                              // our server-assigned player id
 var coopDowned = false;                           // FIX: saját elesés egyszeri kapuzása (szerver-auth)

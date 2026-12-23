@@ -1,7 +1,8 @@
 /* ============================================================================
    5) NYÍL A TESTBEN — beleáll és ott is marad, amíg a test el nem tűnik
    ========================================================================== */
-const _v = new T3.Vector3(), _q = new T3.Quaternion(), _m = new T3.Matrix4();
+/* KIAD: stickArrow */
+const _v = new T3.Vector3();
 function stickArrow(troll, worldPos, worldDir, el) {
   const cands = [
     { o: troll.head, y: (2.50 + troll.genome.neckLen) * troll.scale },

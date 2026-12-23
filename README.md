@@ -21,6 +21,7 @@ server.
 | **Right Mouse / F** | Melee swing · **Mouse wheel** cycles the arrow element (one notch or one touchpad swipe = one step) · **Tab** toggles the radar legend |
 | **1–5** | Arrow element: `1` ALAP · `2` TŰZ 🔥 · `3` JÉG 🧊 · `4` MÉREG ☠️ · `5` VILLÁM ⚡ |
 | **R** | VIHAR ultimate (when the meter is full) |
+| **E** | Your wolf: send it at the troll you aim at · help it up · pet it when no troll is near |
 | **Phone / touch** | Touch anywhere on the left side for a floating joystick (push it to the edge to run) · drag the right side **or the LŐ/FIRE button itself** to aim · hold **LŐ** to draw, release to fire · **UGR / KITÉR / ÜT** jump, dash, melee · **VIHAR** fills its ring and pulses when ready · element chips at the bottom · **FULL** fullscreen. Aiming slows slightly over a troll, Android phones vibrate on hits and kills, and the HUD scales to the screen. Landscape is the comfortable way to play; portrait works too. |
 | **Gamepad** | Left stick move · right stick aim · **RT** draw/release · **RB / X** melee · **A** jump · **B** dash · **Y** VIHAR · **LB / D-pad** element · **L3** sprint · **Start** pause. Menus and the shop: **D-pad / left stick** moves the highlight, **A** presses it, **LB / RB** turns the help pages, **Start** continues. The HUD shows controller buttons while you play with one, and the pad rumbles (off with *Camera shake*) |
 | **EN / HU** | Toggle the game language between English and Hungarian (`?lang=en` / `?lang=hu` also works) |
@@ -78,7 +79,7 @@ eased shockwaves, flickering lightning and growing ice shells.
 
 Tests (after `npm install`):
 
-- `npm test` — animation, combat, physics, level-plan, static-world batching, view-culling, input, dynamic-resolution, co-op navigation and co-op server regressions plus the single-file build check.
+- `npm test` — animation, combat, physics, level-plan, troll brain, wolf, static-world batching, view-culling, input, dynamic-resolution, co-op navigation, co-op simulation, client and server regressions, checks on the source itself (no silently swallowed errors, no file using the private names of another one) plus the single-file build check.
 - `npm run build && npm run test:e2e` — a scripted playthrough of the built game in
   headless Edge/Chrome (waves, every element, the Forge, spells, freezes, the
   Troll King, VIHAR, dash, melee). It fails on page errors, on shaders compiled
@@ -109,16 +110,31 @@ the equipped bow and spell readiness. Spells retain absorption, resistances,
 freeze vulnerability and elemental reactions, and their primary areas respect
 solid cover. Visuals and delayed attacks use bounded pools/queues.
 
-Single-player trolls now use stable flanking sides, limited movement prediction
-and cover-aware ranged positioning. The Troll King has three health-based
+**The trolls think as a pack.** They spread out around you and take turns to
+strike, hide behind the big ones and behind cover, jump aside when you aim at
+them for too long, throw rocks at anybody camping on a deck, and after a few
+victims they walk around a trap for the rest of the wave. Their element decides
+how they fight: fire trolls charge and go berserk when half dead, ice trolls
+raise a shield that arrows bounce off, poison trolls sneak behind your back and
+leave a cloud, lightning trolls blink closer, shamans keep their distance and
+heal. The tricks arrive gradually from wave to wave, and some trolls stay dumb
+on purpose.
+
+**A wolf fights at your side.** It walks with you, bites with the element in
+your hand, pins the small trolls down, scares the pack with its howl and is
+hard to kill: when it is knocked down it gets up again, sooner if you help.
+Aim at a troll and press **E** to send it there; when no troll is near, the same
+key pets it. It gains experience and keeps its level for the next game. Trolls
+and wolf work the same way in co-op, where every player has a wolf of their own.
+
+The Troll King has three health-based
 phases, locked-direction charges, marked rockfalls, jumpable slams and later-phase
 area denial. Warnings precede damage; attacks leave recovery windows granting
 50% more direct arrow, spell and melee damage. Boss health is lower than the
 former slam-only version. No new wave limit or ending is introduced.
 
-These combat/progression changes are **single-player only**. The mirrored co-op
-client keeps server-authoritative weapons, upgrades and enemy combat unchanged;
-the new bow shop and Awakening card are hidden there.
+The bow shop, Elemental Awakening and the Troll King are **single-player only**:
+in co-op the server decides about weapons and damage, and those cards are hidden.
 
 ### Single-player
 Play it at **[trollhunting.maydayprod.app](https://trollhunting.maydayprod.app)**, or build it yourself
@@ -170,8 +186,10 @@ limits and their settings are in **[`mp-server/README.md`](mp-server/README.md)*
 > Co-op is **server-authoritative** (waves, monster sim, elemental status,
 > reactions, chains, scoring) and strictly **opt-in** via `?room=CODE`.
 > Every player of a room gets the same forest, and the server's trolls walk
-> around its trees, rocks and walls. **Redeploy the server together with the
-> game**: an older one still works, but its trolls ignore the obstacles.
+> around its trees, rocks and walls. Hits, damage, traps, tar, wolves and the
+> tactics of the trolls are all decided there. **Redeploy the server together
+> with the game** (`npm run update` in `mp-server/`): an older one still works,
+> but without those, and the waiting room says that it is out of date.
 > Single-player behaves identically whether the server is running or not.
 
 ---
@@ -198,16 +216,16 @@ can always confirm you're playing the latest version.
 | `src/game/` | The game, split by area; the files share one scope and run in file-name order ([`src/game/README.md`](src/game/README.md)). |
 | `src/trollgen/` | Procedural troll generator (same one-scope scheme). |
 | `src/styles/` | Stylesheets (HUD, Forge, menus, mobile). |
-| `src/shared/config.js` | Gameplay numbers shared with the co-op server (caves, status effects, troll stats). |
+| `src/shared/` | Rules used by both the game and the co-op server: `config.js` (troll, bow, status and trap numbers), `level.js` (map plan, wave plans), `brain.js` (how trolls think), `pet.js` (the wolf), `push.js` (getting out of walls). |
 | `src/three-setup.js` | three.js r128 + post-processing add-ons (+ `GLTFLoader`) as `window.THREE`. |
 | `src/assets/props/` | AI-generated, game-optimized 3D props (`.glb`, inlined into the build) and how they were made ([README](src/assets/props/README.md)). |
 | `tools/props/` | Offline prop pipeline: `optimize.mjs` (simplify, WebP textures, rune glow map), `render.mjs` (preview), `to-webp.mjs`. Own `package.json`, not part of the game build. |
 | `src/assets/vfx/`, `tools/vfx/` | Blender-made effects (fire burst, smoke puff, poison pool, dust poof, lightning impact): flipbook atlases plus their `.blend` files and headless build/render scripts ([README](tools/vfx/README.md)). |
-| `build/concat-modules.js` | Vite plugin that joins a folder into one module (with source maps). |
+| `build/concat-modules.js`, `module-map.js` | Vite plugin that joins a folder into one module (with source maps); the check that a file only uses what the others give. |
 | `tests/` | Unit tests (game rules, physics, rendering, co-op server), build test, `e2e/` browser playthrough + performance probe. |
 | `ELEMENTAL-SPEC.md` | The elemental deepening design + implementation spec. |
 | `elemental-ingame.js` | Canonical elemental cinematic-FX reference (`makeRichPool`/`EFX`). |
-| `mp-server/server.js`, `nav.js` | Node `ws` co-op server (server-authoritative waves, trolls + elemental sim) and how its trolls get around the map. |
+| `mp-server/*.js` | Node `ws` co-op server, everything decided on the server: `server.js` (connections, rooms, files), `sim.js` (the game loop), `combat.js`, `trolls.js`, `traps.js`, `pets.js`, `nav.js` (how trolls get around the map). |
 | `mp-server/public/` | `net-client.js` (co-op glue), `index.html` lobby; the built game is copied in by `npm run build:mp` / the Docker build. |
 | `mp-server/.env.example` | Template for `mp-server/.env` (`HOST_IP` for LAN invite links; the real `.env` is git-ignored). |
 

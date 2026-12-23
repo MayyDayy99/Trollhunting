@@ -1,6 +1,7 @@
 /* ===================== VÍZ: vízesés, patak, tó =====================
    A pályaterv patakja (LEVEL.riverPts) egyetlen szalag-hálóként: áramló zaj, holdcsillogás, hab a parton és a köveknél. A gázoló trollok és a
    játékos körül gyűrűk futnak szét (WATER.ripple). A víz 5 cm mély, a játékteret nem változtatja; a nedves partot a talaj-shader festi. */
+/* KIAD: WATER */
 const WATER=(function(){
   const V=[], F=[], I=[], SEG=8, U={ uT:{value:0}, uRip:{value:[0,1,2,3,4,5,6,7].map(()=>new THREE.Vector4(0,0,-9,0))}, uMoon:{value:new THREE.Vector3().copy(MOON_DIR).normalize()}, uCol:{value:new THREE.Color(0.024,0.098,0.142)} };
   // szalag: P = [x,y,z, szélesség-irány x,z, fél szélesség, megtett út]; fall: függőleges lepel

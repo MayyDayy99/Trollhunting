@@ -1,4 +1,12 @@
 /* ===================== HUD ===================== */
+/* KIAD: hpfill, hpghost, hpbarEl, dmgpop, scoreN, powwrap, powfill, powlabel, hurtEl, witherEl, toastEl, startScreen, pauseScreen, overScreen, toast, calloutEl, hpnumEl,
+     hpwrapEl, lowhpEl, dashRow, dashFill, bossBarEl, bossFill, bfOver, radarKeyEl, setRing, reflow, hitMarker, callout, showDmgDir, damagePlayerFrom, combo, comboOnKill,
+     comboReset, DASH_SPEED, dashX, dashZ, dashFxK, tryDash, playerMotion, samplePlayerVelocity, bossHazards, _boulderGeo, _thornGeo, _boulderMat, _thornMat,
+     clearBossHazards, updateBossHazards, chooseBossAttack, beginBossAttack, bossTick, updateTurboHud, padMX, padMY, padJump, padSprint, padOn, padDev, setPadOn,
+     pollGamepad, fpsTick, applySettings, renderOverStats, setWaveHud, setTrollHud, elementName, shopUpgradeName, shopUpgradeEff, setLang, pauseInfo, applyI18n, cross,
+     setCross, updateMobileElementButtons
+   ÍRHATÓ: dashT, dashCd, moveInX, moveInZ, overT, slowT, fullT, perfectShot, waveDmgTaken, bossPending, bossRef, stormK, legendT, fovTarget, camRoll, landDip,
+     lastShotCd, _waveShown */
 const hpfill=document.getElementById('hpfill'), hpghost=document.getElementById('hpghost'), hpbarEl=document.getElementById('hpbar'), dmgpop=document.getElementById('dmgpop'), waveN=document.querySelector('#wave .n'),
   waveLeft=document.querySelector('#wave .left'), scoreN=document.querySelector('#score .n'),
   powwrap=document.getElementById('powwrap'), powfill=document.getElementById('powfill'), powlabel=document.getElementById('powlabel'),

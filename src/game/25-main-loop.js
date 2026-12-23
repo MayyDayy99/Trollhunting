@@ -1,4 +1,6 @@
 /* ===================== Fő ciklus ===================== */
+/* KIAD: clock, update, segDist, pick, easeOutCubic, easeOutBack, easeInOut
+   ÍRHATÓ: prevT */
 const clock=new THREE.Clock(); let prevT=0;
 const fwd=new THREE.Vector3(), right=new THREE.Vector3(), tmp=new THREE.Vector3();
 

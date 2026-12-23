@@ -3,6 +3,8 @@
    TAC_CHAIN_WIN mp-en belül MÁS elemmel váltod ki, ELEMI LÁNC épül (×1.25 / ×1.5 / ×2) + pontbónusz.
    Az elitek és a Troll Király ELEMI PÁNCÉLT kapnak (0.3× sebzés), amit csak a jelzett reakció tör át.
    Minden hullám (3.-tól) kap egy opcionális ÓMEN-feladatot. A co-op szerver a saját, régi számaival fut. */
+/* KIAD: CHAIN, CATA, OMEN, waveBaseHp, tacticReaction, giveArmor, breakArmor, startOmen, cataAdd, cataReady, resetTactics, ICEWALL, MARKS, castCataclysm, reactFx, GHOST,
+     castBaseSpell, updateTactics */
 I18N.hu.tac={ chain:'LÁNC ×{n}', armor:'ELEMI PÁNCÉL — törd át: {r} ({p})', armorBroken:'PÁNCÉL ÁTTÖRVE! +{n}',
   omen:'ÓMEN · {n}× {r} · {k}/{n} → +{p}', omenDone:'ÓMEN TELJESÍTVE! +{p}',
   cata:'KATAKLIZMA {n}%', cataReady:'KATAKLIZMA KÉSZ — TELJES HÚZÁS', cataCast:{fire:'TŰZLAVINA!',ice:'GLECCSER!',poison:'DÖGVÉSZ!',lightning:'ÉGSZAKADÁS!'},

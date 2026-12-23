@@ -10,6 +10,7 @@
      fog:false -> mindkét passban ugyanaz a shader-változat.
    - PROPS_READY: a bemelegítés (27-frame-warmup.js) megvárja az összes betöltését, így a shaderek is a
      töltőképernyő alatt fordulnak le, nem az első rápillantáskor. */
+/* KIAD: TROLL_IDOL, PROPS_READY */
 const TROLL_IDOL = { x:-6.5, z:-39.5, h:3.2, r:1.25 };   // r: ütköző sugara (a talapzat ~1.4)
 const OLD_WELL   = { x:11.55, z:7.90, h:2.9 };            // a régi kút helye (07-landmarks.js); ütköző: 12-camera-collision.js
 const ALTAR      = { d:8.4, h:0.30 };                     // a középső emelvény átmérője és legnagyobb magassága (rálépni: alacsony marad)

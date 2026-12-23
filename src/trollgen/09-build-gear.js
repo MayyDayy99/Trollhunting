@@ -1,5 +1,6 @@
 /* ------------------------------------------------------------- RUHA --------
    Minden a test valódi felületére fekszik (X.surf), ezért öv, szíj, bunda nem lebeg és nem metsz bele. */
+/* KIAD: addWear, addGear, addCrest, addGrowths, addWeapon, addWounds, makeStubArrow, addElementLayer, addTier, buildCloak */
 function ringPts(X, y, n, off, tilt) { const p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.28319, q = X.surf(y + (tilt || 0) * Math.cos(a), a, .95), r = Math.hypot(q[0], q[2]) || 1; p.push([q[0] * (1 + off / r), q[1], q[2] * (1 + off / r)]); } return p; }
 function addWear(rig, X) {
   const G = X.G, K = X.K, R = X.R, y0 = 1.075, lea = X.lea, d = X.dye, n = 28, base = ringPts(X, y0, n, .0, .03);

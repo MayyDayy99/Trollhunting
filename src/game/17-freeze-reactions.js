@@ -1,6 +1,8 @@
 /* ===== TELJES FAGY v2 — több-részes jégtömb: héj + perem + mag + jégcsapok/kristálytüskék =====
    m.iceShell = EGY Group (a handle-szerződés marad). Anyagok MEGOSZTOTTAK (ICE_MATS, sose dispose-oljuk,
    a warmup lefordítja) -> nincs shader-recompile; a geometria per-fagy épül (olcsó, merge-elt), removeIceShell dobja. */
+/* KIAD: buildIceShell, removeIceShell, freezeEncase, spawnZone, clearZones, igniteTree, spawnGasCloud, freezeFull, shatterShell, splashR, elementalSplashAt,
+     elementMechanic, updateElemFx */
 const ICE_MATS={
   shellEncase: new THREE.MeshStandardMaterial({color:0x6fb8e6, emissive:0x2f9fe0, emissiveIntensity:0.20,
       transparent:true, opacity:0.55, flatShading:false, roughness:0.22, metalness:0, depthWrite:false}),

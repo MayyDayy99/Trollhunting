@@ -9,6 +9,7 @@
    - Bloom-passban csak a megadott sávok adnak fényt (BLOOM_PASS_U); ha egyik sem izzik (por), a háló a bloom-passból kimarad.
    - frustumCulled=false, az inaktív példányok a vágótéren kívülre kerülnek; üresjáratban a háló rejtve (0 rajzolás).
    - A tükrözés a textúra-koordinátán történik (a pozíció tükrözése megfordítaná a körüljárást -> hátlap-eldobás, láthatatlan lap). */
+/* KIAD: loadDataAtlas, flipbookGround, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, POISONCLOUD, POISONSKULL */
 // Közös betöltő a Blenderben renderelt ADAT-atlaszokhoz (flipbookok, füstpamacs): lineáris textúra + "kész" ígéret.
 // A bemelegítés (27-frame-warmup.js) ezekre az ígéretekre vár, hogy a textúrák a töltőképernyő alatt feltöltődjenek.
 function loadDataAtlas(url){
