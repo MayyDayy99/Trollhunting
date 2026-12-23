@@ -1,5 +1,5 @@
 /* ========================= 1) CINEMATIC FX-RÉTEG ========================= */
-/* KIAD: RP, SMOKE_ATLAS, SMK, VFX, EFX, arrowLight
+/* KIAD: makeRichPool, RP, SMOKE_ATLAS, SMK, VFX, EFX, arrowLight
    ÍRHATÓ: arrowLightT */
 /* ===================== ELEM-CINEMA — gazdag additív FX-réteg =====================
    A demó-kártyák szépségét hozza a játékba: per-részecske MÉRET + elhalványulás
@@ -257,25 +257,25 @@ const VFX=(function(){
   /* --- 4) LÁNG: zaj-erodált, felfelé áramló lángtest — kitörés (flame) VAGY gazdához kötött, életben tartott láng (hold) --- */
   const VS_FLAME='uniform float uTime,uSeed; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vec3 p=position; float h=uv.y; p.x+=sin(uTime*6.3+h*5.0+uSeed)*0.10*h; p.z+=cos(uTime*5.1+h*4.0+uSeed*1.7)*0.10*h;'+
     ' vec4 mv=modelViewMatrix*vec4(p,1.0); vN=normalMatrix*normal; vV=-mv.xyz; gl_Position=projectionMatrix*mv; }';
-  const FS_FLAME='uniform sampler2D uNoise; uniform float uTime,uSeed,uAlpha,uBurn,uBloom; uniform vec3 uCore,uMid,uEdge; varying vec2 vUv; varying vec3 vN; varying vec3 vV;'+
+  const FS_FLAME='uniform sampler2D uNoise; uniform float uTime,uSeed,uAlpha,uBurn,uBloom,uFar; uniform vec3 uCore,uMid,uEdge; varying vec2 vUv; varying vec3 vN; varying vec3 vV;'+
     'void main(){ float n=texture2D(uNoise,vec2(vUv.x*2.0+uSeed,vUv.y*0.5-uTime*1.1)).r*0.6+texture2D(uNoise,vec2(vUv.x*5.0-uSeed,vUv.y*1.2-uTime*2.0)).r*0.4;'+
     ' float f=n*1.25+(1.0-vUv.y)*0.95-0.80-vUv.y*0.30-uBurn*1.7; float face=abs(dot(normalize(vN),normalize(vV)));'+   // face: a henger-sziluett pereme lágyan elhal -> térfogat-hatás, nem "kúp-héj"
     ' float a=smoothstep(0.0,0.32,f)*smoothstep(0.0,0.08,vUv.y)*smoothstep(0.02,0.55,face)*(0.5+0.5*(1.0-vUv.y)); float heat=clamp(f*0.9,0.0,1.0);'+
-    ' vec3 c=mix(uEdge,uMid,smoothstep(0.0,0.36,heat)); c=mix(c,uCore,smoothstep(0.52,0.95,heat)); c*=0.9+0.7*heat; float al=a*uAlpha*smoothstep(1.5,9.0,length(vV)); gl_FragColor=vec4(c*(1.0-0.5*uBloom)*al,al*0.85);'+TONE+'}';
+    ' vec3 c=mix(uEdge,uMid,smoothstep(0.0,0.36,heat)); c=mix(c,uCore,smoothstep(0.52,0.95,heat)); c*=0.9+0.7*heat; float al=a*uAlpha*mix(1.0,smoothstep(1.5,9.0,length(vV)),uFar); gl_FragColor=vec4(c*(1.0-0.5*uBloom)*al,al*0.85);'+TONE+'}';
   const FL_N=40, flames=[]; let flI=0;
   { const geo=new THREE.CylinderGeometry(0.5,1,1,18,5,true); geo.translate(0,0.5,0);
-    for(let i=0;i<FL_N;i++){ const mat=shader(VS_FLAME,FS_FLAME,{uNoise:{value:NOISE},uTime:U_TIME,uSeed:{value:Math.random()*9},uAlpha:{value:1},uBurn:{value:0},uBloom:BLOOM_PASS_U,uCore:{value:new THREE.Color()},uMid:{value:new THREE.Color()},uEdge:{value:new THREE.Color()}},HYB);
-      const m=pooled(new THREE.Mesh(geo,mat),5); enableBloom(m); flames.push({m,u:mat.uniforms,st:0,age:0,max:1,r:1,h:1,a:1,keep:0,die:0,owner:null}); } }
+    for(let i=0;i<FL_N;i++){ const mat=shader(VS_FLAME,FS_FLAME,{uNoise:{value:NOISE},uTime:U_TIME,uSeed:{value:Math.random()*9},uAlpha:{value:1},uBurn:{value:0},uFar:{value:1},uBloom:BLOOM_PASS_U,uCore:{value:new THREE.Color()},uMid:{value:new THREE.Color()},uEdge:{value:new THREE.Color()}},HYB);   // uFar: a közeli láng elhalványul, hogy ne takarja a képet (kivéve, ami a kézben ég)
+      const m=pooled(new THREE.Mesh(geo,mat),5); enableBloom(m); flames.push({m,u:mat.uniforms,near:false,st:0,age:0,max:1,r:1,h:1,a:1,keep:0,die:0,owner:null}); } }
   function freeFlame(){ for(let i=0;i<FL_N;i++){ const f=flames[(flI+i)%FL_N]; if(f.st===0){ flI=(flI+i+1)%FL_N; return f; } }
     const f=flames[flI]; flI=(flI+1)%FL_N; if(f.owner){ if(f.owner._vfl===f) f.owner._vfl=null; f.owner=null; } return f; }
-  function flame(x,y,z,r,h,dur,pal,alpha){ const f=freeFlame(); f.st=1; f.age=0; f.max=dur; f.r=r; f.h=h; f.a=alpha==null?1:alpha; f.owner=null;
+  function flame(x,y,z,r,h,dur,pal,alpha){ const f=freeFlame(); f.st=1; f.age=0; f.max=dur; f.r=r; f.h=h; f.a=alpha==null?1:alpha; f.owner=null; f.near=false; f.u.uFar.value=1;
     setPal(f.u,pal||PAL.fire); f.u.uSeed.value=Math.random()*9; f.u.uBurn.value=0; f.u.uAlpha.value=f.a; f.m.position.set(x,y,z); f.m.scale.set(r*0.6,0.01,r*0.6); f.m.visible=true; }
-  function hold(owner,x,y,z,r,h,pal,alpha){ let f=owner._vfl;
+  function hold(owner,x,y,z,r,h,pal,alpha,near){ let f=owner._vfl;   // near: a játékos kezében ég (közelről is látszik, és csak a közvetlen környezetét világítja meg)
     if(!f || f.owner!==owner || f.st===0){ f=freeFlame(); f.owner=owner; owner._vfl=f; f.st=2; f.age=0; setPal(f.u,pal||PAL.fire); f.u.uSeed.value=Math.random()*9; f.u.uAlpha.value=0; f.m.visible=true; }
     else if(f.st===3) f.st=2;
-    f.keep=0.25; f.r=r; f.h=h; f.a=alpha==null?1:alpha; f.m.position.set(x,y,z); }
+    f.keep=0.25; f.r=r; f.h=h; f.a=alpha==null?1:alpha; f.near=!!near; f.u.uFar.value=near?0:1; f.m.position.set(x,y,z); }
   function updFlames(dt,run){ for(const f of flames){ if(f.st===0) continue; f.age+=dt;
-      { const q=f.m.position, u=f.u, a=u.uAlpha.value*(1-u.uBurn.value*0.8); if(a>0.05){ const fl=0.85+0.15*Math.sin(U_TIME.value*19+u.uSeed.value*7); C.copy(u.uMid.value).convertLinearToSRGB(); LIT.frame(q.x,q.y+f.h*0.45,q.z,C.getHex(),a*fl*(0.9+f.r*0.9),3.5+f.r*2.2+f.h); if(f.h>1.2) FXD.heat(q.x,q.y+f.h*0.75,q.z,f.r*1.1+0.3,a*0.8); } }
+      { const q=f.m.position, u=f.u, a=u.uAlpha.value*(1-u.uBurn.value*0.8); if(a>0.05){ const fl=0.85+0.15*Math.sin(U_TIME.value*19+u.uSeed.value*7); C.copy(u.uMid.value).convertLinearToSRGB(); LIT.frame(q.x,q.y+f.h*0.45,q.z,C.getHex(),a*fl*(f.near?0.7:0.9+f.r*0.9),f.near?1.3:3.5+f.r*2.2+f.h); if(f.h>1.2) FXD.heat(q.x,q.y+f.h*0.75,q.z,f.r*1.1+0.3,a*0.8); } }
       if(f.st===1){ const k=f.age/f.max; if(k>=1){ f.st=0; f.m.visible=false; continue; }
         const rise=easeOutBack(Math.min(1,f.age/0.14)), w=f.r*(0.62+0.38*Math.min(1,rise)); f.m.scale.set(w,f.h*rise,w); f.u.uBurn.value=k<0.5?0:Math.pow((k-0.5)/0.5,1.6); }
       else if(f.st===2){ const g=Math.min(1,f.age/0.3); f.m.scale.set(f.r,f.h*(0.35+0.65*g),f.r); f.u.uBurn.value=0.25*(1-g); f.u.uAlpha.value=f.a*g; if(run){ f.keep-=dt; if(f.keep<=0){ f.st=3; f.die=0; } } }

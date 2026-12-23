@@ -294,8 +294,9 @@ Egy szerkesztett `.blend`-ből is lehet exportálni: `blender -b tools/vfx/ice_s
 Stilizált, kissé zömök bal kéz rövid alkarcsonkkal: az alkar a csuklótól 0,22 m-re nyúlik hátra, bőr karvédőben.
 A csukló és a középső ujj hegye között 0,19 m van. A nyugalmi póz Blenderben: csukló az origóban, ujjak +Y, tenyér +X
 (a képernyő közepe felé), hüvelykujj felül (+Z), alkar −Y. A glTF-ben (three.js): ujjak −Z, tenyér +X, hüvelykujj +Y,
-alkar +Z. A játék kétszer használja: a kamerán a játékos saját kezeként (a kép bal alsó sarkában), és ×7-es méretben,
-áttetsző, izzó „szellemkézként” a célpontnál, ugyanazzal a mozdulattal.
+alkar +Z. A játék tükrözve, jobb kézként használja (az íj a bal kézben van): a kamerán a játékos szabad kezeként, a kép jobb alsó
+részén, és ×7-es méretben, áttetsző, izzó „szellemkézként” a célpontnál, ugyanazzal a mozdulattal. Elemváltáskor a játék
+ugyanezt a csontvázat állítja be számolt tartásokba (`src/game/18-rune-hand.js`), külön animáció nélkül.
 
 - **Háló:** a `Hand` 2340 háromszög. Kis poligonszámú box-modelling ketrecből készül: 12 csúcsú alkar- és tenyérgyűrűk,
   6 oldalú ujjak, a hüvelykujj pedig a tenyér felső oldalán lévő lyukból nő ki. A ketrecet egyszer felosztja

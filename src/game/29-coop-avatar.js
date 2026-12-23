@@ -1,5 +1,5 @@
 /* ===================== CO-OP TÁRS: íjász-figura =====================
-   Oldalt álló íjász-tartás: a jobb kéz előre nyújtva FOGJA az íjat, a bal a HÚRON van — ugyanaz a kiosztás és ugyanazok a színek, mint a saját
+   Oldalt álló íjász-tartás: a bal kéz előre nyújtva FOGJA az íjat, a jobb a HÚRON van — ugyanaz a kiosztás és ugyanazok a színek, mint a saját
    nézetben (13-hands.js). Mindkét kar kétcsontos: a kéz mindig a célponton (markolat / nock-pont) marad, a könyök magától hajlik.
    A test, a lábak és a kar-szakaszok egy-egy összevont, vertex-színezett háló (társanként ~14 rajzhívás). Talppont y=0, arccal +z felé.
    Annyira húzza az íjat, amennyire a társ (a.k, a szervertől), a nyíl hegye az ő elemének színében izzik; lövéskor elengedi, a kéz továbblendül, majd új nyilat tesz fel.
@@ -10,11 +10,11 @@ const AVATAR=(function(){
   const CLOTH=[0.060,0.105,0.064], DARK=[0.034,0.060,0.038], LEATHER=C(0x5a3420), GOLD=C(0xb98a4a), SKIN=C(0xd9a98c), BOOT=C(0x2e2018), WOOD=C(0x8a5a2b);
   const tint=(g,c,lo)=>{ g.computeBoundingBox(); const a=g.boundingBox.min.y, h=g.boundingBox.max.y-a||1; return vcolAttr(g,(x,y)=>{ const k=(lo==null?0.72:lo)+(1-(lo==null?0.72:lo))*(y-a)/h; return [c[0]*k,c[1]*k,c[2]*k]; }); };
   const lathe=(pts,seg)=>new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),seg||14);
-  const L1=0.30, L2=0.34, YAW=0.87;   // felkar, alkar (a tenyér közepéig), törzs-elfordulás
+  const L1=0.30, L2=0.34, YAW=-0.87;   // felkar, alkar (a tenyér közepéig), törzs-elfordulás
   const torso=mergeGeos([
     {geo:tint(lathe([[0.02,0.80],[0.235,0.80],[0.215,0.96],[0.175,1.06],[0.185,1.20],[0.205,1.36],[0.185,1.48],[0.10,1.56],[0.02,1.57]]),CLOTH,0.6)},   // tunika szoknyarésszel
     {geo:tint(lathe([[0.18,1.00],[0.196,1.02],[0.196,1.07],[0.18,1.09]]),LEATHER)}, {geo:tint(roundBox(0.07,0.06,0.03,0.01),GOLD), y:1.045, z:0.19},   // öv + csat
-    {geo:tint(new THREE.CylinderGeometry(0.052,0.062,0.46,9),LEATHER), x:0.10, y:1.34, z:-0.21, rz:0.32},   // háti tegez
+    {geo:tint(new THREE.CylinderGeometry(0.052,0.062,0.46,9),LEATHER), x:-0.10, y:1.34, z:-0.21, rz:-0.32},   // háti tegez a jobb váll fölött
     {geo:tint(new THREE.SphereGeometry(0.075,9,7),CLOTH), x:-0.20, y:1.49, sy:0.9}, {geo:tint(new THREE.SphereGeometry(0.075,9,7),CLOTH), x:0.20, y:1.49, sy:0.9}]);   // vállak
   const head=mergeGeos([
     {geo:tint(new THREE.SphereGeometry(0.150,14,11),SKIN,0.85), y:1.76, z:0.030}, {geo:tint(new THREE.ConeGeometry(0.026,0.07,6),SKIN), y:1.745, z:0.185, rx:Math.PI/2},   // arc + orr
@@ -28,7 +28,7 @@ const AVATAR=(function(){
   const bowG=mergeGeos([{geo:tint(taperTube([V3(0,-0.80,-0.30),V3(0,-0.70,-0.21),V3(0,-0.40,-0.055),V3(0,0,0),V3(0,0.40,-0.055),V3(0,0.70,-0.21),V3(0,0.80,-0.30)],t=>0.013+0.016*Math.sin(t*Math.PI),30,8),WOOD,0.85)},
     {geo:tint(new THREE.CylinderGeometry(0.036,0.036,0.17,9),BOOT)}, {geo:tint(new THREE.SphereGeometry(0.024,7,6),GOLD), y:-0.80, z:-0.30}, {geo:tint(new THREE.SphereGeometry(0.024,7,6),GOLD), y:0.80, z:-0.30}]);
   const strG=new THREE.CylinderGeometry(0.006,0.006,1,5); tint(strG,C(0xe6e0d0),1); strG.deleteAttribute('uv'); const shaftG=mergeGeos([{geo:arrowBodyGeo(0.82,0.011,0.045)},{geo:tint(new THREE.ConeGeometry(0.030,0.10,6),C(0xbfc6d2)), z:-0.45, rx:-Math.PI/2}]);
-  const SHR=V3(-0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), SHL=V3(0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), GRIP=V3(-0.055,1.575,0.715), DOWN=V3(0,-1,0), UP=V3(0,1,0), HINT_R=V3(-0.5,-1,0), HINT_L=V3(0.55,0.10,-1), DOWN_L=V3(0.52,1.06,0.02), DOWN_R=V3(-0.55,1.02,0.10);
+  const SHR=V3(-0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), SHL=V3(0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), GRIP=V3(0.055,1.575,0.715), DOWN=V3(0,-1,0), UP=V3(0,1,0), HINT_L=V3(0.5,-1,0), HINT_R=V3(-0.55,0.10,-1), DOWN_R=V3(-0.52,1.06,0.02), DOWN_L=V3(0.55,1.02,0.10);
   const _d=V3(0,0,0), _e=V3(0,0,0), _h=V3(0,0,0), _k=V3(0,0,0), _n=V3(0,0,0), _t=V3(0,0,0), AXIS=1.50, NECK=1.57;
   const clampK=v=>v<0?0:(v>1?1:v), ease=v=>v*v*(3-2*v);
   function limb(up, lo, S, T, hint){ _d.subVectors(T,S); const len=Math.min(_d.length(),L1+L2-0.004); _d.normalize(); const c=(L1*L1+len*len-L2*L2)/(2*L1*len), s=Math.sqrt(Math.max(0,1-c*c));   // kétcsontos kar: könyök a `hint` oldalán
@@ -39,7 +39,7 @@ const AVATAR=(function(){
     const M=(geo,parent,m)=>{ const o=new THREE.Mesh(geo,m||mat); o.castShadow=true; o.receiveShadow=true; parent.add(o); return o; };
     M(torso,body); const hd=M(head,g), legs=[-1,1].map(s=>{ const l=M(leg,body); l.position.set(s*0.115,0.88,0); return l; });
     const col=M(new THREE.TorusGeometry(0.185,0.020,6,18),g,trim); col.position.set(0,1.53,0); col.rotation.x=Math.PI/2;   // a játékos színe a galléron
-    for(let i=0;i<3;i++){ const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:colHex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending})); fl.scale.setScalar(0.12); fl.position.set(0.03+(i-1)*0.045,1.62,-0.215); body.add(fl); }   // izzó tollak a tegezben
+    for(let i=0;i<3;i++){ const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:colHex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending})); fl.scale.setScalar(0.12); fl.position.set(-0.03+(i-1)*0.045,1.62,-0.215); body.add(fl); }   // izzó tollak a tegezben
     const uR=M(upper,g), fR=M(fore,g), uL=M(upper,g), fL=M(fore,g), bow=M(bowG,g), s1=M(strG,g), s2=M(strG,g), arrow=M(shaftG,g); bow.position.copy(GRIP); s1.castShadow=s2.castShadow=false;
     const tip=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})); tip.scale.setScalar(0.34); tip.position.z=-0.45; tip.visible=false; arrow.add(tip);
     const av={ g, body, legs, hd, uR, fR, uL, fL, bow, s1, s2, arrow, tip, k:0, kk:0, el:'base', shot:9, ph:0, amp:0, pitch:0, aim:0, dead:false, down:0, lift:0, t:Math.random()*9 }; g.rotation.order='YXZ'; pose(av,0,0,0); return av;
@@ -55,13 +55,14 @@ const AVATAR=(function(){
     { const n=-a.aim*0.6*(1-fl)+0.16*fl; a.hd.rotation.x=n; a.hd.position.set(0,bob+br*0.4+NECK*(1-Math.cos(n)),-NECK*Math.sin(n)); }   // a fej a nyaknál billen
     const pull=s<0.05?lerp(hold,1,s/0.05):s<0.55?Math.sin(s*70)*0.05*Math.exp(-s*14):hold*ease(clampK((s-0.55)/0.35)), Z0=GRIP.z-0.30;   // készenlét (hold) -> teljes húzás -> a húr visszacsap -> új nyíl
     { const on=a.el!=='base'&&!!EL[a.el]; a.tip.visible=on; if(on){ a.tip.material.color.setHex(EL[a.el].glow); a.tip.material.opacity=0.35+0.5*a.kk; } }
-    _n.set(GRIP.x,GRIP.y+br,Z0-0.34*pull); a.arrow.visible=s<0.05 || s>0.50; tilt(a.arrow.position.set(GRIP.x+0.035,_n.y+0.004,_n.z+0.41)); a.arrow.rotation.set(-a.aim,Math.PI,0);
-    _k.copy(_n); if(s>=0.05 && s<0.55){ const o=ease(clampK((s-0.05)/0.12))*(1-ease(clampK((s-0.28)/0.27))), b=1-ease(clampK((s-0.28)/0.27)); _k.set(GRIP.x+0.16*o,GRIP.y+br+0.02*o,lerp(Z0,Z0-0.34,b)-0.13*o); }   // elengedés után a kéz a fül mögé lendül, aztán vissza a húrra
+    _n.set(GRIP.x,GRIP.y+br,Z0-0.34*pull); a.arrow.visible=s<0.05 || s>0.50; tilt(a.arrow.position.set(GRIP.x+0.035,_n.y+0.004,_n.z+0.41));   // a nyíl az íj külső (bal) oldalán
+    a.arrow.rotation.set(-a.aim,Math.PI,0);
+    _k.copy(_n); if(s>=0.05 && s<0.55){ const o=ease(clampK((s-0.05)/0.12))*(1-ease(clampK((s-0.28)/0.27))), b=1-ease(clampK((s-0.28)/0.27)); _k.set(GRIP.x-0.16*o,GRIP.y+br+0.02*o,lerp(Z0,Z0-0.34,b)-0.13*o); }   // elengedés után a kéz a fül mögé lendül, aztán vissza a húrra
     tilt(_k); tilt(_n); tilt(a.bow.position.set(GRIP.x,GRIP.y+br,GRIP.z)); a.bow.rotation.set((s>0.05?-0.10*Math.exp(-(s-0.05)*9):0)-a.aim,0,0);
-    if(fl>0){ const q=Math.min(1,fl*1.8); a.arrow.visible=false; _k.lerp(DOWN_L,q); a.bow.position.lerp(DOWN_R,q); a.bow.rotation.set(a.bow.rotation.x*(1-q)+0.12*q,-1.35*q,0.25*q);
-      const w=Math.sin(q*3.14); [[-0.12,0.40],[0.24,0.16]].forEach(([d,u],i)=>{ const r=a.legs[i].rotation; r.x-=0.76*d*q+0.65*u*w; r.z+=0.65*d*q-0.76*u*w; }); }   // d: terpesz a föld síkjában, u: a láb fellendül zuhanás közben (a törzs YAW-val elfordítva áll, ezért két tengely)
+    if(fl>0){ const q=Math.min(1,fl*1.8); a.arrow.visible=false; _k.lerp(DOWN_R,q); a.bow.position.lerp(DOWN_L,q); a.bow.rotation.set(a.bow.rotation.x*(1-q)+0.12*q,1.35*q,-0.25*q);
+      const w=Math.sin(q*3.14); [[0.24,0.16],[-0.12,0.40]].forEach(([d,u],i)=>{ const r=a.legs[i].rotation; r.x-=0.76*d*q+0.65*u*w; r.z-=0.65*d*q-0.76*u*w; }); }   // d: terpesz a föld síkjában, u: a láb fellendül zuhanás közben (a törzs YAW-val elfordítva áll, ezért két tengely)
     [[a.s1,0.80],[a.s2,-0.80]].forEach(([m,y])=>{ if(fl>0){ _t.set(0,y,-0.30).applyEuler(a.bow.rotation).add(a.bow.position); _n.set(0,0,-0.30).applyEuler(a.bow.rotation).add(a.bow.position); } else tilt(_t.set(GRIP.x,GRIP.y+br+y,Z0)); _d.subVectors(_n,_t); const l=_d.length(); m.position.copy(_t).addScaledVector(_d,0.5); m.scale.y=l; m.quaternion.setFromUnitVectors(UP,_d.normalize()); });
-    limb(a.uL,a.fL,SHL,_k,HINT_L); limb(a.uR,a.fR,SHR,_t.copy(a.bow.position),HINT_R);
+    limb(a.uR,a.fR,SHR,_k,HINT_R); limb(a.uL,a.fL,SHL,_t.copy(a.bow.position),HINT_L);
     a.uL.position.y+=bob; a.fL.position.y+=bob*0.5; a.uR.position.y+=bob; a.fR.position.y+=bob*0.5;
   }
   function dispose(a){ a.g.traverse(o=>{ if(o.isSprite) o.material.dispose(); else if(o.isMesh && o.material!==mat){ o.geometry.dispose(); o.material.dispose(); } }); }   // a közös hálók megmaradnak

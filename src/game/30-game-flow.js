@@ -1,8 +1,8 @@
 /* ===================== Állapot-vezérlés ===================== */
 /* KIAD: beginPlay, pauseGame, overText, gameOver, fmtPts, renderShop, openShop, resetGame */
-function cancelDraw(){ drawing=false; charge=0; prevCharge=0; bowKick=0; bowKickRot=0; relTwang=0; shotCd=0; meleeCd=0; lmbHeld=false; powwrap.classList.remove('on','reload','ready'); if(powlabel) powlabel.textContent=''; powfill.style.width='0%'; powfill.style.background=''; nockArrow.visible=false; drawT=0; drawNockIn=1; nock.position.set(0.008,0.060,Z_TIP);
+function cancelDraw(){ drawing=false; charge=0; prevCharge=0; bowKick=0; bowKickRot=0; relTwang=0; shotCd=0; meleeCd=0; lmbHeld=false; powwrap.classList.remove('on','reload','ready'); if(powlabel) powlabel.textContent=''; powfill.style.width='0%'; powfill.style.background=''; nockArrow.visible=false; drawT=0; drawNockIn=1; nock.position.copy(NOCK);
   // megszakított reload (halál/szünet) helyreállítása: nyíl nyugalmi pózba + jelzők nullára
-  raspFired=swingFired=tapFired=seatFired=false; seatArrow(Z_TIP); BOWHANDS.reset(); nockArrow.scale.setScalar(1); if(nockArrow._glow) nockArrow._glow.material.opacity=0; }
+  raspFired=swingFired=tapFired=seatFired=false; seatArrow(Z_TIP); BOWHANDS.reset(); RUNEHAND.reset(); nockArrow.scale.setScalar(1); if(nockArrow._glow) nockArrow._glow.material.opacity=0; }
 function resetGame(){
   stepPhase=0; stepWeight=0; bowLag.yaw=bowLag.pitch=bowLag.x=bowLag.y=bowLag.sprint=bowLag.air=bowLag.swap=0; sprintNow=false;
   equippedBow='starter'; ownedBows.clear(); ownedBows.add('starter'); if(!coop) dressBow('starter');
@@ -146,6 +146,6 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ BENCH, ERRS, RCULL, SHARED, WO
   SHOTS, shotR, sweepSolids, SWEEP, sightBlocked, slidePlayer, movePlayerY, ceilingAt, keys, groundAt, resolveMove, clampToBoundary, pushMob, fireArrow, ebombs, wbolts, abolts, beamTube, coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
   setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
   get bloomOn(){return bloomOn}, get dynScale(){return dynScale}, set dynScale(v){ dynScale=v; syncRenderSize(); }, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
-  ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS, LEVEL, TPROPS, LTAC, TAC_T, WITS,
+  ICEWALL, GHOST, GHAND, GRAVHAND, RUNEHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS, LEVEL, TPROPS, LTAC, TAC_T, WITS,
   get wave(){return wave}, get score(){return score}, get worldBatch(){return worldBatchInfo} };
 

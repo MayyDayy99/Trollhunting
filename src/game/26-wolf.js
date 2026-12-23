@@ -152,7 +152,7 @@ const WOLF=(function(){
       case 'call': callBack(); break;
       default: return false; } buzz(12); return true; }
 
-  /* ---- simogatás: lehajolsz, a kép lágyan felé fordul (amíg te nem mozdítod), és a bal kezed a fejét simogatja ---- */
+  /* ---- simogatás: lehajolsz, a kép lágyan felé fordul (amíg te nem mozdítod), és a jobb kezed a fejét simogatja ---- */
   let kneel=0, turnT=0, free=false, ly=0, lp=0; const hand=new THREE.Vector3(), PAT=BOWHANDS.PAT;
   function pamper(dt){ const L=pet.mode==='love', C=pet.mode==='come', on=(L||C) && player.alive && player.feet-GROUND_Y<1.2, to=!L?0:pet.lying?0.55:0.10; kneel+=(on?to-kneel:-kneel)*(1-Math.exp(-dt*(on?5:8))); if(kneel<0.003) kneel=0; player.pos.y-=kneel;
     if(!on){ PAT.at=null; free=false; return; }
@@ -183,7 +183,7 @@ const WOLF=(function(){
     chip(T('on'),S.on,()=>{ S.on=!S.on; was='?'; }); for(const k in COATLV){ const nm=T('coats')[k], lock=lv<COATLV[k]; chip(lock?tr('pet.locked',{coat:nm,n:COATLV[k]}):nm,S.coat===k,()=>{ S.coat=k; A.W.coat(k); A.shake=0.6; },lock); } }
 
   /* ---- a játék menete ---- */
-  function reset(){ const y=player.yaw, fx=-Math.sin(y), fz=-Math.cos(y), a=Math.atan2(fz,fx)-N.side, R=N.heel-0.3; pet.place(player.pos.x+Math.cos(a)*R,player.pos.z+Math.sin(a)*R,Math.atan2(fx,fz)); V.snap=true; near=99; SELF.gladT=6; kneel=0; HEARTS.l.length=0; later.length=0; hintT=9; WITS.FOES.length=0; PAT.at=null; scale=sizeOf(pet.lv); }
+  function reset(){ const y=player.yaw, fx=-Math.sin(y), fz=-Math.cos(y), a=Math.atan2(fz,fx)+N.side, R=N.heel-0.3; pet.place(player.pos.x+Math.cos(a)*R,player.pos.z+Math.sin(a)*R,Math.atan2(fx,fz)); V.snap=true; near=99; SELF.gladT=6; kneel=0; HEARTS.l.length=0; later.length=0; hintT=9; WITS.FOES.length=0; PAT.at=null; scale=sizeOf(pet.lv); }
   WOLFANIM.animate(A,V,0.016);   // a bemelegítés már kész pózban látja
   // akit a troll kerget: 'w' + a gazdája azonosítója
   const at=id=>{ if(id===coopMyId) return NET.on?pet:null; const o=MATES.find(k=>k.id===id&&k.on); return o?o.p:null; };

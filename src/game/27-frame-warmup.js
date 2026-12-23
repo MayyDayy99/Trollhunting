@@ -114,7 +114,7 @@ function warmup(done){
     beamTube.visible=false; resetAbolts(); resetBombs(); if(wbolts[0]) wbolts[0].g.visible=false;
     for(let i2=0;i2<4;i2++){ const a=arrows[i2]; if(!a) break; a.el='base'; a.flames=null; applyArrowVisual(a); a.g.visible=false; a.active=false; }   // a felmelegítő nyilak nullára
     if(typeof BOW_SKINS!=='undefined'){ dressBow(equippedBow); BOW_SKINS.sigil.g.visible=false; }
-    ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset(); BOWHANDS.reset();
+    ICEWALL.reset(); MARKS.hide(); GHOST.reset(); GRAVHAND.reset(); RUNEHAND.reset(); BOWHANDS.reset();
     clearBossHazards(); BLOOD.reset(); GIBS.reset(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();
     RCULL.start();
     }catch(e){ logErr('bemelegítés: takarítás',e); }
@@ -122,5 +122,5 @@ function warmup(done){
     done(); AUD.prefetch(); coopConnect();
   })();
 }
-Promise.all([PROPS_READY, FIREBURST.ready, POISONPOOL.ready, DUSTPOOF.ready, ZAPBURST.ready, POISONCLOUD.ready, POISONSKULL.ready, ICEWALL.ready, GRAVHAND.ready, BOWHANDS.ready, SMOKE_ATLAS.ready]).then(() => warmup(frame));   // a generált tereptárgyak (07), a Blender flipbook- és füst-atlaszok (15) is készen legyenek, mire a shaderek lefordulnak
+Promise.all([PROPS_READY, FIREBURST.ready, POISONPOOL.ready, DUSTPOOF.ready, ZAPBURST.ready, POISONCLOUD.ready, POISONSKULL.ready, ICEWALL.ready, GRAVHAND.ready, RUNEHAND.ready, BOWHANDS.ready, SMOKE_ATLAS.ready]).then(() => warmup(frame));   // a generált tereptárgyak (07), a Blender flipbook- és füst-atlaszok (15) is készen legyenek, mire a shaderek lefordulnak
 
