@@ -3,14 +3,31 @@
        kirajzolódik a sziluett. (2) TALÁLAT-VILLANÁS: a troll saját anyagai egy pillanatra kifehérednek (per-troll uniform).
    (3) SEBZÉS-SZÁMOK: a HP-változásból (bármilyen forrás: nyíl, DoT, reakció, co-op szerver) lebegő számok.
    (4) Előbújás-por a barlangszájnál, (5) lélek-szikrák + pont-felirat halálkor. Mind vizuál-only (SP + co-op). */
-const _rimSharedU={value:0};
+const _rimSharedU={value:0}, _rimT={value:0}, _rimZero={value:0}, _rimGore={value:new THREE.Vector3(0.30,0.010,0.016)}, _rimGlow={value:new THREE.Vector3(1,1,1)};
 function _rimKey(){ return 'troll-rim'; }
 function trollRimCompile(sh){
   sh.uniforms.uFlash=(this.userData&&this.userData.flashU)||_rimSharedU;
+  const ud=this.userData||{}; if(ud.elK && !ud._elU){ ud._elU={value:ud.elK}; ud._elC={value:new THREE.Vector3().fromArray(ud.elC||[1,1,1])}; }
+  sh.uniforms.uElK=ud._elU||_rimZero; sh.uniforms.uElC=ud._elC||_rimGlow; sh.uniforms.uRT=_rimT; sh.uniforms.uGore=_rimGore;
   sh.vertexShader='varying vec3 vTOP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTOP=position;');
-  sh.fragmentShader='varying vec3 vTOP;\n'+STY_NOISE+sh.fragmentShader.replace('#include <color_fragment>',
-    '#include <color_fragment>\n{ float tn1=sn3(vTOP*3.1), tn2=sn3(vTOP*11.0+4.0);\n'+
-    '  diffuseColor.rgb*=(0.86+0.26*tn1)*(0.95+0.10*tn2); }');   // festett bőr: lágy foltok + finom pórus, szöglet- és zajmentes
+  // festett felület + izzás: a csúcs-szín 1 fölötti része emissive (rúnák, kristályok, szegélyek); az elemi bőr mintái itt, pixelenként készülnek
+  sh.fragmentShader='varying vec3 vTOP; uniform float uElK, uRT; uniform vec3 uElC, uGore; vec3 tGlow;\n'+STY_NOISE+sh.fragmentShader.replace('#include <color_fragment>',[
+    '{ tGlow=vec3(0.0); float tn1=sn3(vTOP*3.1), tn2=sn3(vTOP*11.0+4.0), tn3=sn3(vTOP*27.0);',
+    '#ifdef USE_COLOR',
+    '  tGlow=max(vColor-1.0,0.0); diffuseColor.rgb*=min(vColor,vec3(1.0)); float gm=max(tGlow.r,max(tGlow.g,tGlow.b)); diffuseColor.rgb*=mix(vec3(1.0),tGlow/max(gm,0.001),smoothstep(0.0,0.12,gm)*0.9);',
+    '#endif',
+    '  diffuseColor.rgb*=(0.88+0.24*tn1)*(0.93+0.14*tn2)*(0.94+0.12*tn3);',
+    '  if(uElK>0.5){ float vn=abs(sn3(vTOP*5.2+vec3(0.0,uElK*7.0,0.0))+0.35*(tn2-0.5)-0.5), pu=0.72+0.28*sin(uRT*2.6+vTOP.y*3.0);',
+    '    if(uElK<1.5){ float cr=smoothstep(0.055,0.0,vn)*smoothstep(0.30,0.62,tn1); diffuseColor.rgb=mix(diffuseColor.rgb*(1.0-0.45*smoothstep(0.14,0.03,vn)),vec3(0.02),cr*0.6); tGlow+=uElC*cr*2.6*pu; }',                                    // tűz: izzó repedések
+    '    else if(uElK<2.5){ float fr=smoothstep(0.42,0.66,tn2*0.6+tn1*0.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.72,0.88,1.0),fr*0.55); tGlow+=uElC*smoothstep(0.03,0.0,vn)*0.35; }',                                                              // jég: dér + kék erek
+    '    else if(uElK<3.5){ float bl=smoothstep(0.60,0.74,sn3(vTOP*6.5+vec3(0.0,-uRT*0.12,0.0))); diffuseColor.rgb=mix(diffuseColor.rgb,uElC*0.6,bl*0.6); tGlow+=uElC*bl*0.42*pu; }',                                                                          // méreg: lüktető foltok
+    '    else if(uElK<4.5){ float fl=step(0.35,fract(sin(floor(uRT*9.0)+floor(vTOP.y*2.0)*3.7)*43.7)); tGlow+=uElC*smoothstep(0.032,0.0,vn)*(0.5+2.0*fl); }',                                                                                              // villám: vibráló erek
+    '    else if(uElK>5.5){ float vr=abs(sn3(vTOP*3.6+2.0)-0.5), pl=floor(sn3(vTOP*3.6+2.0)*6.0)/6.0; diffuseColor.rgb*=(0.80+0.40*pl)*(1.0-0.55*smoothstep(0.035,0.008,vr)); tGlow+=uElC*smoothstep(0.016,0.0,vr)*0.55*pu*smoothstep(0.45,0.6,tn1); }',   // kőbőr: rétegek, parázsló repedések
+    '    else { float ln=abs(sin(vTOP.y*22.0+sin(atan(vTOP.x,vTOP.z)*4.0)*2.2)); float mk=smoothstep(0.93,0.99,ln)*smoothstep(0.52,0.58,sn3(vec3(vTOP.x*2.2,vTOP.y*1.3,vTOP.z*2.2)+9.0)); diffuseColor.rgb*=1.0-0.5*mk; tGlow+=uElC*mk*0.85*pu; } }',   // rúna-festés
+    '#ifdef DOUBLE_SIDED',
+    '  if(!gl_FrontFacing){ diffuseColor.rgb=uGore*(0.55+0.9*tn2)+vec3(0.16,0.10,0.07)*smoothstep(0.62,0.74,tn3); tGlow=uGore*0.10; }',   // a levágott rész belseje: nedves hús, csont-pettyekkel
+    '#endif',
+    '}'].join('\n')).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=tGlow+diffuseColor.rgb*0.085;');
   sh.fragmentShader='uniform float uFlash;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>',
     '{ float rimK=pow(1.0-saturate(dot(normalize(vViewPosition),normal)),2.3);\n'+
     '  gl_FragColor.rgb+=vec3(0.26,0.46,0.90)*rimK*0.62*(0.35+0.65*saturate(normal.y*0.5+0.62));\n'+
@@ -29,7 +46,7 @@ function applyTrollRim(m){
   m._flashU=flash; m._flashV=0;
 }
 function setTrollFlash(m,v){ if(!m._flashU || m._flashV===v) return; m._flashV=v; for(let i=0;i<m._flashU.length;i++) m._flashU[i].value=v; }
-// SHADER-HORGONYOK: a troll-anyagok mind a 7 lehetséges program-variánsa ([térkép, dombor, csúcs-szín, kétoldalas]) egy rejtett hálón él.
+// SHADER-HORGONYOK: a troll-anyagok minden program-variánsa ([térkép, dombor, csúcs-szín, kétoldalas, izzás-térkép]: kellék, bőr, szem + a régi rig anyagai) egy rejtett hálón él.
 // A trollok genomja véletlen -> a 7 bemelegítő próbabábu NEM fed le minden kombinációt (mérve: játék közben fordult le a hiányzó variáns, akadással).
 // Így a warmup biztosan lefordítja mindet, és a programok sosem szabadulnak fel. Rajzolási költség: 0 (a csoport láthatatlan).
 (function(){ const g=new THREE.Group(), geo=new THREE.BufferGeometry(); g.visible=false;
@@ -39,8 +56,8 @@ function setTrollFlash(m,v){ if(!m._flashU || m._flashV===v) return; m._flashV=v
   sgeo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Uint16Array(12),4));
   sgeo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(new Float32Array([1,0,0,0,1,0,0,0,1,0,0,0]),4));
   const skel=new THREE.Skeleton([bone]);
-  for(const c of [[0,1,1,0],[1,1,1,0],[0,0,0,0],[0,0,1,0],[0,1,0,0],[1,1,0,0],[0,0,0,1]]){
-    const mat=new THREE.MeshStandardMaterial({roughness:0.9,metalness:0,map:c[0]?MOSS_T:null,bumpMap:c[1]?(c[0]?MOSS_T:SKIN_N):null,vertexColors:!!c[2],side:c[3]?THREE.DoubleSide:THREE.FrontSide});
+  for(const c of [[0,0,1,0],[0,0,1,1],[1,0,0,0,1],[0,0,0,0],[0,1,0,0]]){
+    const mat=new THREE.MeshStandardMaterial({roughness:0.9,metalness:0,map:c[0]?MOSS_T:null,emissiveMap:c[4]?MOSS_T:null,bumpMap:c[1]?(c[0]?MOSS_T:SKIN_N):null,vertexColors:!!c[2],side:c[3]?THREE.DoubleSide:THREE.FrontSide});
     mat.userData._rim=true; mat.onBeforeCompile=trollRimCompile; mat.customProgramCacheKey=_rimKey; g.add(new THREE.Mesh(geo,mat));
     const smat=mat.clone(); smat.skinning=true; smat.onBeforeCompile=trollRimCompile; smat.customProgramCacheKey=_rimKey;
     const sm=new THREE.SkinnedMesh(sgeo,smat); sm.castShadow=true; g.add(sm); sm.bind(skel); }   // castShadow: a skinnelt árnyék-mélység program is bemelegedjen (a próbabábuk az árnyék-kamerán kívül állnak)
@@ -52,12 +69,18 @@ const DN_MAX=26, dnPool=[]; let dnLayer=null, dnOn=true;
   for(let i=0;i<DN_MAX;i++){ const e=document.createElement('div'); e.className='dn'; dnLayer.appendChild(e); dnPool.push({e, t:0, life:0, p:new THREE.Vector3(), vx:0}); } })();
 let _dnI=0; const _dnV=new THREE.Vector3();
 function spawnDmgNum(x,y,z,txt,cls){
-  if(!dnOn) return; const d=dnPool[_dnI++%DN_MAX]; d.p.set(x+rand(-0.25,0.25),y,z+rand(-0.25,0.25)); d.t=0; d.life=(cls==='pts'||cls==='head'||cls==='crit')?1.1:0.8; d.vx=rand(-26,26);
+  if(!dnOn) return; const d=dnPool[_dnI++%DN_MAX]; d.p.set(x+rand(-0.25,0.25),y+(_dnI%3)*0.24,z+rand(-0.25,0.25)); d.t=0; d.life=(cls==='pts'||cls==='head'||cls==='crit')?1.1:0.8; d.vx=rand(-26,26);
   d.e.textContent=txt; d.e.className='dn '+(cls||''); d.e.style.display='block'; }
 function updateDmgNums(dt){
+  tickTrollPrep(); tickSplitShards(dt); _rimT.value=(_rimT.value+dt)%1000;   // a troll-bőr izzásának órája
+  for(const d of dnPool) if(d.life>0 && (d.t+=dt)>=d.life){ d.life=0; d.e.style.display='none'; }
+}
+// a kamera végleges állása UTÁN fut (25-main-loop vége): gyors fordulásnál sem marad le a szám a trolltól
+function placeDmgNums(){
+  if(!dnPool.some(d=>d.life>0)) return;
+  camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   const hw=innerWidth*0.5, hh=innerHeight*0.5;
-  for(const d of dnPool){ if(d.life<=0) continue; d.t+=dt; const k=d.t/d.life;
-    if(k>=1){ d.life=0; d.e.style.display='none'; continue; }
+  for(const d of dnPool){ if(d.life<=0) continue; const k=d.t/d.life;
     _dnV.copy(d.p).project(camera);
     if(_dnV.z>1){ d.e.style.opacity='0'; continue; }
     const sx=_dnV.x*hw+hw+d.vx*k, sy=-_dnV.y*hh+hh-(46*easeOutCubic(k)), pop=k<0.14?(0.5+k/0.14*0.8):(1.3-Math.min(1,(k-0.14)/0.2)*0.3);
@@ -157,17 +180,34 @@ var USE_TROLLGEN = true;
 function makeMonster(type, scale, hp, speed, el, seed){
   if(!(USE_TROLLGEN && window.TrollGen)) return makeMonsterLegacy(type, scale, hp, speed, el);
   try { return makeMonsterGen(type, scale, hp, speed, el, seed); }
-  catch(e){ console.warn('[TrollGen] build hiba -> legacy rig:', e && e.message); return makeMonsterLegacy(type, scale, hp, speed, el); }
+  catch(e){ console.error('[TrollGen] build hiba -> legacy rig:', e && e.message);   // hiba, nem figyelmeztetés: a böngészős teszt ettől pirosodik ki
+    return makeMonsterLegacy(type, scale, hp, speed, el); }
 }
+/* ELŐRE ÉPÍTETT TROLLOK: egy troll megszobrászása 10-30 ms CPU — idézéskor ez akadás lenne. Ezért a következő trollokat a háttérben,
+   képkockánként egy építési lépéssel készítjük el; az idézés a kész testet kapja. (Csak egyjátékos: co-opban a magot a szerver adja.) */
+const TROLLPREP={ jobs:[], next:null };
+function prepTroll(id, el, first){ if(!(USE_TROLLGEN && window.TrollGen) || TROLLPREP.jobs.length>=10) return false;
+  const seed=(Math.random()*0xffffffff)>>>0; TROLLPREP.jobs[first?'unshift':'push']({id, el:el||null, seed, G:null, it:null, gen:null}); return true; }
+function tickTrollPrep(){
+  const P=TROLLPREP; if(coop||!running) return;
+  if(!P.next){ const id=pickTrollType(); P.next={id, el:rollMonsterEl(id)}; prepTroll(id, P.next.el); }
+  const j=P.jobs.find(q=>!q.gen); if(!j) return;
+  try{ if(!j.it){ j.G=TrollGen.describe(j.seed,{caste:j.id, el:j.el, tier:'normal'}); j.it=TrollGen.buildSteps(j.G,3); }
+    TrollGen.setDetail(gfxTier==='low'?1.32:(gfxTier==='medium'?1.12:1)); const r=j.it.next(); if(r.done) j.gen=r.value; }catch(e){ console.error('[TrollGen] előépítés hiba:', e && e.message); P.jobs.splice(P.jobs.indexOf(j),1); }
+}
+function takeTroll(id, el){ const J=TROLLPREP.jobs; let j=J.find(q=>q.gen && q.id===id && q.el===(el||null)) || J.find(q=>q.id===id && q.el===(el||null)); if(!j) return null;
+  J.splice(J.indexOf(j),1); if(!j.gen){ if(!j.it) return null; let r; do r=j.it.next(); while(!r.done); j.gen=r.value; } return j; }
 const TROLL_BLOB_GEO=new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2);
 const TROLL_BLOB_MAT=new THREE.MeshBasicMaterial({map:GLOW,color:0x020508,transparent:true,opacity:0.55,depthWrite:false,fog:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 function makeMonsterGen(type, scale, hp, speed, el, seed){
   let T;
   if(typeof type==='string' && TROLL_TYPES[type]) T=TROLL_TYPES[type];
   else { speed=hp; hp=scale; scale=type; T=TROLL_TYPES.grunt; }
-  const sd = (seed==null) ? ((Math.random()*0xffffffff)>>>0) : (seed>>>0);
-  const G   = TrollGen.describe(sd, { caste:T.id, el:(el!==undefined?el:(T.el||null)), tier:'normal' });
-  const gen = withHiResGeo(()=>TrollGen.build(G));   // AA-indie: részletesebb, lekerekített troll-geometria
+  const pre = (seed==null && !coop) ? takeTroll(T.id, el!==undefined?el:T.el) : null;
+  const sd = pre ? pre.seed : (seed==null) ? ((Math.random()*0xffffffff)>>>0) : (seed>>>0);
+  TrollGen.setDetail(gfxTier==='low'?1.32:(gfxTier==='medium'?1.12:1));
+  const G   = pre ? pre.G : TrollGen.describe(sd, { caste:T.id, el:(el!==undefined?el:(T.el||null)), tier:'normal' });
+  const gen = pre ? pre.gen : TrollGen.build(G);
   const g   = gen.g;
   g.scale.setScalar(scale);                       // a hullám-skálázás a genom-méret FÖLÉ jön (gameplay-méret)
   scene.add(g);
@@ -193,15 +233,13 @@ function makeMonsterGen(type, scale, hp, speed, el, seed){
     if(gen.weapon.userData && gen.weapon.userData.crystal) m.staffCrystal = gen.weapon.userData.crystal;   // SÁMÁN: nyaláb/varázslat kiindulópont + pulzus
   }
   if(T.id==='shaman'){ m.healTimer=rand(1.5,3.0); m.auraPulse=0; m.castTimer=rand(1.2,2.6); m.casting=0; m.beaming=false; m.beamAcc=0; }   // sámán AI-óra (a régi T.build állította)
-  if(T.id==='spitter'){ m.rangedTimer=rand(0.8,2.0); }
+  if(T.id==='spitter'){ m.rangedTimer=rand(0.8,2.0); } else if(T.id==='wisp') m.rangedTimer=T.rangedCd*rand(0.5,1.0);
   m.el = (el!==undefined) ? el : (T.el||null);                   // a TrollGen már beépítette az elem-vizuált (tint+aura) a genomból
   // FEJLÖVÉS-GÖMB a VALÓDI fejhez: a genom bodyCY/headCY becslése a kis kasztoknál (scout/shard) elcsúszott,
   // ezért a fej tényleges világ-magasságából számolunk (a legacy rig is így tett).
   try{ g.updateMatrixWorld(true);
     const _hp=new THREE.Vector3(); gen.head.getWorldPosition(_hp);
-    const _hb=new THREE.Box3().setFromObject(gen.head);
-    m.headCY = _hp.y - g.position.y;                                  // fej-közép a troll gyökeréhez képest (világ-skálán)
-    m.headR  = Math.max(0.22, Math.min((_hb.max.y-_hb.min.y), (_hb.max.x-_hb.min.x))*0.45);
+    m.headCY = _hp.y - g.position.y;                                  // fej-közép a troll gyökeréhez képest (világ-skálán); a sugár a koponyáé (szarv, fül nem számít bele)
   }catch(_e){}
   // FPS: csak a sziluett vessen árnyékot
   g.traverse(o=>{ if(o.isMesh) o.castShadow=false; });
@@ -210,7 +248,9 @@ function makeMonsterGen(type, scale, hp, speed, el, seed){
   { const blob=new THREE.Mesh(TROLL_BLOB_GEO, TROLL_BLOB_MAT); blob.position.y=0.03; blob.scale.setScalar(Math.max(0.6,(gen.bodyR||0.8)/(gen.scale||1)*1.25)); blob.layers.set(NOBLOOM_LAYER); blob.renderOrder=-1; g.add(blob); }   // puha talp-árnyék (minden fokozaton; olcsó)
   attachHpBar(m);
   try{ applyTrollRim(m); }catch(_e){}   // LÁTVÁNY-TURBÓ: rim-fény + találat-villanás uniformok
-  try{ batchTrollMeshes(m); }catch(e){ console.warn('[troll batch] kimarad:', e && e.message); }   // FPS: ~100 -> ~25 rajzolási hívás / troll
+  if(gen.pose) gen.pose('bind');   // a csont-kötés a szobrászás pózában történik (a két csonthoz kötött határ-csúcsok csak így pontosak)
+  try{ batchTrollMeshes(m); }catch(e){ console.warn('[troll batch] kimarad:', e && e.message); }
+  if(gen.pose) gen.pose('rest');   // FPS: ~100 -> ~25 rajzolási hívás / troll
   return m;
 }
 /* FPS — DRAW-CALL ÖSSZEVONÁS (merev "skinneléssel"). Egy generált troll ~80-110 külön hálóból állt; mindegyik külön rajzolási
@@ -291,7 +331,7 @@ function batchTrollMeshes(m){
     const first=gr.list[0];
     sm.castShadow=first.castShadow; sm.receiveShadow=first.receiveShadow; sm.renderOrder=first.renderOrder; sm.layers.mask=first.layers.mask;
     sm.userData._trollBatch=gr.list.length;
-    m.g.add(sm); sm.bind(skeleton);   // bindMatrix = a troll gyökere (az sm identitásként ül rajta)
+    m.g.add(sm); sm.bind(skeleton); trollLodAdd(sm,m);   // bindMatrix = a troll gyökere (az sm identitásként ül rajta)
     for(const o of gr.list){ o.layers.disableAll(); merged++; }
   }
   m._skeleton=skeleton; m._batched=merged;
@@ -306,7 +346,8 @@ function _tbMerge(meshes, names, boneIdx){
     if(wantN && !g.attributes.normal){ g=g.clone(); g.computeVertexNormals(); }
     vTot+=g.attributes.position.count; iTot+=g.index?g.index.count:g.attributes.position.count; return g; });
   const P=new Float32Array(vTot*3), Nn=wantN?new Float32Array(vTot*3):null, C=wantC?new Float32Array(vTot*3):null, U=wantU?new Float32Array(vTot*2):null;
-  const SI=new Uint16Array(vTot*4), SW=new Float32Array(vTot*4), I=new (vTot>65535?Uint32Array:Uint16Array)(iTot);
+  const SI=new Uint16Array(vTot*4), SW=new Float32Array(vTot*4), OW=new Uint16Array(vTot); let two=false;
+  const lod=iTot>=1800, I=new (vTot>65535?Uint32Array:Uint16Array)(lod?Math.ceil(iTot*(1+LOD_ROOM)):iTot);   // a nagyobb hálók mögött hely az árnyék- és távoli indexlistának (12-render-cull.js)
   let vo=0, io=0;
   for(let mi=0;mi<meshes.length;mi++){
     const o=meshes[mi], g=geos[mi], pa=g.attributes.position, n=pa.count, b=boneIdx.get(o);
@@ -322,7 +363,9 @@ function _tbMerge(meshes, names, boneIdx){
       if(ca) for(let k=0;k<n;k++){ const d=(vo+k)*3; C[d]=ca.getX(k); C[d+1]=ca.getY(k); C[d+2]=ca.getZ(k); }
       else C.fill(1,vo*3,(vo+n)*3); }
     if(wantU){ const ua=g.attributes.uv; if(ua) for(let k=0;k<n;k++){ const d=(vo+k)*2; U[d]=ua.getX(k); U[d+1]=ua.getY(k); } }
-    for(let k=0;k<n;k++){ SI[(vo+k)*4]=b; SW[(vo+k)*4]=1; }
+    const sk=g.userData.sk;   // szobrászott szelet: a határ-csúcsok a szomszéd ízületet is követik (hézagmentes hajlítás)
+    if(sk){ two=true; const ids=sk.meshes.map(q=>q&&boneIdx.has(q)?boneIdx.get(q):b); for(let k=0;k<n;k++){ const d=(vo+k)*4, w=sk.W[k]; SI[d]=ids[sk.B[k*2]]; SW[d]=w; SI[d+1]=ids[sk.B[k*2+1]]; SW[d+1]=1-w; OW[vo+k]=b; } }
+    else for(let k=0;k<n;k++){ SI[(vo+k)*4]=b; SW[(vo+k)*4]=1; OW[vo+k]=b; }
     if(g.index){ const ia=g.index.array, ic=ia.length; for(let k=0;k<ic;k++) I[io+k]=ia[k]+vo;
       if(flip) for(let k=0;k+2<ic;k+=3){ const t=I[io+k+1]; I[io+k+1]=I[io+k+2]; I[io+k+2]=t; } io+=ic; }
     else { for(let k=0;k<n;k+=3){ I[io+k]=vo+k; I[io+k+1]=vo+k+(flip?2:1); I[io+k+2]=vo+k+(flip?1:2); } io+=n; }
@@ -335,8 +378,9 @@ function _tbMerge(meshes, names, boneIdx){
   if(wantU) geo.setAttribute('uv', new THREE.BufferAttribute(U,2));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI,4));
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW,4));
-  geo.setIndex(new THREE.BufferAttribute(I,1));
+  geo.setIndex(new THREE.BufferAttribute(I,1)); if(lod){ geo.userData.lodN=iTot; geo.setDrawRange(0,iTot); }
   geo.userData._tsm=1;   // a normálok már simítva (applyTrollRim)
+  if(two) geo.userData.owner=OW;
   geo.computeBoundingSphere();
   geo.boundingSphere.radius*=1.35;   // a végtagok mozognak: a nyugalmi gömb köré tartalék, hogy a frustum-culling ne vágja le
   return geo;
@@ -473,7 +517,14 @@ function makeMonsterLegacy(type, scale, hp, speed, el){
   attachHpBar(m);   // fej fölötti élet-csík (sebzéskor jelenik meg; co-op trolloknak is ingyen jön)
   return m;
 }
+// darabolásnál: az elváló rész határ-csúcsai a saját oldalukhoz kötődnek (különben a bőr gumiként nyúlna a két darab között)
+function severSkin(m, part){
+  const sk=m._skeleton; if(!sk) return; const inn=sk.bones.map(b=>{ for(let p=b;p;p=p.parent) if(p===part) return 1; return 0; });
+  m.g.traverse(o=>{ const ow=o.isSkinnedMesh && o.geometry.userData.owner; if(!ow) return; const I=o.geometry.attributes.skinIndex, W=o.geometry.attributes.skinWeight, a=I.array, w=W.array; let ch=false;
+    for(let k=0;k<ow.length;k++){ const d=k*4; const o0=inn[ow[k]]; if(inn[a[d]]!==o0 || (w[d+1]>0 && inn[a[d+1]]!==o0)){ a[d]=ow[k]; w[d]=1; w[d+1]=0; ch=true; } }
+    if(ch){ I.needsUpdate=true; W.needsUpdate=true; } }); }
 function disposeMonster(m){
+  trollLodDrop(m);
   m.g.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry!==HPBAR_GEO && o.geometry!==TROLL_BLOB_GEO) o.geometry.dispose(); if(o.isSprite && o.material) o.material.dispose(); });
   if(m.eyeMat) m.eyeMat.dispose();
   if(m.bodySkin && m.bodySkin!==skinMat) m.bodySkin.dispose();

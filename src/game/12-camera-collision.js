@@ -1,4 +1,5 @@
 /* ===================== Játékos / FPS kamera ===================== */
+worldSeed(4);
 const player={ pos:new THREE.Vector3(0,1.7,0), yaw:0, pitch:0, hp:100, maxHp:100, alive:true, vy:0, feet:0, onGround:true, jumpReady:true, witherT:0 };   // witherT: sámán-nyaláb gyengítés (sebzés/újratöltés rontás)
 camera.rotation.order='YXZ';
 function applyCamera(){
@@ -7,13 +8,17 @@ function applyCamera(){
 }
 
 /* ===================== Szilárd ütközés — feloldó/groundAt függvények (a konstansok feljebb deklarálva) ===================== */
-function solidCyl(x, z, r, opts){
-  SOLIDS.push({kind:'cyl', x:x, z:z, r:r, top:(opts&&opts.top)||0, bottom:(opts&&opts.bottom)||0, abot:(opts&&opts.abot!=null)?opts.abot:null, noArrow:!!(opts&&opts.noArrow), climb:!!(opts&&opts.climb), mob:!!(opts&&opts.mob)});
+// opts: top (0 = magas fal), bottom, climb (ráállható), mob (a trollok is kikerülik), noArrow (csak járást fog),
+//       ar = a LÁTHATÓ sugár a nyílnak: szám vagy [k0,k1,k2] -> r*(k0+k1*e^(-y/k2)) (tőben vastagabb törzs), atop = meddig tart nyílnak, abot = honnan
+function solidCyl(x, z, r, o){ o=o||{};
+  SOLIDS.push({kind:'cyl', x:x, z:z, r:r, top:o.top||0, bottom:o.bottom||0, abot:o.abot!=null?o.abot:null, atop:o.atop!=null?o.atop:null, ar:o.ar!=null?o.ar:null, noArrow:!!o.noArrow, climb:!!o.climb, mob:!!o.mob});
 }
-function solidBox(cx, cz, halfX, halfZ, opts){
-  SOLIDS.push({kind:'box', minX:cx-halfX, maxX:cx+halfX, minZ:cz-halfZ, maxZ:cz+halfZ, abot:(opts&&opts.abot!=null)?opts.abot:null, noArrow:!!(opts&&opts.noArrow),
-               top:(opts&&opts.top)||0, bottom:(opts&&opts.bottom)||0, climb:!!(opts&&opts.climb), mob:!!(opts&&opts.mob)});
+function solidBox(cx, cz, halfX, halfZ, o){ o=o||{};
+  SOLIDS.push({kind:'box', minX:cx-halfX, maxX:cx+halfX, minZ:cz-halfZ, maxZ:cz+halfZ, abot:o.abot!=null?o.abot:null, atop:null, ar:null, noArrow:!!o.noArrow, top:o.top||0, bottom:o.bottom||0, climb:!!o.climb, mob:!!o.mob});
 }
+// csak nyilat / lövedéket / rálátást fogó alakok (a járást nem érintik): karcsú oszlop, kútkáva, tető, ferde híd-palló
+function shotCyl(x, z, r, bottom, top){ SHOTS.push({kind:'cyl', x, z, r, ar:null, bottom, abot:bottom, top, atop:top}); }
+function shotStrip(x, z, ux, uz, hl, hw, bottom, top){ SHOTS.push({kind:'obox', x, z, ux, uz, hl, hw, bottom, abot:bottom, top, atop:top}); }   // (ux,uz) a hossztengely, hl/hw a fél-méretek
 const OVERHEAD = 2.2;   // efölötti aljú építmény (magas fedélzet/híd) ALATT a játékos/troll szabadon átmegy, csak a tetejére mászhat
 // igaz, ha a játékos a tetején/fölötte áll -> nem blokkol oldalról (átléphet/ráállhat)
 function _onTopOf(s, x, z, feet){
@@ -79,6 +84,35 @@ function groundAt(x,z,feet){ let s=GROUND_Y;
     if(inside && b.top<=feet+STEP && b.top>s) s=b.top;
   }
   return s; }
+// a fej fölötti legalacsonyabb mennyezet (magas fedélzet / rámpa / híd alja) a játékos lábnyoma fölött
+const HEAD_H=1.82;
+function ceilingAt(x,z,feet){ let c=1e9;
+  for(const b of SOLIDS){ if(b.noArrow&&!b.climb) continue; const bot=b.abot!=null?b.abot:b.bottom; if(bot<OVERHEAD || bot>=c || bot<=feet+0.6) continue;
+    const m=0.12; if(b.kind==='box'?(x>b.minX-m&&x<b.maxX+m&&z>b.minZ-m&&z<b.maxZ+m):((x-b.x)*(x-b.x)+(z-b.z)*(z-b.z))<(b.r+m)*(b.r+m)) c=bot; }
+  return c; }
+// elmozdulás legfeljebb 0,22 m-es részlépésekben: kitérésnél / hátralökésnél / akadozó képnél sem lehet átugrani egy vékony testet
+// A kitolás legfeljebb a saját lépés + 9 cm: aki ugrás közben egy alacsony fal mellé zuhan, azt pár képkocka alatt, simán tolja le róla, nem rántja oldalra.
+function slidePlayer(dx,dz){ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/0.22)), lim=Math.hypot(dx,dz)/n+0.09;
+  for(let i=0;i<n;i++){ const tx=player.pos.x+dx/n, tz=player.pos.z+dz/n, r=resolveMove(tx, tz, player.feet), cx=r.x-tx, cz=r.z-tz, k=Math.min(1,lim/(Math.hypot(cx,cz)||1)); player.pos.x=tx+cx*k; player.pos.z=tz+cz*k; }
+  clampToBoundary(); }
+// függőleges mozgás: pontos ugrásív (nem függ a képkockaszámtól), lépcsőn/rámpán felfelé ÉS lefelé is a felszínt követi, fej a mennyezetbe ütközik.
+// Visszaadja a földet érés sebességét (0, ha nem most ért földet).
+function movePlayerY(dt, jump){
+  const p=player; let fell=0;
+  if(jump && p.onGround && p.jumpReady){ p.vy=JUMP_V; p.onGround=false; p.jumpReady=false; }
+  if(!jump) p.jumpReady=true;
+  if(p.onGround){
+    const sup=groundAt(p.pos.x,p.pos.z,p.feet), d=sup-p.feet;
+    if(d>=-STEP){ p.vy=0; p.feet=Math.abs(d)<0.015?sup:p.feet+d*(1-Math.exp(-dt*(d>0?17:14))); return 0; }   // fel/le lépés: simán, nem pattogva
+    p.onGround=false; p.vy=0;   // peremről lelépett
+  }
+  const y0=p.feet, vy0=p.vy;
+  p.feet+=vy0*dt-0.5*GRAV*dt*dt; p.vy=vy0-GRAV*dt;
+  const c=ceilingAt(p.pos.x,p.pos.z,Math.min(y0,p.feet)); if(p.feet+HEAD_H>c){ p.feet=Math.max(GROUND_Y,c-HEAD_H); if(p.vy>0) p.vy=0; }   // bevertük a fejünket
+  if(p.vy<=0){ const sup=groundAt(p.pos.x,p.pos.z,Math.max(p.feet,Math.min(y0,p.feet+1.2)-STEP));   // a teljes megtett szakaszt nézi: gyors esésnél sem hullik át a pallón
+    if(p.feet<=sup){ fell=p.vy; if(sup-p.feet<0.12 || y0>=sup) p.feet=sup; p.vy=0; p.onGround=true; } }   // perembe kapaszkodás: a következő képkockák emelik fel, nem ugrik a kép
+  return fell;
+}
 // mászható doboz (mesh + szilárd test) — a régi climbBox helyett
 /* AA-indie szerkezetek: az ütközők VÁLTOZATLANOK (solidBox), csak a látvány lett kidolgozott:
    lekerekített élű pallók deszka-mintával, keretes-merevítős ládák, mohás kőlapok, gerendás lépcsők. */
@@ -157,7 +191,7 @@ function buildRopeBridge(ax,az,atop, bx,bz,btop){
   // 1) KERESZTPALLÓK + collision (keskeny lécek réssel, a belógást követve)
   for(let k=0;k<N;k++){ const t=(k+0.5)/N, cx=ax+dxb*t, cz=az+dzb*t, cy=yAt(t);
     const plank=mesh(PLK, envWood, cx, cy-0.06, cz); plank.rotation.y=yaw+rand(-0.05,0.05); plank.rotation.z=rand(-0.035,0.035); scene.add(plank);   // léc KERESZTBEN (szélesség=kereszt, mélység=0.46 a járásirányban)
-    solidBox(cx, cz, 0.95, 0.95, {climb:true, top:cy, bottom:GROUND_Y+2.6, mob:true, abot:cy-0.3});   // abot: a NYÍL csak a palló vastagságában áll meg (alatta szabadon elrepül — nincs láthatatlan fal)   // ÁTFEDŐ négyzet-ütközők -> folytonos járófelület a diagonális hídon (nincs rés); bottom>=OVERHEAD -> a trollok ALATTA átmennek
+    solidBox(cx, cz, 0.95, 0.95, {climb:true, top:cy, bottom:GROUND_Y+2.6, mob:true, abot:cy-0.3, noArrow:true}); shotStrip(cx,cz,ux,uz,span/N*0.5,HALF+0.05,cy-0.14,cy);   // a nyíl a látható, ferde pallóban áll meg: mellette és alatta szabadon elrepül   // ÁTFEDŐ négyzet-ütközők -> folytonos járófelület a diagonális hídon (nincs rés); bottom>=OVERHEAD -> a trollok ALATTA átmennek
   }
   // 2) OLDALKÖTELEK: deck-szintű (a pallók pereme) + korlát (járószint+0.95), mindkét oldalon, belógással
   for(let s=-1;s<=1;s+=2){ for(const lvl of [0.0,0.95]){ const pts=[];
@@ -189,7 +223,7 @@ function giantTree(x,z){
   const cards=new THREE.Mesh(GIANT_KIT.can.cards, leafCardMat); cards.castShadow=false; g.add(cards);
   treeCasters.push(canopy);
   scene.add(g); contactBlob(x,z,5.2);
-  solidCyl(x, z, 1.9, {mob:true});                                        // vaskos törzs-ütköző (teljes magasság)
+  solidCyl(x, z, 1.9, {mob:true, ar:[0.55,0.85,2.2], atop:GROUND_Y+16});       // vaskos törzs-ütköző; a nyíl a felfelé keskenyedő kérget találja el
   flammables.push({x:x, z:z, r:1.9, g:g, onFire:false, zone:null});       // ELEM-ENV: az óriásfa is gyújtható
   return g;
 }
@@ -221,15 +255,7 @@ const TH4=treehouse(-20, 24, -1, 0);   // északnyugat — fedélzet (-20,21.1),
 buildRopeBridge(TH2.x,TH2.z,TH2.top, TH1.x,TH1.z,TH1.top);      // TH2 <-> TH1
 buildRopeBridge(TH1.x,TH1.z,TH1.top, 18,9,GROUND_Y+4.1);        // TH1 <-> A-kilátó (LEJTŐS híd 7.8 -> 4.1)
 buildRopeBridge(TH3.x,TH3.z,TH3.top, TH4.x,TH4.z,TH4.top);      // TH3 <-> TH4 (hosszú nyugati átkelő)
-// hero-landmark testek (csak az arénán belüliek; pozíciók a buildLandmarks placement-jeiből)
-solidCyl(11.555, 7.905, 1.55, {});      // oldWell
-solidCyl(-7.329, 8.203, 0.95, {});      // cairnShrine
-solidCyl(-15.971, -15.131, 1.6, {});    // brokenPillars #1
-solidCyl(3.73, -19.649, 1.6, {});       // brokenPillars #2
-solidCyl(-13.85, 10.49, 1.0, {});       // fallenTree rönk-szegmens
-solidCyl(-16.27, 7.69, 1.0, {});        // fallenTree rönk (közép)
-solidCyl(-18.69, 4.89, 1.0, {});        // fallenTree rönk-szegmens
-solidCyl(-12.61, 11.93, 1.8, {});       // fallenTree gyökérlabda
+// A hero-tárgyak (kút, kőhalom, romok, ledőlt fa) ütközői a modellek kimért alakját követik -> 08-forest.js, PROP_BODIES.
 
 // === FÁZIS 5: BARLANGOK — troll-spawnpontok az aréna peremén. Tömör (a JÁTÉKOS nem mehet be), de mob NÉLKÜL -> a trollok kisétálnak. ===
 const envRockDark=applyStylized(std({color:0x555c6c,roughness:.97,vertexColors:true,emissive:0x10151f,emissiveIntensity:0.5}),'rock');
@@ -259,5 +285,4 @@ CAVES.forEach(buildCave);
 for(const b of braziers) contactBlob(b.x,b.z,1.3);
 buildContactBlobs();
 _treeCastRef=treeCasters; syncTreeShadows();
-
-
+worldSeed(0);   // a világ kész: innentől co-opban is valódi a véletlen

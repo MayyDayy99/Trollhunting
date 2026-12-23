@@ -13,13 +13,12 @@
 const TROLL_IDOL = { x:-6.5, z:-39.5, h:3.2, r:1.25 };   // r: ütköző sugara (a talapzat ~1.4)
 const OLD_WELL   = { x:11.55, z:7.90, h:2.9 };            // a régi kút helye (07-landmarks.js); ütköző: 12-camera-collision.js
 const ALTAR      = { d:8.4, h:0.30 };                     // a középső emelvény átmérője és legnagyobb magassága (rálépni: alacsony marad)
-function propGlowLayer(o){   // emisszív térkép -> csak a bloom-passban látszó additív réteg
+function propGlowLayer(o){   // emisszív térkép -> additív réteg, a HDR-képben a bloom-küszöb fölé emeli az izzó részeket
   const em = o.material && o.material.emissiveMap;
   if(!em) return;
   const glow = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({
-    map:em, transparent:true, opacity:0, depthWrite:false, fog:false, blending:THREE.AdditiveBlending,
+    map:em, transparent:true, opacity:0.6, depthWrite:false, fog:false, blending:THREE.AdditiveBlending,
     polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }));
-  glow.onBeforeRender = () => { glow.material.opacity = BLOOM_PASS_U.value; };   // fő-pass: 0 (láthatatlan), bloom-pass: 1
   enableBloom(glow); o.add(glow);
 }
 // A modellek kvantált (Int16/Int8, normalizált) geometriát használnak. A GPU ezt helyesen olvassa, de az r128 CPU-oldali
@@ -117,7 +116,7 @@ function loadGenLandmarks(){
 const PROPS_READY = (function loadGenProps(){
   const I = TROLL_IDOL, idolY = GROUND_Y + hillH(I.x, I.z);
   // ütköző + talaj-árnyékfolt MOST (szinkron): a folt-háló a növényzet után épül, addigra itt kell lennie
-  if(window.GAME_ASSETS && window.GAME_ASSETS.trollIdol){ solidCyl(I.x, I.z, I.r, {top:idolY + I.h, mob:true}); contactBlob(I.x, I.z, 2.4); }
+  if(window.GAME_ASSETS && window.GAME_ASSETS.trollIdol){ solidCyl(I.x-0.12, I.z-0.2, I.r-0.1, {top:idolY + I.h, mob:true, ar:0.98}); contactBlob(I.x, I.z, 2.4); }
   const idol = loadGenProp('trollIdol', (g, box, size) => {
     g.scale.setScalar(I.h / size.y);
     box.setFromObject(g);
@@ -171,7 +170,7 @@ const PROPS_READY = (function loadGenProps(){
           ROCK_SPOTS.forEach((s, i) => { q.setFromAxisAngle(up, s.ry);
             im.setMatrixAt(i, m4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.sx, s.sy, s.sz))); });
           im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true;
-          im.frustumCulled = false;   // r128: az instanced háló befoglaló gömbje csak az alap-geometriáé, a szétszórt példányokat levágná
+          im.userData.still = true; im.frustumCulled = false;   // r128: az instanced háló befoglaló gömbje csak az alap-geometriáé, a szétszórt példányokat levágná
           out.add(im);   // (izzó-réteg nincs: a kövön nincs rúna, és a gyerek-háló nem lenne példányosítva)
         });
         out.userData.genProp = 'mossRock'; scene.add(out); resolve(out);

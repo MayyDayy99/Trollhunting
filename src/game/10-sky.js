@@ -2,12 +2,12 @@
    Egyetlen hátoldalas gömb, a kamerával utazik (skyGroup). Rétegek: zenit->horizont gradiens (a horizont = köd-szín),
    hold-oldali derengés + korona, Tejút-sáv, pislákoló csillagok, lassan hullámzó sarki fény, holdsütötte felhőfoszlányok.
    uQ=0 (ALACSONY grafika): csak gradiens + csillagok (olcsó). uStorm: a VIHAR pillanatra az elem színére festi az eget. */
-skyGroup = new THREE.Group(); scene.add(skyGroup);
+skyGroup = new THREE.Group(); scene.add(skyGroup); SKY_U.uHdr=HDR_U;
 (function skyDome(){
   const mat=new THREE.ShaderMaterial({ uniforms:SKY_U, side:THREE.BackSide, depthWrite:false, fog:false, toneMapped:false,
-    vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.0)).xyww; }',   // xyww: mindig a legtávolabbi mélységen, a túloldali hegycsúcsok sem kerülnek mögé
     fragmentShader:[
-      'uniform float uTime,uQ,uStorm; uniform vec3 uMoon,uHorizon,uStormCol; varying vec3 vDir;',
+      'uniform float uTime,uQ,uStorm,uHdr; uniform vec3 uMoon,uHorizon,uStormCol; varying vec3 vDir;',TONE_GLSL,
       'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }',
       'float h31(vec3 p){ p=fract(p*vec3(0.1031,0.11369,0.13787)); p+=dot(p,p.yxz+19.19); return fract((p.x+p.y)*p.z); }',
       'float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
@@ -42,19 +42,22 @@ skyGroup = new THREE.Group(); scene.add(skyGroup);
       '    col=mix(col,cc,ca*0.6); }',                                                    // felhőfoszlányok
       '  col=mix(col,uHorizon,smoothstep(0.03,-0.06,h));',
       '  col=mix(col,uStormCol*0.10+col*(1.0+uStormCol*2.4),uStorm*0.55);',
-      '  gl_FragColor=vec4(col,1.0);',
+      '  gl_FragColor=vec4(col,1.0);',HDR_OUT,
       '  #include <encodings_fragment>',
       '}'].join('\n') });
   const dome=new THREE.Mesh(new THREE.SphereGeometry(360,32,20), mat);
-  dome.renderOrder=-10; dome.frustumCulled=false; skyGroup.add(dome);
+  dome.renderOrder=60; dome.frustumCulled=false; skyGroup.add(dome);   // a nem átlátszók közül UTOLSÓNAK: a drága ég-shader csak ott fut, ahol tényleg látszik az ég
 })();
 
-/* hold — kráteres, peremsötétedő shader-korong (billboard) + szoros mag-glow (bloom) + lágy additív haló */
+/* hold — kráteres, peremsötétedő shader-korong (billboard) + szoros mag-glow (bloom) + lágy additív haló.
+   Minden égi réteg a TÁVOLI SÍKRA rajzol (atSky): a haló lapja 300 m-re állt, a hegyek 268 és 305 m-en, ezért a lap a gyűrűkbe metszett, és a hegyen egy
+   függőleges élnél ugrott a fényerő, ami forduláskor vándorolt. */
+const atSky=m=>{ m.onBeforeCompile=s=>{ s.vertexShader=s.vertexShader.replace('#include <logdepthbuf_vertex>','gl_Position.z=gl_Position.w;\n#include <logdepthbuf_vertex>'); }; m.customProgramCacheKey=()=>'atSky'; return m; };
 const MOON_DIST=300;
-const moon=new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.ShaderMaterial({ transparent:true, depthWrite:false, fog:false, toneMapped:false,
-  vertexShader:'varying vec2 vUv; void main(){ vUv=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+const moon=new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.ShaderMaterial({ transparent:true, depthWrite:false, fog:false, toneMapped:false, uniforms:{uHdr:HDR_U},
+  vertexShader:'varying vec2 vUv; void main(){ vUv=uv*2.0-1.0; gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.0)).xyww; }',
   fragmentShader:[
-    'varying vec2 vUv;',
+    'varying vec2 vUv; uniform float uHdr;',TONE_GLSL,
     'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }',
     'float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x), mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x), f.y); }',
     'void main(){ float r=length(vUv); if(r>1.0) discard;',
@@ -66,19 +69,19 @@ const moon=new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.ShaderMateri
     '  vec3 col=mix(vec3(0.82,0.88,1.0), vec3(0.52,0.60,0.78), smoothstep(0.42,0.70,maria))-cr;',
     '  col*=0.34+0.76*pow(lit,0.8);',
     '  float a=smoothstep(1.0,0.965,r);',
-    '  gl_FragColor=vec4(col*0.92,a);',
+    '  gl_FragColor=vec4(col*0.92,a);',HDR_OUT,
     '  #include <encodings_fragment>',
     '}'].join('\n') }));
 moon.position.copy(MOON_DIR).multiplyScalar(MOON_DIST); moon.lookAt(0,0,0); moon.renderOrder=-9; skyGroup.add(moon);
-const moonGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x9db8e8,transparent:true,opacity:0.16,depthWrite:false,fog:false}));
+const moonGlow=new THREE.Sprite(atSky(new THREE.SpriteMaterial({map:GLOW,color:0x9db8e8,transparent:true,opacity:0.16,depthWrite:false,fog:false})));
 moonGlow.scale.setScalar(58); moonGlow.position.copy(moon.position); moonGlow.renderOrder=-8; skyGroup.add(moonGlow); enableBloom(moonGlow);   // a hold-mag lágy glow-ja izzik
-const moonHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x5f7fd0,transparent:true,opacity:0.16,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+const moonHalo=new THREE.Sprite(atSky(new THREE.SpriteMaterial({map:GLOW,color:0x5f7fd0,transparent:true,opacity:0.16,depthWrite:false,fog:false,blending:THREE.AdditiveBlending})));
 moonHalo.scale.setScalar(190); moonHalo.position.copy(moon.position); moonHalo.renderOrder=-8; skyGroup.add(moonHalo);
 
 /* hullócsillag: ritkán egy vékony fénycsík húz át az égen (skyGroup-ban, a kamerával utazik) */
 const shootStar=(function(){
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
-  const ln=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xdfeaff,transparent:true,opacity:0,fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));
+  const ln=new THREE.Line(g,atSky(new THREE.LineBasicMaterial({color:0xdfeaff,transparent:true,opacity:0,fog:false,depthWrite:false,blending:THREE.AdditiveBlending})));
   ln.frustumCulled=false; ln.renderOrder=-7; skyGroup.add(ln); enableBloom(ln);
   let t=-1, next=rand(6,14); const a=new THREE.Vector3(), v=new THREE.Vector3();
   return function(dt){
@@ -116,6 +119,6 @@ for(let i=0;i<SCOUNT;i++){ const a=rand(0,6.28), r=rand(2,ARENA_R+12);
 const sGeo=new THREE.BufferGeometry(); sGeo.setAttribute('position',new THREE.BufferAttribute(sPos,3));
 scene.add(new THREE.Points(sGeo,new THREE.PointsMaterial({map:GLOW,color:0x7fb8d8,size:0.13,sizeAttenuation:true,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false})));
 // faint additive ground-mist disc hugging the moss (reads as low fog band)
-const mist=mesh(new THREE.CircleGeometry(120,48), new THREE.MeshBasicMaterial({map:GLOW,color:0x2b3f5e,transparent:true,opacity:0.07,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}), 0, GROUND_Y+0.06, 0);
+const mist=mesh(flatDisc(120,48), new THREE.MeshBasicMaterial({map:GLOW,color:0x2b3f5e,transparent:true,opacity:0.07,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}), 0, GROUND_Y+0.06, 0);
 mist.rotation.x=-Math.PI/2; mist.castShadow=false; mist.receiveShadow=false; scene.add(mist);
 

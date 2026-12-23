@@ -1,7 +1,8 @@
 name: Tests
 
 # Runs on every pull request and push to main:
-#  - unit tests (animations, combat) and the single-file build check
+#  - unit tests (animations, combat, physics, level, rendering, co-op server)
+#    and the single-file build check
 #  - the scripted browser playthrough against the built game (headless Chrome,
 #    software WebGL): no errors, no shader compiles after the warm-up
 on:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # the playthrough alone takes about 25 minutes on a GitHub runner (no GPU)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,6 +1,6 @@
 html,body{margin:0;padding:0;overflow:hidden;background:#0a1018;height:100%;
   font-family:-apple-system,'Segoe UI',sans-serif;-webkit-user-select:none;user-select:none;color:#e9f1ff;cursor:none;}
-.touch body{cursor:default;}
+.touch body{cursor:default;touch-action:none;}
 canvas{display:block;touch-action:none;}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
 
@@ -17,6 +17,10 @@ canvas{display:block;touch-action:none;}
 }
 #hud, #elhud, #ulthud, #dmgnums, #combo, #bossbar, #buffs, #callout, #dmgdir{ opacity:0; transition:opacity .35s; }
 body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums, body.ingame #combo, body.ingame #bossbar, body.ingame #buffs, body.ingame #callout, body.ingame #dmgdir{ opacity:1; }
+
+/* NAGY KIJELZŐ (2K, 4K): a HUD és a menük arányosan nőnek (--hz: 20-audio-input.js; 1080p-ig 1), nem maradnak apró, fix pixelméretűek.
+   A zoom a vh/vw egységet is nagyítja, ezért az ablakhoz mért magasságok a --hz-vel osztva számolnak. */
+:is(#hud,#elhud,#ulthud,#combo,#buffs,#dmgdir,#carnage,#frenzy,#topstack,#arsenalHud,#chainHud,#cataHud,#coopHud,#langBtn,#lockhint,.screen>*){zoom:var(--hz,1);}
 
 /* célkereszt: pont + 4 szár (feszítéskor szétnyílik) + töltés-gyűrű + találat-jelölő */
 #cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;}
@@ -67,6 +71,9 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 @keyframes scoreBump{0%{transform:scale(1.25);color:#fff;}100%{transform:scale(1);}}
 #score small{display:block;font:600 10px/1.2 var(--f-body);letter-spacing:.24em;text-transform:uppercase;color:var(--ink-muted);margin-top:3px;}
 #score .best{font:600 10px/1.2 var(--f-body);letter-spacing:.14em;color:var(--ink-faint);margin-top:3px;text-transform:uppercase;}
+/* FPS-kijelző (Beállítások): a nyelv-gomb mellett, érintőn az életerő-panel mellett */
+#fps{position:fixed;left:calc(76px + env(safe-area-inset-left));top:calc(13px + env(safe-area-inset-top));z-index:6;display:none;white-space:pre;font:600 11px/1.35 var(--f-body);color:var(--ink-muted);text-shadow:var(--ts-hud);font-variant-numeric:tabular-nums;pointer-events:none;}
+#fps.on{display:block;} #fps::first-line{font:700 15px/1.3 var(--f-disp);color:#a8f0c8;} #fps.mid::first-line{color:var(--gold);} #fps.low::first-line{color:var(--ember);}
 #combo{position:fixed;top:78px;right:18px;z-index:6;text-align:right;pointer-events:none;transform-origin:right top;visibility:hidden;}
 #combo.on{visibility:visible;}
 #combo .cx{font:700 34px/1 var(--f-disp);color:var(--gold);text-shadow:0 0 18px rgba(255,170,60,.55),var(--ts-hud);letter-spacing:.02em;display:inline-block;}
@@ -130,11 +137,11 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 
 /* lebegő sebzés-számok */
 #dmgnums{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;}
-.dn{position:absolute;left:0;top:0;display:none;font:700 19px/1 var(--f-disp);color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.95),0 0 3px #000;white-space:nowrap;will-change:transform,opacity;}
-.dn.head{font-size:28px;color:var(--gold);text-shadow:0 0 14px rgba(255,180,60,.9),0 2px 6px #000;}
-.dn.crit{font-size:25px;color:#ffb0a0;text-shadow:0 0 12px rgba(255,90,60,.9),0 2px 6px #000;}
-.dn.pts{font-size:16px;color:var(--cyan);letter-spacing:.06em;}
-.dn.el-fire{color:#ff9a5a;font-size:15px;} .dn.el-ice{color:#a8e0ff;font-size:15px;} .dn.el-poison{color:#b6e86a;font-size:15px;} .dn.el-lightning{color:#cdb8ff;font-size:15px;}
+.dn{position:absolute;left:0;top:0;display:none;font:700 calc(19px*var(--hz,1))/1 var(--f-disp);color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.95),0 0 3px #000;white-space:nowrap;will-change:transform,opacity;}
+.dn.head{font-size:calc(28px*var(--hz,1));color:var(--gold);text-shadow:0 0 14px rgba(255,180,60,.9),0 2px 6px #000;}
+.dn.crit{font-size:calc(25px*var(--hz,1));color:#ffb0a0;text-shadow:0 0 12px rgba(255,90,60,.9),0 2px 6px #000;}
+.dn.pts{font-size:calc(16px*var(--hz,1));color:var(--cyan);letter-spacing:.06em;}
+.dn.el-fire,.dn.el-ice,.dn.el-poison,.dn.el-lightning{font-size:calc(15px*var(--hz,1));} .dn.el-fire{color:#ff9a5a;} .dn.el-ice{color:#a8e0ff;} .dn.el-poison{color:#b6e86a;} .dn.el-lightning{color:#cdb8ff;}
 
 /* sebzés-irány jelző + alacsony élet lüktetés */
 #dmgdir{position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;}
@@ -195,7 +202,7 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 .card button.gfxbtn{font:800 13px/1 inherit;letter-spacing:.08em;padding:9px 14px;border-radius:10px;
   background:#1b2942;color:#a9bcdc;box-shadow:none;}
 .card button.gfxbtn.on{background:#7fe2ff;color:#061018;}
-/* --- Főmenü: 3 lapos ismertető (Alapok / Elemek / Taktika) — a JÁTÉK gomb mindig látszik --- */
+/* --- Főmenü: lapozható ismertető (Alapok / Elemek / Taktika / Pálya / Beállítások) — a JÁTÉK gomb mindig látszik --- */
 .menucard{max-width:640px;padding:30px 30px 26px;}
 .menucard .tagline{margin:4px 0 10px;}
 .mtabs{display:flex;gap:6px;justify-content:center;margin:8px 0 0;}
@@ -233,10 +240,25 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 .mstart .gfxrow{margin-bottom:14px;align-items:center;}
 .gfxlab{font:700 11px/1 inherit;letter-spacing:.2em;color:#7d92b8;margin-right:6px;align-self:center;}
 @media (max-width:560px){ .mgrid2{grid-template-columns:1fr;} .card button.mnav{display:none;} .menucard{padding:24px 18px 22px;} }
-#coopWaitList li{display:flex;align-items:center;gap:8px;padding:3px 0;font:700 15px/1.3 inherit;color:#c3d4f0;}
+/* CO-OP várószoba */
+#coopWaitCode{color:var(--cyan);letter-spacing:.18em;}
+#coopWait .keys{margin:12px 0 14px;}
+#coopWaitList{list-style:none;margin:6px auto 20px;padding:0;width:max-content;min-width:180px;max-width:100%;text-align:left;}
+#coopWaitList li{display:flex;align-items:center;gap:8px;padding:3px 0;font:700 15px/1.3 var(--f-body);color:var(--ink-soft);}
 #coopWaitList li .pd{width:8px;height:8px;border-radius:50%;background:#5fe0ff;flex:none;box-shadow:0 0 6px rgba(95,224,255,.7);}
-#coopWaitList li.me{color:#ffe9c0;} #coopWaitList li.me .pd{background:#ffd27a;}
-#coopWaitList li .tag{margin-left:auto;font:700 10px/1 inherit;letter-spacing:.1em;color:#8fa6c9;text-transform:uppercase;}
+#coopWaitList li.me{color:#ffe9c0;} #coopWaitList li.me .pd{background:var(--gold);}
+#coopWaitList li .tag{margin-left:auto;font:700 10px/1 var(--f-body);letter-spacing:.1em;color:var(--ink-faint);text-transform:uppercase;}
+#pause .coopInvite{display:block;margin:0 auto 16px;}
+/* CO-OP csapatpanel: a társak színe, neve és élete; csak játék közben látszik */
+#coopHud{position:fixed;left:18px;top:60px;z-index:6;width:190px;box-sizing:border-box;padding:7px 11px;border-radius:12px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--sh-glass);
+  font:700 12px/1 var(--f-body);color:var(--ink-soft);pointer-events:none;opacity:0;transition:opacity .35s;}
+body.ingame #coopHud{opacity:1;}
+#coopHud .ch{display:none;padding:2px 0 5px;color:var(--gold);letter-spacing:.04em;} #coopHud.off .ch{display:block;animation:hpLow 1s ease-in-out infinite;}
+#coopHud ul{list-style:none;margin:0;padding:0;}
+#coopHud li{display:grid;grid-template-columns:8px minmax(0,1fr) 72px;align-items:center;gap:7px;height:18px;} #coopHud li.none{display:block;line-height:18px;color:var(--ink-faint);font-weight:600;}
+#coopHud .pd{width:8px;height:8px;border-radius:50%;} #coopHud .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#coopHud .ph{height:6px;border-radius:3px;background:rgba(8,14,28,.75);overflow:hidden;} #coopHud .ph i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#c9521f,var(--ember),var(--gold));transition:transform .2s;}
+#coopHud li.low .nm{color:#ff8a6a;} #coopHud li.low .ph i{background:linear-gradient(90deg,#8a1410,#ff3a2a);} #coopHud li.down{opacity:.5;} #coopHud li.down .nm{text-decoration:line-through;}
 /* ELEM-TAKTIKA: elemi lánc a célkereszt alatt + hullám-ómen a hullám-kijelző alatt */
 #chainHud{position:fixed;left:50%;top:calc(50% + 44px);transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;text-shadow:var(--ts-hud);}
 #chainHud[hidden]{display:none;}

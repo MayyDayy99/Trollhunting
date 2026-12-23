@@ -1,0 +1,41 @@
+/* MÉSZÁRLÁS-HUD (24-carnage.js): többszörös ölés, kivégzés-lista, vérdíj, VÉRSZOMJ-csík, képernyőre fröccsenő vér */
+#carnage, #frenzy{opacity:0;transition:opacity .35s;pointer-events:none;}
+body.ingame #carnage, body.ingame #frenzy{opacity:1;}
+body.coopgame #carnage, body.coopgame #frenzy{display:none;}
+.cg-multi{position:fixed;left:50%;top:55%;transform:translateX(-50%);z-index:7;text-align:center;visibility:hidden;white-space:nowrap;}
+.cg-multi b{display:block;font:700 clamp(28px,4vw,54px)/1 var(--f-disp);letter-spacing:.10em;color:#ffe3c4;text-shadow:0 0 2px #2a0305,0 0 26px rgba(255,60,30,.75),0 4px 18px #000;}
+.cg-multi span{display:block;margin-top:5px;font:600 11px/1 var(--f-body);letter-spacing:.30em;text-transform:uppercase;color:var(--cream);text-shadow:var(--ts-hud);}
+.cg-multi.t2 b{color:#ffb46a;font-size:clamp(32px,4.6vw,62px);} .cg-multi.t3 b{color:#ff7a45;font-size:clamp(36px,5.2vw,70px);} .cg-multi.t4 b{color:#ff4a2e;font-size:clamp(38px,5.8vw,80px);text-shadow:0 0 2px #2a0305,0 0 40px rgba(255,40,20,.95),0 4px 18px #000;}
+.cg-multi.go{visibility:visible;animation:cgMulti 1.5s cubic-bezier(.2,.9,.3,1) both;}
+@keyframes cgMulti{0%{opacity:0;transform:translateX(-50%) scale(2.3) rotate(-3deg);}10%{opacity:1;transform:translateX(-50%) scale(.94) rotate(-1.5deg);}18%{transform:translateX(-50%) scale(1.04) rotate(-1.5deg);}26%{transform:translateX(-50%) scale(1) rotate(-1.5deg);}78%{opacity:1;}100%{opacity:0;transform:translateX(-50%) translateY(10px) scale(.98) rotate(-1.5deg);}}
+.cg-bounty{position:fixed;right:18px;top:158px;z-index:6;display:flex;align-items:center;gap:9px;padding:7px 11px 7px 10px;border-radius:8px;background:rgba(8,14,28,.52);border:1px solid rgba(255,90,60,.30);font:600 12px/1.2 var(--f-body);color:var(--cream);text-shadow:var(--ts-hud);}
+.cg-bounty i{width:9px;height:9px;transform:rotate(45deg);background:#e2452c;box-shadow:0 0 9px rgba(255,80,40,.9);flex:none;} .cg-bounty em{font:700 13px/1 var(--f-disp);font-style:normal;color:var(--gold);}
+.cg-bounty.pop{animation:cgPop .45s ease-out;} @keyframes cgPop{0%{transform:scale(1.14);border-color:rgba(255,170,90,.95);}100%{transform:none;}}
+.cg-feed{position:fixed;right:18px;top:202px;z-index:6;text-align:right;}
+.cg-feed div{font:700 13px/1.65 var(--f-disp);letter-spacing:.10em;color:#f0c9b4;text-shadow:0 0 10px rgba(255,60,30,.45),var(--ts-hud);animation:cgFeed .22s ease-out;transition:opacity .3s, transform .3s;}
+.cg-feed div.fresh{color:var(--gold);} .cg-feed div.out{opacity:0;transform:translateX(16px);} @keyframes cgFeed{from{opacity:0;transform:translateX(30px) scale(1.15);}}
+#frenzy{position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:6;width:300px;text-align:center;}
+#frenzy span{font:700 10px/1 var(--f-body);letter-spacing:.26em;color:#ff9b82;text-shadow:var(--ts-hud);}
+#frenzy div{height:6px;margin-top:5px;border-radius:4px;overflow:hidden;background:rgba(8,14,28,.62);box-shadow:inset 0 0 0 1px rgba(255,90,60,.28);}
+#frenzy i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#7a0d10,#e2352a 60%,#ff9a5a);}
+body.frenzy #frenzy span{color:#ffd9b0;font-size:13px;text-shadow:0 0 14px rgba(255,60,30,.95);} body.frenzy #frenzy div{box-shadow:0 0 16px rgba(255,60,30,.75);}
+#frenzyfx{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(150,10,8,.30) 82%,rgba(120,0,4,.62) 100%);}
+body.frenzy.ingame #frenzyfx{opacity:1;animation:cgBeat .84s ease-in-out infinite;} @keyframes cgBeat{0%,100%{filter:brightness(1);}22%{filter:brightness(1.55);}44%{filter:brightness(1.1);}}
+#bloodscreen{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background-size:100% 100%;}
+.touch .cg-feed{display:none;} .touch .cg-multi{top:58%;} .touch .cg-multi b{font-size:clamp(20px,5.4vh,34px);} .touch .cg-multi span{font-size:9px;}
+.touch .cg-bounty{right:auto;left:50%;transform:translateX(-50%);top:calc(72px + env(safe-area-inset-top));padding:3px 8px;font-size:10px;white-space:nowrap;} .touch .cg-bounty.pop{animation:none;}
+.touch #frenzy{bottom:auto;top:calc(60px + env(safe-area-inset-top));width:150px;} .touch #frenzy span{display:none;} .touch #frenzy div{height:5px;margin-top:0;}
+@media (prefers-reduced-motion:reduce){ body.frenzy.ingame #frenzyfx{animation:none;} }
+/* középső HUD-oszlop (buildTopStack): az elemek egymás alatt, saját fix helyzet nélkül */
+#topstack{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:7;width:min(760px,56vw);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;}
+#topstack .ts-top{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:calc(24vh/var(--hz,1) - 102px);}
+html #topstack #bossbar, html #topstack #omenHud, html #topstack #toast, html #topstack #callout, html #topstack #frenzy, html #topstack .cg-bounty{position:static;transform:none;}
+html #topstack #toast{transform:scale(.6);} html #topstack #toast.show{transform:scale(1);}
+html #topstack #callout.go{animation-name:calloutStack;transform-origin:50% 0;} html #topstack .cg-bounty.pop{animation:none;}
+@keyframes calloutStack{0%{opacity:0;transform:scale(1.8);letter-spacing:.6em;}16%{opacity:1;transform:scale(1);letter-spacing:.3em;}75%{opacity:1;}100%{opacity:0;transform:translateY(-5px);}}
+html:not(.touch) #topstack{width:min(760px,max(240px,calc(100vw - 520px)));}   /* a jobb oldali vérdíj és ölés-lista mellett marad */
+html.touch #topstack{top:calc(74px*var(--u) + env(safe-area-inset-top));gap:6px;width:min(560px,58vw);}
+html.touch #topstack .ts-top{gap:4px;min-height:0;}
+html.touch #topstack #toast{font-size:clamp(15px,5.4vh,24px);} html.touch #topstack #bossbar .bn{font-size:10px;margin-bottom:3px;} html.touch #topstack #bossbar .bt{height:8px;}
+html.touch #topstack #bossbar.on ~ .cg-bounty{display:none;} /* főellenségnél a vérdíj helyet ad */
+#topstack .cg-bounty{opacity:0;} body.ingame #topstack .cg-bounty{opacity:1;} body.coopgame #topstack .cg-bounty{display:none;}

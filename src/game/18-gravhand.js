@@ -70,7 +70,7 @@ const GRAVHAND=(function(){
   }
   function reset(){ view.show=0; view.k=0; view.root.visible=false; ghost.root.visible=false; }
   function warm(){ view.root.visible=true; ghost.root.visible=true; ghostMat.opacity=0.4; ghostRune.opacity=0.8; ghost.root.position.set(120,GROUND_Y+1,124); }
-  return { ready, gesture, spectral, update, reset, warm };
+  return { ready, gesture, spectral, update, reset, warm, stow(){ view.show=0; }, get shown(){ return view.k>0.3; } };
 })();
 const _gvF=new THREE.Vector3(), _gvA=new THREE.Vector3(), _gvB=new THREE.Vector3();
 function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közelebbiek előre
@@ -82,11 +82,11 @@ function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közeleb
     out.push([d,m]); }
   out.sort((a,b)=>a[0]-b[0]); return {list:out.slice(0,max).map(e=>e[1]), fx, fz};
 }
-function gravHit(m, dmg, head){
+function gravHit(m, dmg, head, src){
   dmg*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m);
   m.hp-=dmg; m.hurtFlash=0.22;
   if(currentElement!=='base' && m.el!==currentElement) applyStatus(m, currentElement, 0);   // a kiválasztott elem negyed erővel ráragad (zónába / reakcióhoz)
-  if(m.hp<=0 && m.alive){ killMonster(m, !!head); return true; }
+  if(m.hp<=0 && m.alive){ killMonster(m, !!head, src||'grav'); return true; }
   return false;
 }
 // 1. FELEMELÉS
@@ -117,7 +117,7 @@ function gravSlam(){
   const quake=(x,z,r,mul)=>{ DUSTPOOF.spawn(x,GROUND_Y,z,r*1.3); VFX.decal(x,GROUND_Y,z,r*0.45,1,0x1a1410,0.85,8,GRAV_COL,1.2);
     EFX.ring(x,GROUND_Y+0.05,z,0xd8ccff,0.4,r,0.45,0.9); VFX.debris(x,GROUND_Y+0.2,z,12,[0x6e665c,0x8a8f99,0x5a4a3a],6,{up:0.4,lift:3,life:0.8,grav:12,w:0.08});
     for(const m of nearestTrolls(x,z,null,r,8)){ if(hitSet.has(m) || !m.alive) continue; hitSet.add(m); if(m.grav) continue;
-      m.rooted=Math.max(m.rooted||0,0.6); gravHit(m,dmg*mul); } };
+      m.rooted=Math.max(m.rooted||0,0.6); gravHit(m,dmg*mul,false,'slam'); } };
   for(const m of lifted){ m.grav.slam=0.075; m.grav.slam0=0.075; m.grav.sy=m.g.position.y-GROUND_Y; m.grav.dmg=dmg*(1+0.15*m.grav.h);   // gyorsabb zuhanás
     const p=m.g.position; for(let i=0;i<10;i++){ const a=rand(0,6.283), r=rand(0.3,1.2); VFX.streak(p.x+Math.cos(a)*r,p.y+rand(1,3.5),p.z+Math.sin(a)*r, 0,-rand(16,24),0, i%2?0xd8ccff:GRAV_COL, rand(0.16,0.24),0,1,0.03,0.7); } }   // lefelé csapó vonalak   // a magasból lecsapódás nagyobbat üt (a becsapódást az update intézi)
   if(!lifted.length) quake(cx,cz,3.5,0.7);
@@ -133,7 +133,7 @@ function gravPush(){
   EFX.ring(player.pos.x+fx*2,GROUND_Y+0.05,player.pos.z+fz*2,GRAV_COL,0.5,5,0.4,0.8);
   for(const m of list){
     const dx=m.g.position.x-player.pos.x, dz=m.g.position.z-player.pos.z, d=Math.hypot(dx,dz)||1;
-    if(gravHit(m,dmg)) continue;
+    m._kx={src:'push',dx:dx/d,dy:0,dz:dz/d,pow:1}; if(gravHit(m,dmg,false,'push')) continue;
     if(gravWeight(m)>=2){ m.knock={vx:dx/d*8, vz:dz/d*8, t:0, dur:0.45, hit:new Set(), y0:m.g.position.y, flip:0, arc:0.25}; m.rooted=Math.max(m.rooted||0,0.5); GHAND.knocked.add(m); continue; }   // nehéz: ~2 m-t taszít rajta
     const mass=Math.max(0.7,(m.scale||1));
     m.knock={vx:dx/d*40/Math.sqrt(mass), vz:dz/d*40/Math.sqrt(mass), t:0, dur:0.75, hit:new Set(), y0:m.g.position.y, flip:rand(0.8,1.2)};   // messzebb (~15 m)
@@ -161,19 +161,19 @@ function updateGravHand(dt){
   const T=GHAND.clock;
   for(const m of GHAND.lifted){ const g=m.grav; if(!m.alive || !g){ GHAND.lifted.delete(m); if(m.alive){ m.g.rotation.x=0; m.g.rotation.z=0; gravSquash(m,1); } continue; }
     const p=m.g.position;
-    if(g.slam!=null){ g.slam-=dt; const k=Math.max(0,g.slam/g.slam0); p.y=GROUND_Y+g.sy*k*k; gravSquash(m,1.35); gravFlail(m,T,1);   // zuhanás közben megnyúlik
+    if(g.slam!=null){ g.slam-=dt; const k=Math.max(0,g.slam/g.slam0), G=mobGround(p.x,p.z); p.y=GROUND_Y+G+(g.sy-G)*k*k; gravSquash(m,1.35); gravFlail(m,T,1);   // zuhanás közben megnyúlik
       if(Math.random()<0.8) VFX.streak(p.x+rand(-0.6,0.6),p.y+rand(1,2.5),p.z+rand(-0.6,0.6),0,-22,0,0xd8ccff,0.12,0,1,0.03,0.6);
-      if(g.slam<=0){ p.y=GROUND_Y; m.grav=null; GHAND.lifted.delete(m); m.g.rotation.x=0; m.g.rotation.z=0;
+      if(g.slam<=0){ p.y=GROUND_Y+G; m.grav=null; GHAND.lifted.delete(m); m.g.rotation.x=0; m.g.rotation.z=0;
         const shatter=m.frozenSolid>0; if(shatter){ shatterShell(m); }
         m.rooted=Math.max(m.rooted||0,1.4); m.squash={t:0}; GHAND.squash.add(m);   // becsapódás: összelapul, majd visszarugózik
         if(GHAND.slamHitSet) GHAND.slamHitSet.add(m);   // a lecsapódó troll a saját földrengését nem kapja meg még egyszer
         if(GHAND.slamQuake) GHAND.slamQuake(p.x,p.z,3.4,0.6);
         DUSTPOOF.spawn(p.x,GROUND_Y,p.z,4.2); VFX.decal(p.x,GROUND_Y,p.z,1.6,1,0x1a1410,0.85,9,GRAV_COL,1.2);
         if(!GHAND.slamStopT || GHAND.clock-GHAND.slamStopT>0.4){ GHAND.slamStopT=GHAND.clock; slowT=Math.max(slowT,0.14); }   // rövid „hitstop” a becsapódásnál
-        gravHit(m,g.dmg*(shatter?2:1)); shake=Math.max(shake,0.75); }
+        gravHit(m,g.dmg*(shatter?2:1),false,'slam'); shake=Math.max(shake,0.75); }
       continue; }
     g.t+=dt; const u=g.t/g.dur;
-    if(u>=1){ p.y=GROUND_Y; m.grav=null; GHAND.lifted.delete(m); m.g.rotation.x=0; m.g.rotation.z=0; gravSquash(m,1); DUSTPOOF.spawn(p.x,GROUND_Y,p.z,2.6); continue; }   // lejárt: visszahuppan
+    if(u>=1){ p.y=GROUND_Y+mobGround(p.x,p.z); m.grav=null; GHAND.lifted.delete(m); m.g.rotation.x=0; m.g.rotation.z=0; gravSquash(m,1); DUSTPOOF.spawn(p.x,GROUND_Y,p.z,2.6); continue; }   // lejárt: visszahuppan
     const rise=Math.min(1,u*6), fall=u>0.86?(u-0.86)/0.14:0;
     p.y=GROUND_Y+g.h*(1-Math.pow(1-rise,3))*(1-fall*fall)+Math.sin(g.t*5)*0.12;
     const pull=dt*1.6; p.x+=(g.cx-p.x)*Math.min(1,pull*0.5); p.z+=(g.cz-p.z)*Math.min(1,pull*0.5);   // a mező közepe felé sodródnak
@@ -189,7 +189,7 @@ function updateGravHand(dt){
   for(const m of GHAND.knocked){ const k=m.knock; if(!m.alive || !k){ GHAND.knocked.delete(m); continue; }
     k.t+=dt; const u=k.t/k.dur, p=m.g.position, sp=Math.max(0,1-u);
     const nx=p.x+k.vx*sp*dt, nz=p.z+k.vz*sp*dt, r=(m.bodyR||0.5)*0.9;
-    const res=pushMob(nx,nz,r); p.x=res.x; p.z=res.z; p.y=GROUND_Y+Math.sin(Math.min(1,u)*Math.PI)*(k.arc!=null?k.arc:1.6);   // magas ív (a nehéznek alacsony)
+    const res=pushMob(nx,nz,r); p.x=res.x; p.z=res.z; p.y=GROUND_Y+mobGround(p.x,p.z)+Math.sin(Math.min(1,u)*Math.PI)*(k.arc!=null?k.arc:1.6);   // magas ív (a nehéznek alacsony)
     m.g.rotation.x=-Math.min(1,u)*6.283*(k.flip!=null?k.flip:1)*0.85;   // hátraszaltó repülés közben
     if(k.flip!==0){ if(m.arms && m.arms.L) m.arms.L.rotation.x=-2.2; if(m.arms && m.arms.R) m.arms.R.rotation.x=-2.2; }
     if(sp>0.15){ const vl=Math.hypot(k.vx,k.vz)||1;   // OLDALRA futó sebesség-vonalak a repülés mögött
@@ -206,7 +206,7 @@ function updateGravHand(dt){
       gravHit(o,gravDmg()*0.6); const dx=o.g.position.x-p.x, dz=o.g.position.z-p.z, d=Math.hypot(dx,dz)||1;
       if(o.alive && !o.knock){ if(gravWeight(o)>=2){ o.rooted=Math.max(o.rooted||0,0.4); continue; }   // nehezet nem dönt fel
         o.knock={vx:dx/d*14,vz:dz/d*14,t:0,dur:0.45,hit:new Set([m]),flip:0.5}; o.rooted=Math.max(o.rooted||0,0.6); GHAND.knocked.add(o); } }
-    if(u>=1){ p.y=GROUND_Y; m.g.rotation.x=0; m.knock=null; GHAND.knocked.delete(m); DUSTPOOF.spawn(p.x,GROUND_Y,p.z,2.4); m.squash={t:0}; GHAND.squash.add(m); }   // landolás: porfelhő + lapulás
+    if(u>=1){ p.y=GROUND_Y+mobGround(p.x,p.z); m.g.rotation.x=0; m.knock=null; GHAND.knocked.delete(m); DUSTPOOF.spawn(p.x,GROUND_Y,p.z,2.4); m.squash={t:0}; GHAND.squash.add(m); }   // landolás: porfelhő + lapulás
   }
 }
 function resetGravHand(){ GHAND.stage=0; GHAND.lastT=-99;

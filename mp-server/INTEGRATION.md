@@ -71,20 +71,21 @@ returns the game to pure single-player with zero networking.
 
 - `onWelcome(info)` — `{ id, room, you, players, wave, score, max, tickHz, authority }`
 - `onState(state)` — ~20 Hz snapshot: `{ tick, wave, score, players[], monsters[] }`.
-  Use it to position peer avatars and (eventually) the shared monsters.
+  Positions the peer avatars and the shared monsters.
+- `onMonsterFx(fx)` — what the trolls do between two snapshots (strikes, spells,
+  thrown rocks, reactions). Display only; the damage is in `state.players[].hp`.
 - `onArrow / onHit / onPeerJoined / onPeerLeft / onChat / onSpawnWave / onPlayerDown`.
 
-## What you still have to build (gameplay, not transport)
+## How the game uses it (`src/game/29-coop.js`, `29-coop-avatar.js`)
 
-The transport is done; the **gameplay reconciliation** is the real work:
+- **The map** is built from fixed random seeds when `?room=` is present
+  (`worldSeed` in `00-core.js`), so every player of a room sees the same trees and
+  rocks. Whoever presses START sends the obstacles to the server (`coopMap`).
+- **Trolls** live in the same `monsters[]` array as in single-player, marked with
+  `coopRemote` and a `netId`; the local AI, spawner and death logic skip them.
+  `coopInterp` moves them, `coopAct` plays their turning, strikes and spells.
+- **Peers** are full archer figures (`AVATAR`) that aim, walk and fall like the
+  player does.
+- Wave, score and the own health come from `state`.
 
-1. Render **peer archers** (a simple capsule + bow) from `state.players`.
-2. Switch monster ownership to the **server** (`state.monsters`) instead of the
-   local `monsters[]` array — currently a STUB on the server (see `server.js`
-   `stepWaves` TODOs). Give each monster a stable `netId` so `sendHit` can refer
-   to it.
-3. Suppress the local wave spawner when `coop` is active; drive waves from
-   `onSpawnWave` / `state.wave` instead.
-4. Share score from `state.score` rather than the local `score`.
-
-None of the above affects single-player, which keeps using the local arrays.
+None of this affects single-player, which keeps using the local arrays.

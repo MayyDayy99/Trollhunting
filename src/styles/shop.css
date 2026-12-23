@@ -4,8 +4,9 @@
 #shop:not(.hide) .shopwrap{ animation: shopRise .42s cubic-bezier(.2,.9,.25,1) both; }
 @keyframes shopFade{ from{opacity:0} to{opacity:1} }
 @keyframes shopRise{ from{opacity:0; transform:translateY(34px) scale(.93)} to{opacity:1; transform:none} }
-#shop .shopwrap{max-width:980px;width:94%;padding:22px 24px;max-height:94vh;display:flex;flex-direction:column;}
-#shop .shop-lanes{overflow-y:auto;min-height:0;}
+#shop .shopwrap{box-sizing:border-box;max-width:1030px;width:100%;padding:22px 24px;max-height:calc(100vh/var(--hz,1) - 48px);max-height:calc(100dvh/var(--hz,1) - 48px);display:flex;flex-direction:column;}   /* 48px: a .screen felső + alsó margója */
+#shop .shopwrap>*{flex:none;}
+#shop .shop-lanes{flex:0 1 auto;overflow-y:auto;min-height:0;}
 .upcard.locked{opacity:.5;filter:saturate(.4);cursor:default;}
 .upcard.locked:hover{transform:none;filter:saturate(.4);}
 .uc-cost.lock{color:#8fa6c9;background:rgba(120,140,180,.15);}
@@ -27,7 +28,7 @@
 .forge-bows button:disabled{opacity:.5;cursor:default;}
 #shop .forge-bows button.active{border-color:#d6b879;background:#25312a;opacity:1;}
 .forge-label{grid-column:1/-1;color:#d6b879;font:700 11px/1 var(--f-body);letter-spacing:.16em;}
-#arsenalHud{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#e6dec4;font:700 10px/1.4 var(--f-body);letter-spacing:.10em;text-shadow:0 1px 3px #000;padding:3px 11px;border-radius:999px;background:rgba(8,14,28,.52);border:1px solid rgba(214,184,121,.24);max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#arsenalHud{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#e6dec4;font:700 10px/1.4 var(--f-body);letter-spacing:.10em;text-shadow:0 1px 3px #000;padding:3px 11px;border-radius:999px;background:rgba(8,14,28,.52);border:1px solid rgba(214,184,121,.24);max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #arsenalHud[hidden]{display:none;}
 html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom));font-size:9px;padding:2px 9px;}
 .upcard{border-radius:12px;padding:8px 10px;cursor:pointer;background:rgba(18,28,48,.7);border:1px solid rgba(180,200,240,.16);transition:transform .1s, filter .12s;}
@@ -107,23 +108,21 @@ html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom)
 .mobile-el{min-width:44px;height:40px;border-radius:999px;border:1px solid rgba(180,200,240,.16);background:rgba(8,14,28,.22);color:#d8f4dc;
   font:900 11px/1 -apple-system,'Segoe UI',sans-serif;box-shadow:inset 0 0 12px rgba(255,255,255,.04);touch-action:none;}
 .mobile-el.on{color:#061018;background:linear-gradient(135deg,rgba(234,247,255,.78),rgba(127,226,255,.58) 45%,rgba(255,210,122,.58));box-shadow:0 0 18px rgba(127,226,255,.28);}
-#rotateHint{display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none;
-  background:rgba(6,10,18,.72);font:800 18px/1.35 -apple-system,'Segoe UI',sans-serif;color:#ffe7b8;text-shadow:0 2px 10px #000;}
+#rotateHint{display:none;position:absolute;left:50%;top:40%;transform:translateX(-50%);width:max-content;max-width:80vw;box-sizing:border-box;padding:9px 16px;border-radius:12px;text-align:center;pointer-events:none;
+  background:rgba(6,10,18,.66);border:1px solid rgba(255,210,122,.28);font:700 13px/1.35 var(--f-body);color:#ffe7b8;text-shadow:0 2px 10px #000;animation:rotHint 8s ease-out both;}
 .touch #powwrap{bottom:calc(84px + env(safe-area-inset-bottom));}
 .touch #hpwrap{left:calc(18px + env(safe-area-inset-left));bottom:calc(178px + env(safe-area-inset-bottom));width:min(250px,36vw);}
 .touch #radar{right:calc(18px + env(safe-area-inset-right));bottom:calc(248px + env(safe-area-inset-bottom));width:112px;height:112px;}
 .touch #score{right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));}
 .touch #wave{top:calc(10px + env(safe-area-inset-top));}
 .touch .screen{padding:calc(18px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));}
-.touch .card{max-width:min(640px,94vw);padding:22px 18px;}
+.touch .card{box-sizing:border-box;max-width:min(640px,96vw);padding:22px 18px;}
 .touch .mpage{min-height:210px;}
 .touch .mobile-actions,.touch .mobile-elements,#mobileMove{user-select:none;-webkit-user-select:none;}
 #langBtn{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:30;width:52px;height:38px;border-radius:999px;
   border:1px solid rgba(190,238,178,.24);background:rgba(8,14,28,.38);color:#d8f4dc;font:900 12px/1 -apple-system,'Segoe UI',sans-serif;letter-spacing:.08em;box-shadow:0 8px 24px rgba(0,0,0,.28);backdrop-filter:blur(5px);cursor:pointer;}
-@media (orientation:portrait) and (pointer:coarse){
-  .touch #rotateHint{display:flex;}
-  .touch .mobile-actions,.touch .mobile-elements,.touch #mobileMove,.touch #mobileLook,.touch #mobileShootAlt,.touch #mobilePause,.touch #mobileFullscreen,.touch #mobileRotate{opacity:.25;}
-}
+@media (orientation:portrait) and (pointer:coarse){ .touch #rotateHint{display:block;} }   /* csak ajánlás: pár másodperc után eltűnik, a játék álló telefonon is kezelhető (mobile.css) */
+@keyframes rotHint{0%{opacity:0;}5%,72%{opacity:1;}100%{opacity:0;visibility:hidden;}}
 
 /* ELEM-TAKTIKA: kataklizma-töltés az arzenál-sor fölött */
 #cataHud{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#cfe6ff;font:700 10px/1.4 var(--f-body);letter-spacing:.14em;text-shadow:var(--ts-hud);}

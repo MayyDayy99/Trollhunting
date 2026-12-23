@@ -1,8 +1,8 @@
 /* ===================== TURBÓ: új feliratok (HU/EN) + mentett beállítások + futam-statisztika ===================== */
 I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'KITÉRÉS · Q', combo:'sorozat', best:'rekord {n}', boss:'TROLL KIRÁLY',
   bossWave:'HULLÁM {n} — ☠ A TROLL KIRÁLY!', bossDown:'☠ A KIRÁLY ELESETT! +{n}', slam:'FÖLDRENGÉS — UGORJ!', perfect:'TÖKÉLETES!', flawless:'SÉRTETLEN HULLÁM +{n}',
-  over:'TÚLTÖLTÉS {n}', inv:'SÉRTHETETLEN {n}', next:'következő hullám: {n}', streaks:['DUPLA','TRIPLA','ÖLDÖKLÉS','MEGÁLLÍTHATATLAN','LEGENDA'],
-  setSens:'Egér-érzékenység', setFov:'Látószög', setVol:'Hangerő', setInv:'Fordított Y', setNums:'Sebzés-számok', setShake:'Képrázkódás',
+  over:'TÚLTÖLTÉS {n}', inv:'SÉRTHETETLEN {n}', next:'új hullám {n} mp múlva', streaks:['DUPLA','TRIPLA','ÖLDÖKLÉS','MEGÁLLÍTHATATLAN','LEGENDA'],
+  setSens:'Nézet-érzékenység', setFov:'Látószög', setVol:'Hangerő', setInv:'Fordított Y', setNums:'Sebzés-számok', setShake:'Képrázkódás', setFps:'FPS-kijelző',
   setHint:'A beállítások a böngészőben megmaradnak. A kontroller csatlakoztatva automatikusan működik.',
   statKills:'leterített troll', statHead:'fejlövés', statAcc:'pontosság', statCombo:'legjobb sorozat', statTime:'túlélt idő', statReact:'elemi reakció',
   newRec:'ÚJ REKORD!', bestLine:'Rekord: <b>{score}</b> pont · <b>{wave}</b>. hullám', mobDash:'KITÉR', vihar2:'VIHAR-TÚLTÖLTÉS!',
@@ -10,8 +10,8 @@ I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'
   tipPerfect:'<b>Tökéletes lövés:</b> engedd el abban a pillanatban, amikor a célkereszt-gyűrű <b>aranyra</b> vált — +30% sebzés. <b>Sorozat:</b> a gyors egymás utáni ölések pont-szorzót építenek.' };
 I18N.en.ui={ runHint:'RUN', tabSet:'Settings', dash:'DASH', dashKey:'DASH · Q', combo:'streak', best:'best {n}', boss:'TROLL KING',
   bossWave:'WAVE {n} — ☠ THE TROLL KING!', bossDown:'☠ THE KING HAS FALLEN! +{n}', slam:'GROUND SLAM — JUMP!', perfect:'PERFECT!', flawless:'FLAWLESS WAVE +{n}',
-  over:'OVERCHARGE {n}', inv:'INVULNERABLE {n}', next:'next wave: {n}', streaks:['DOUBLE','TRIPLE','RAMPAGE','UNSTOPPABLE','LEGENDARY'],
-  setSens:'Mouse sensitivity', setFov:'Field of view', setVol:'Volume', setInv:'Invert Y', setNums:'Damage numbers', setShake:'Screen shake',
+  over:'OVERCHARGE {n}', inv:'INVULNERABLE {n}', next:'next wave in {n} s', streaks:['DOUBLE','TRIPLE','RAMPAGE','UNSTOPPABLE','LEGENDARY'],
+  setSens:'Look sensitivity', setFov:'Field of view', setVol:'Volume', setInv:'Invert Y', setNums:'Damage numbers', setShake:'Screen shake', setFps:'FPS counter',
   setHint:'Settings are saved in your browser. A connected gamepad works automatically.',
   statKills:'trolls slain', statHead:'headshots', statAcc:'accuracy', statCombo:'best streak', statTime:'time survived', statReact:'reactions',
   newRec:'NEW RECORD!', bestLine:'Best: <b>{score}</b> pts · wave <b>{wave}</b>', mobDash:'DASH', vihar2:'STORM OVERCHARGE!',
@@ -48,7 +48,7 @@ I18N.en.combat={
 function loadJSON(k){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(_e){ return null; } }
 function saveJSON(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_e){} }
 const SET_KEY='mr_settings', BEST_KEY='mr_best';
-const SET=Object.assign({ sens:1, fov:(MOBILE_INPUT?80:72), vol:45, invY:false, dmgNums:true, shake:true }, loadJSON(SET_KEY)||{});   // telefonon tágabb alap-látószög
+const SET=Object.assign({ sens:1, fov:(MOBILE_INPUT?80:72), vol:45, invY:false, dmgNums:true, shake:true, fps:false }, loadJSON(SET_KEY)||{});   // telefonon tágabb alap-látószög
 SET.sens=Math.max(0.3,Math.min(2.5,+SET.sens||1)); SET.fov=Math.max(60,Math.min(100,+SET.fov||72)); SET.vol=Math.max(0,Math.min(100,(SET.vol==null?45:+SET.vol)));
 const BEST=Object.assign({ score:0, wave:0 }, loadJSON(BEST_KEY)||{});
 const STATS={ kills:0, heads:0, shots:0, hits:0, bestCombo:0, time:0, reacts:0 };
@@ -57,27 +57,30 @@ document.documentElement.lang=lang;
 /* SOLIDS ütközés-konstansok — KORÁN deklarálva: a tree()/rock()/buildLandmarks() már
    regisztrál ütközőt, ezért ezeknek a const-oknak előbb kell léteznie (TDZ-elkerülés). */
 const SOLIDS   = [];
+const SHOTS    = [];   // csak nyilat / lövedéket / rálátást fogó alakok (12-camera-collision.js: shotCyl, shotStrip)
 const PLAYER_R = 0.42;   // játékos vízszintes sugara
 const STEP     = 0.55;   // max automatikus fellépés-magasság
 const BOUND_R  = ARENA_R - 1.5; // 32.5 — a látható peremen belül tartja a játékost
 
 const scene = new THREE.Scene();
 /* LÁTVÁNY-TURBÓ: a köd/horizont színe EGY forrásból jön (HORIZON_SRGB), hogy a távoli tárgyak pontosan az ég aljába
-   olvadjanak. r128-ban a köd a tone-map + kódolás UTÁN keveredik, ezért composer-módban (lineáris target) lineárisra,
-   közvetlen renderben sRGB-ben kell megadni -> applyGraphics() állítja (syncFogColor). */
+   olvadjanak. r128-ban a köd a tone-map + kódolás UTÁN keveredik, ezért a HDR-láncban lineáris, tónusgörbe ELŐTTI értékként,
+   közvetlen renderben sRGB-ben kell megadni -> setHdr() állítja (syncFogColor). */
 const HORIZON_SRGB = 0x1c3150;
 const HORIZON_LIN  = new THREE.Color(HORIZON_SRGB).convertSRGBToLinear();
 scene.background = new THREE.Color(0x05080f);
 scene.fog = new THREE.Fog(HORIZON_SRGB, 38, 150);
-function syncFogColor(){ scene.fog.color.setHex(HORIZON_SRGB); if(bloomOn && bloomAvail) scene.fog.color.convertSRGBToLinear(); }
+function syncFogColor(){ scene.fog.color.setHex(HORIZON_SRGB); if(bloomOn) invToneColor(scene.fog.color.convertSRGBToLinear()); }   // HDR-lánc: a záró tónusgörbe pont ezt a horizont-színt adja vissza
 // az ég-shader uniformjai KORÁN deklarálva (az applyGraphics már induláskor írja az uQ-t -> TDZ-elkerülés)
 const MOON_DIR = new THREE.Vector3(-60,46,-110).normalize();
-const SKY_U = { uTime:{value:0}, uMoon:{value:MOON_DIR.clone()}, uHorizon:{value:HORIZON_LIN.clone()}, uQ:{value:1}, uStorm:{value:0}, uStormCol:{value:new THREE.Color(0xffffff)} };
+const SKY_U = { uTime:{value:0}, uMoon:{value:MOON_DIR.clone()}, uHorizon:{value:HORIZON_LIN.clone()}, uQ:{value:1}, uStorm:{value:0}, uStormCol:{value:new THREE.Color(0xffffff)} };   // + uHdr: 02-render-hdr.js
 let skyGroup = null;
-let grassIM = null;   // fű-InstancedMesh (a grafikai fokozat a .count-ot állítja)
+let grassIM = null, grassFar = null;   // fű-InstancedMesh (a grafikai fokozat a .count-ot állítja)
+const THINNED = [];   // díszítő növények példányhálói (09-foliage.js: scatter thin) — a gyengébb fokozaton ritkábbak
 let _treeCastRef=null;   // a fa-árnyékvetők listája (a modell-készlet tölti fel) — ALACSONY fokozaton a fák nem vetnek árnyékot
-function syncTreeShadows(){ if(_treeCastRef) for(const m of _treeCastRef) m.castShadow=(gfxTier!=='low'); }
-function syncGrassCount(){ if(grassIM) grassIM.count=Math.round(grassIM.userData.full*({low:0.4,medium:0.7,high:1}[gfxTier]||1)); }
+let RCULL=null;   // 12-render-cull.js: álló árnyékok, példányok kiválogatása
+function syncTreeShadows(){ if(_treeCastRef) for(const m of _treeCastRef) m.castShadow=(gfxTier!=='low'); if(RCULL&&RCULL.ready) RCULL.sync(); }
+function syncGrassCount(){ const thin=(g,q)=>{ const n=Math.round(g.userData.full*q); if(!RCULL||!RCULL.limit(g,n)) g.count=n; }, k={low:0.4,medium:0.7,high:1}[gfxTier]||1; for(const g of [grassIM,grassFar]) if(g) thin(g,k); for(const g of THINNED) thin(g,{low:0.5,medium:0.8,high:1}[gfxTier]||1); }
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.05, 400);
 camera.layers.enable(2);   // NOBLOOM_LAYER (lentebb deklarálva)

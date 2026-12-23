@@ -22,8 +22,10 @@ function setRing(frac, mode){
   _ringOn=true; const cls='on '+(mode||''); if(_ringCls!==cls){ _ringCls=cls; ringEl.setAttribute('class',cls); }
   ringArc.style.strokeDasharray=(Math.max(0,Math.min(1,frac))*226.2).toFixed(1)+' 999';
 }
-function hitMarker(kind){ if(kind==='kill') buzz(14); hitmarkEl.className=''; void hitmarkEl.offsetWidth; hitmarkEl.className='go '+(kind||''); }
-function callout(txt, gold){ calloutEl.textContent=txt; calloutEl.className=''; void calloutEl.offsetWidth; calloutEl.className='go'+(gold?' gold':''); }
+// CSS-animáció újraindítása: a kényszerített elrendezés-számítás elemenként képkockánként legfeljebb egyszer fut (tömeges ölésnél ez összeadódott)
+function reflow(e){ const f=renderer.info.render.frame; if(e._rf===f) return; e._rf=f; void e.offsetWidth; }
+function hitMarker(kind){ if(kind==='kill') buzz(14); hitmarkEl.className=''; reflow(hitmarkEl); hitmarkEl.className='go '+(kind||''); }
+function callout(txt, gold){ calloutEl.textContent=txt; calloutEl.className=''; reflow(calloutEl); calloutEl.className='go'+(gold?' gold':''); }
 let _ddI=0;
 function showDmgDir(sx,sz){   // vörös ív a képernyő közepe körül, a sebzés forrásának irányában
   const dx=sx-player.pos.x, dz=sz-player.pos.z; if(dx*dx+dz*dz<0.01) return;
@@ -42,14 +44,14 @@ function comboOnKill(headshot){
   combo++; comboT=COMBO_WIN; comboMult=1+0.1*Math.min(10,combo-1);
   if(combo>STATS.bestCombo) STATS.bestCombo=combo;
   if(combo>=2){ comboEl.classList.add('on'); comboX.textContent='×'+comboMult.toFixed(1); comboL.textContent=combo+' · '+tr('ui.combo');
-    comboEl.classList.remove('bump'); void comboEl.offsetWidth; comboEl.classList.add('bump');
-    const si=[2,3,5,8,12].indexOf(combo); if(si>=0) callout(tr('ui.streaks')[si]+'!', si>=2); }
+    comboEl.classList.remove('bump'); reflow(comboEl); comboEl.classList.add('bump');
+    }   // a többszörös ölés felirata: 24-carnage.js multiSplash
   return comboMult;
 }
 function comboReset(){ combo=0; comboT=0; comboMult=1; comboEl.classList.remove('on','bump'); }
 
 /* --- KITÉRÉS: gyors csúszás a mozgás irányába (álló helyzetből hátra), közben rövid sérthetetlenség --- */
-const DASH_CD=1.8, DASH_T=0.17, DASH_SPEED=25;
+const DASH_CD=1.8, DASH_T=0.18, DASH_SPEED=25;
 let dashT=0, dashCd=0, dashX=0, dashZ=0, dashFxK=0, moveInX=0, moveInZ=0;
 function tryDash(){
   if(!running||!player.alive||dashCd>0||dashT>0) return;
@@ -287,7 +289,9 @@ function updateTurboHud(dt){
   if(MOBILE_INPUT){
     if(!_mDash) _mDash=document.getElementById('mobileDash');
     if(_mDash && _mDash.classList.contains('cd')!==(dashCd>0)) _mDash.classList.toggle('cd',dashCd>0);
-    // célzás-lassítás: ha egy troll teste a célkereszt közelében van, a húzás érzékenysége ~45%-kal csökken (finom ráhúzás)
+  }
+  if(MOBILE_INPUT||padOn){
+    // célzás-lassítás (érintés és kontroller): ha egy troll teste a célkereszt közelében van, a húzás érzékenysége ~45%-kal csökken (finom ráhúzás)
     let k=1; if(running){ if(!_aimV) _aimV=new THREE.Vector3(); camera.getWorldDirection(_aimV);
       for(const m of monsters){ if(!m.alive) continue; const p=m.g.position, dx=p.x-camera.position.x, dy=p.y+(m.bodyCY||1)-camera.position.y, dz=p.z-camera.position.z, d=Math.hypot(dx,dy,dz)||1;
         if(d<45 && (dx*_aimV.x+dy*_aimV.y+dz*_aimV.z)/d > Math.cos(Math.max(0.035,(m.bodyR||0.6)/d*1.6))){ k=0.55; break; } } }
@@ -311,25 +315,55 @@ function updateTurboHud(dt){
   // VIHAR ég-villanás lecsengése + záró-pass paraméterek
   if(stormK>0){ stormK=Math.max(0,stormK-dt*0.9); SKY_U.uStorm.value=stormK; FXS.tintK=stormK*0.55; }
   const ho=parseFloat(hurtEl.style.opacity)||0; FXS.hurt=Math.max(ho*0.8, dashFxK*0.5);
+  FXS.frenzy=lerp(FXS.frenzy||0, CARN.frenzy>0?1:0, Math.min(1,dt*5));
   FXS.focus=lerp(FXS.focus, (drawing&&running)?Math.min(1,charge):0, Math.min(1,dt*8));
   FXS.lowHp=(player.alive && player.hp<player.maxHp*0.3)?1:0;
   if(running){ STATS.time+=dt; legendT+=dt; if(legendT>26 && legendT-dt<=26 && radarKeyEl) radarKeyEl.classList.add('dim'); }
 }
 
 /* --- kontroller (standard mapping): bal kar mozgás, jobb kar nézés, RT feszít/lő, RB/X üt, A ugrik, B kitér, Y VIHAR, LB / d-pad elem --- */
-let padMX=0, padMY=0, padJump=false, padSprint=false, _padPrev=[], padSeen=false;
+let padMX=0, padMY=0, padJump=false, padSprint=false, _padPrev=[], padOn=false, padTurn=0, padDev=null;
+function setPadOn(v){ if(v===padOn) return; padOn=v; dashLabel(); _lastUlt=-1; if(v) showLockHint(false); else padSelect(null); }   // kontroller <-> billentyűzet: a HUD gomb-feliratai követik
+/* a menükben: d-pad / bal kar a gombok közt lép (a térben legközelebbire), A megnyomja, csúszkán a bal-jobb állít, LB/RB a főmenü lapjai, Start = tovább */
+let _padSel=null, _padRep=0, _padDir='';
+const PAD_MAIN={start:'startBtn',pause:'resumeBtn',over:'restartBtn',shop:'shopGoBtn',coopWait:'coopStartBtn'};
+function padSelect(el){ if(_padSel) _padSel.classList.remove('padsel'); _padSel=el||null; if(el){ el.classList.add('padsel'); el.scrollIntoView({block:'nearest'}); } }
+function padItems(scr){ return [...scr.querySelectorAll('button,.upcard,input[type=range]')].filter(e=>{ if(e.disabled||!e.offsetParent) return false;
+  const v=e.closest('.mviewport'); if(!v) return true; const r=e.getBoundingClientRect(), q=v.getBoundingClientRect(); return r.right>q.left+2 && r.left<q.right-2; }); }   // a lapozó épp nem látszó lapjai kimaradnak
+function padMenu(g,dt,E){
+  const scr=[...document.querySelectorAll('.screen')].find(s=>!s.classList.contains('hide')); if(!scr){ padSelect(null); return; }
+  const main=document.getElementById(PAD_MAIN[scr.id]);
+  if(E(9) || (E(1)&&scr.id==='pause')){ padSelect(null); if(main) main.click(); return; }
+  if(scr.id==='start' && (E(4)||E(5))){ padSelect(null); document.getElementById(E(4)?'mPrev':'mNext').click(); return; }
+  const all=padItems(scr); if(_padSel && !all.includes(_padSel)) padSelect(null);
+  if(E(0)){ const t=_padSel||(scr.id==='shop'?null:main); if(!t){ padSelect(all[0]); return; }
+    const i=all.indexOf(t); if(t.type!=='range') t.click();
+    if(scr.classList.contains('hide')) padSelect(null); else if(_padSel){ const now=padItems(scr); if(!now.includes(_padSel)) padSelect(now[Math.min(i,now.length-1)]); }   // vásárlás után a bolt újrarajzolja a kártyákat: a kijelölés a helyén marad
+    return; }
+  const ax=g.axes[0]||0, ay=g.axes[1]||0, on=i=>!!(g.buttons[i]&&g.buttons[i].pressed), dir=on(12)||ay<-0.55?'u':on(13)||ay>0.55?'d':on(14)||ax<-0.55?'l':on(15)||ax>0.55?'r':'';
+  if(!dir){ _padDir=''; return; }
+  const rep=dir===_padDir; if(rep){ _padRep-=dt; if(_padRep>0) return; _padRep=0.13; } else { _padDir=dir; _padRep=0.38; }
+  if(!_padSel){ padSelect(main&&scr.id!=='shop'?main:all[0]); return; }
+  const vx=dir==='l'?-1:dir==='r'?1:0, vy=dir==='u'?-1:dir==='d'?1:0;
+  if(vx && _padSel.type==='range'){ _padSel.value=+_padSel.value+vx*(+_padSel.step||1)*(rep?2:1); _padSel.dispatchEvent(new Event('input',{bubbles:true})); return; }
+  const c=_padSel.getBoundingClientRect(); let best=null, bs=1e9;
+  for(const e of all){ if(e===_padSel) continue; const r=e.getBoundingClientRect(), along=vx?(vx>0?r.left-c.right:c.left-r.right):(vy>0?r.top-c.bottom:c.top-r.bottom); if(along<-6) continue;
+    const gap=vx?Math.max(0,r.top-c.bottom,c.top-r.bottom):Math.max(0,r.left-c.right,c.left-r.right), off=vx?Math.abs(r.top+r.bottom-c.top-c.bottom)/2:Math.abs(r.left+r.right-c.left-c.right)/2, s=along+gap*3+off*0.25;
+    if(s<bs){ bs=s; best=e; } }
+  if(best) padSelect(best);
+}
 function pollGamepad(dt){
   const gps=(navigator.getGamepads?navigator.getGamepads():[])||[]; let g=null;
   for(let i=0;i<gps.length;i++){ const x=gps[i]; if(x&&x.connected&&x.buttons&&x.buttons.length>=10){ g=x; break; } }
-  if(!g){ padMX=padMY=0; padJump=false; padSprint=false; return; }
+  padDev=g; if(!g){ padMX=padMY=0; padJump=false; padSprint=false; return; }
   const dz=(v)=>{ v=v||0; return Math.abs(v)<0.17?0:(v-Math.sign(v)*0.17)/0.83; };
   const B=(i)=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>0.5)), E=(i)=>B(i)&&!_padPrev[i], R=(i)=>!B(i)&&_padPrev[i];
-  if(!running){ padMX=padMY=0; padJump=false;
-    if(E(0)||E(9)){ if(shopOpen) closeShop(false); else if(!pauseScreen.classList.contains('hide')) resumeGame(); else if(!startScreen.classList.contains('hide')||!overScreen.classList.contains('hide')) beginPlay(); }
+  let act=false; for(let i=0;i<g.buttons.length&&!act;i++) act=B(i); if(act || g.axes.some(v=>Math.abs(v)>0.35)) setPadOn(true);
+  if(!running){ padMX=padMY=0; padJump=false; padTurn=0; padMenu(g,dt,E);
   } else {
-    padSeen=true; padMX=dz(g.axes[0]); padMY=-dz(g.axes[1]);
-    const lx=dz(g.axes[2]), ly=dz(g.axes[3]);
-    if(lx||ly) applyLook(lx*Math.abs(lx)*dt*1250, ly*Math.abs(ly)*dt*950);
+    padMX=dz(g.axes[0]); padMY=-dz(g.axes[1]);
+    const lx=dz(g.axes[2]), ly=dz(g.axes[3]), aim=MOBILE_INPUT?1:touchAimK; padTurn=Math.abs(lx)>0.9?Math.min(1,padTurn+dt*2.5):0;   // végig kitolt kar: gyorsuló fordulás; troll fölött lassabb, finomabb célzás
+    if(lx||ly) applyLook(lx*Math.abs(lx)*dt*1250*(1+0.6*padTurn)*aim, ly*Math.abs(ly)*dt*950*aim);
     padJump=B(0); if(E(10)) padSprint=!padSprint; if(!padMX&&!padMY) padSprint=false;
     if(E(7)){ lmbHeld=true; startDraw(); } if(R(7)) releaseDraw();
     if(E(5)||E(2)||E(6)) meleeSwing();
@@ -341,6 +375,15 @@ function pollGamepad(dt){
   for(let i=0;i<g.buttons.length;i++) _padPrev[i]=B(i);
 }
 
+/* --- FPS-KIJELZŐ (Beállítások): a saját gépen mutatja meg, kijön-e a 60 FPS, és ehhez mekkora belső képből készül a kijelzőé. Fél másodpercenként ír a DOM-ba. --- */
+const fpsEl=document.getElementById('fps'), FPS={n:0,sum:0,max:0};
+function fpsText(n, sum, max, w, h, pr, dpr, small){ const f=Math.round(n/sum), k=Math.round(pr/dpr*100)+'%';
+  return { q:f>=57?'':f>=45?'mid':'low', s:f+' FPS\n'+(small?k:Math.round(w*pr)+'×'+Math.round(h*pr)+' · '+k+' · max '+Math.round(max*1000)+' ms') }; }   // max: a leglassabb képkocka
+function fpsTick(raw){
+  if(document.hidden || !(raw>0 && raw<1)){ FPS.n=FPS.sum=FPS.max=0; return; }
+  FPS.n++; FPS.sum+=raw; FPS.max=Math.max(FPS.max,raw); if(FPS.sum<0.5) return;
+  const t=fpsText(FPS.n,FPS.sum,FPS.max,innerWidth,innerHeight,dynPr(),devicePixelRatio||1,MOBILE_INPUT); fpsEl.textContent=t.s; fpsEl.className='on '+t.q; FPS.n=FPS.sum=FPS.max=0;
+}
 /* --- beállítások (érzékenység / látószög / hangerő / kapcsolók) --- */
 function applySettings(save){
   FOV_BASE=SET.fov; fovTarget=SET.fov; if(!running){ camera.fov=SET.fov; camera.updateProjectionMatrix(); }
@@ -348,6 +391,7 @@ function applySettings(save){
   document.querySelectorAll('[data-set]').forEach(inp=>{ const k=inp.dataset.set; if(document.activeElement!==inp) inp.value=SET[k]; });
   document.querySelectorAll('[data-setv]').forEach(b=>{ const k=b.dataset.setv; b.textContent=(k==='sens')?SET.sens.toFixed(2)+'×':(k==='fov'?SET.fov+'°':SET.vol+'%'); });
   document.querySelectorAll('[data-tog]').forEach(b=>b.classList.toggle('on', !!SET[b.dataset.tog]));
+  fpsEl.classList.toggle('on', !!SET.fps); FPS.n=FPS.sum=FPS.max=0;
   if(save) saveJSON(SET_KEY,SET);
 }
 document.querySelectorAll('[data-set]').forEach(inp=>{ inp.addEventListener('input',e=>{ e.stopPropagation(); SET[inp.dataset.set]=+inp.value; applySettings(true); }); inp.addEventListener('click',e=>e.stopPropagation()); });
@@ -356,6 +400,7 @@ function showBest(){ if(bestEl) bestEl.textContent=BEST.score>0?tr('ui.best',{n:
 function renderOverStats(){
   const acc=STATS.shots>0?Math.round(Math.min(1,STATS.hits/STATS.shots)*100):0, mm=Math.floor(STATS.time/60), ss=Math.floor(STATS.time%60);
   const cells=[[STATS.kills,'statKills'],[STATS.heads,'statHead'],[acc+'%','statAcc'],[STATS.bestCombo,'statCombo'],[mm+':'+(ss<10?'0':'')+ss,'statTime'],[STATS.reacts,'statReact']];
+  if(!coop) cells.push([CARN.bestMulti,'statMulti'],[Object.keys(CARN.kinds).length+'/'+EXEC_IDS.length,'statExec'],[CARN.bountyN,'statBounty']);
   const grid=document.getElementById('overGrid'); if(grid) grid.innerHTML=cells.map(c=>'<div><b>'+c[0]+'</b><span>'+tr('ui.'+c[1])+'</span></div>').join('');
   const rec=document.getElementById('overRec'), isRec=(!coop && score>BEST.score && score>0);
   if(isRec){ BEST.score=score; BEST.wave=wave; saveJSON(BEST_KEY,BEST); }
@@ -384,6 +429,8 @@ function setLang(next, save, announce){
   applyI18n();
   if(announce) toast(tr('langToast'));
 }
+function dashLabel(){ setText('#dashrow .dk', MOBILE_INPUT&&!padOn?tr('ui.dash'):tr('ui.dashKey').replace(/Q$/,padOn?'B':'Q')); }   // a felirat az épp használt eszköz gombját mutatja
+function pauseInfo(){ setText('#pause .eyebrow', tr('hud.wave',{n:wave||1})+' · '+fmtPts(score||0)+' '+tr('hud.score')); }   // a szünet-lap fejléce: hol tart a futam
 function applyI18n(){
   document.title=tr('title');
   const langBtn=document.getElementById('langBtn');
@@ -403,18 +450,18 @@ function applyI18n(){
   if(pages[0]) pages[0].innerHTML=tr('menu.basics');
   if(pages[1]) pages[1].innerHTML=tr('menu.elements')+(!coop?'<div class="mtip">'+tr('combat.hint')+'</div>':'');
   if(pages[2]) pages[2].innerHTML=tr('menu.tactics')+'<div class="mtip">'+tr('ui.tipPerfect')+'</div>';
+  if(pages[3]) pages[3].innerHTML=tr('lvl.page');
   { const g2=pages[0]&&pages[0].querySelector('.mgrid2'); if(g2) g2.insertAdjacentHTML('beforeend',tr('ui.extraKeys')); }
   document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent=tr(e.dataset.i18n); });
-  setText('#dashrow .dk', MOBILE_INPUT?tr('ui.dash'):tr('ui.dashKey')); setText('#mobileDash', tr('ui.mobDash')); setText('#mobileMove .runhint', tr('ui.runHint')); setText('#bossbar .bn', tr('ui.boss'));
+  dashLabel(); setText('#mobileDash', tr('ui.mobDash')); setText('#mobileMove .runhint', tr('ui.runHint')); setText('#bossbar .bn', tr('ui.boss'));
   if(combo>=2) comboL.textContent=combo+' · '+tr('ui.combo'); showBest(); applySettings(false); _trollShown=null;
   document.querySelectorAll('.gfxlab,.gfx-h').forEach(e=>e.textContent=tr('menu.graphics'));
   document.querySelectorAll('.gfxbtn[data-gfx="low"]').forEach(e=>e.textContent=tr('menu.low'));
   document.querySelectorAll('.gfxbtn[data-gfx="medium"]').forEach(e=>e.textContent=tr('menu.medium'));
   document.querySelectorAll('.gfxbtn[data-gfx="high"]').forEach(e=>e.textContent=tr('menu.high'));
   setText('#startBtn', tr('menu.start'));
-  setText('#pause .eyebrow', tr('pause.eyebrow'));
+  pauseInfo();
   setText('#pause h1', tr('pause.title'));
-  setText('#pause p', tr('pause.hint'));
   setText('#resumeBtn', tr('pause.resume'));
   setText('#shop .shop-title', tr('shop.title'));
   setHtml('#shop .shop-pts', tr('shop.points')+': <span id="shopPts">'+fmtPts(score||0)+'</span>');
@@ -428,7 +475,7 @@ function applyI18n(){
   const overStat=document.getElementById('overStat'); if(overStat) overStat.innerHTML=tr('over.stat',{wave:wave||0,score:score||0});
   setText('#coopWait .eyebrow', tr('coop.waitEyebrow'));
   setText('#coopWait h1', tr('coop.waitTitle'));
-  const coopP=document.querySelector('#coopWait p'); if(coopP){ coopP.innerHTML=tr('coop.room')+' <b id="coopWaitCode" style="color:#7fe2ff;letter-spacing:.18em">'+(((coop&&coop.room)||_coopRoom)||'----')+'</b>'; coopWaitCodeEl=document.getElementById('coopWaitCode'); }
+  { const c=document.getElementById('coopWaitCode'); if(c){ c.previousSibling.textContent=tr('coop.room')+' '; c.textContent=(coop&&coop.room)||_coopRoom||'----'; } }
   setText('#coopWait .keys', tr('coop.startTogether'));
   const team=document.querySelector('#coopWait .brief-h'); if(team){ team.innerHTML=tr('coop.team')+' (<span id="coopWaitCount">'+(coopWaitRoster.length||1)+'</span>)'; coopWaitCountEl=document.getElementById('coopWaitCount'); }
   setText('#coopStartBtn', tr('coop.start'));
@@ -450,10 +497,10 @@ function applyI18n(){
   document.querySelectorAll('.mobile-el').forEach(b=>{ b.textContent=short[b.dataset.el]||elementName(b.dataset.el); b.setAttribute('aria-label',elementName(b.dataset.el)); });
   if(_elHud) _elHud.querySelectorAll('[data-el]').forEach(chip=>{ const lab=chip.querySelector('.nm'); if(lab) lab.textContent=elementName(chip.dataset.el); });
   if(lockHint) lockHint.textContent=lang==='hu'?'Kattints az egér rögzítéséhez · vagy húzd a jobb egérgombot a nézéshez':'Click to lock the mouse · or drag with right mouse button to look';
-  if(_ultLab){ _lastUlt=-1; updateUltHud(); }
+  buildRadarKey(); if(_ultLab){ _lastUlt=-1; updateUltHud(); }
   if(shopOpen) renderShop(); else { const sub=document.getElementById('shopSub'); if(sub) sub.textContent=tr('shop.waveDone',{wave:wave||5}); const go=document.getElementById('shopGoBtn'); if(go) go.textContent=tr('shop.next',{wave:(wave||5)+1}); }
   if(coopInWaitRoom) coopRenderWait();
-  if(coopHudEl){ if(coopHudCopyEl) coopHudCopyEl.textContent=tr('coop.copy'); const lbl=coopHudEl.querySelector('.lbl'); if(lbl) lbl.textContent=tr('coop.players'); coopUpdateHudPlayers(); coopSetStatus(coopConnected); }
+  document.querySelectorAll('.coopInvite').forEach(b=>{ b.textContent=tr('coop.copy'); }); if(coopHudEl){ coopHudKey=''; coopSetStatus(coopConnected); coopUpdateHudPlayers(); }
 }
 // célkereszt vonalak
 const cross=document.getElementById('cross');
@@ -515,6 +562,8 @@ async function requestLandscapeMode(){
   } catch(_e) {}
   toast(tr('toast.rotatePhone'));
 }
+// joystick-vektor: holtsáv (az ujj apró remegése nem indít el), majd egyenletes kitérés; igaz, ha a szélig tolták (futás)
+function stickVec(dx,dy,lim,o){ const d=Math.hypot(dx,dy), q=Math.max(0,(Math.min(1,d/lim)-0.14)/0.86); o.x=d>0?dx/d*q:0; o.y=d>0?-dy/d*q:0; return q>0.94; }
 function initMobileControls(){
   if(!MOBILE_INPUT) return;
   mobileStickEl=document.getElementById('mobileStick');
@@ -525,9 +574,7 @@ function initMobileControls(){
   if(movePad && moveZone){
     const R=()=>64*uiScale, LIM=()=>52*uiScale;
     const updateMove=(e)=>{
-      const dx=e.clientX-mobileMove.cx, dy=e.clientY-mobileMove.cy, lim=LIM(), d=Math.hypot(dx,dy), k=d>lim?lim/d:1;
-      mobileMove.x=clamp((dx*k)/lim,-1,1); mobileMove.y=clamp((-dy*k)/lim,-1,1); updateMobileStick();
-      const run=Math.hypot(mobileMove.x,mobileMove.y)>0.94; if(run!==mobileSprint){ mobileSprint=run; mobileStickEl.classList.toggle('sprint',run); movePad.classList.toggle('run',run); }
+      const run=stickVec(e.clientX-mobileMove.cx, e.clientY-mobileMove.cy, LIM(), mobileMove); updateMobileStick(); if(run!==mobileSprint){ mobileSprint=run; mobileStickEl.classList.toggle('sprint',run); movePad.classList.toggle('run',run); }
     };
     const endMove=e=>{ if(e.pointerId!==mobileMove.id) return; prevent(e); mobileMove.id=null; mobileMove.x=0; mobileMove.y=0; mobileSprint=false; updateMobileStick();
       movePad.classList.remove('active','run'); mobileStickEl.classList.remove('sprint'); movePad.style.left=''; movePad.style.top=''; movePad.style.bottom=''; };
@@ -556,7 +603,8 @@ function initMobileControls(){
   bindMobileHold(document.getElementById('mobileUlt'),()=>{ if(running) fireVihar(); });
   bindMobileHold(document.getElementById('mobilePause'),()=>{ if(running) pauseGame(); });
   const fullBtn=document.getElementById('mobileFullscreen'), rotateBtn=document.getElementById('mobileRotate');
-  if(fullBtn) fullBtn.addEventListener('pointerdown',e=>{ prevent(e); toggleGameFullscreen(); });
+  if(fullBtn){ const el=document.documentElement; if(!(el.requestFullscreen||el.webkitRequestFullscreen)) fullBtn.style.display='none';   // iPhone: nincs ilyen, ne legyen halott gomb
+    fullBtn.addEventListener('pointerdown',e=>{ prevent(e); toggleGameFullscreen(); }); }
   if(rotateBtn) rotateBtn.addEventListener('pointerdown',e=>{ prevent(e); requestLandscapeMode(); });
   document.addEventListener('fullscreenchange', updateFullscreenButton);
   document.addEventListener('webkitfullscreenchange', updateFullscreenButton);

@@ -112,32 +112,9 @@ function applyUpgrades(){
   RUNM.multishotN+=weapon.extra; RUNM.pierce+=weapon.pierce;
 }
 // below: ha meg van adva, az ennél nem magasabb tetejű testek (amin / ami fölött állsz) nem takarnak
-function sightBlocked(ax,ay,az,bx,by,bz,below){
-  const dx=bx-ax, dy=by-ay, dz=bz-az;
-  const left=Math.min(ax,bx),right=Math.max(ax,bx),back=Math.min(az,bz),front=Math.max(az,bz);
-  for(const s of SOLIDS){
-    if(s.noArrow) continue;
-    if(below!=null && s.top>0 && s.top<=below) continue;
-    const minY=s.abot!=null?s.abot:(s.bottom||GROUND_Y), maxY=s.top!=null?s.top:GROUND_Y+3.6;
-    if(Math.max(ay,by)<minY || Math.min(ay,by)>maxY) continue;
-    const minX=s.kind==='box'?s.minX:s.x-s.r,maxX=s.kind==='box'?s.maxX:s.x+s.r;
-    const minZ=s.kind==='box'?s.minZ:s.z-s.r,maxZ=s.kind==='box'?s.maxZ:s.z+s.r;
-    if(maxX<left || minX>right || maxZ<back || minZ>front) continue;
-    let lo=0, hi=1;
-    const clip=(p,v,min,max)=>{
-      if(Math.abs(v)<1e-8) return p>=min && p<=max;
-      let a=(min-p)/v, b=(max-p)/v; if(a>b){ const t=a;a=b;b=t; }
-      lo=Math.max(lo,a); hi=Math.min(hi,b); return lo<=hi;
-    };
-    if(!clip(ay,dy,minY,maxY)) continue;
-    if(s.kind==='box'){
-      if(clip(ax,dx,minX,maxX) && clip(az,dz,minZ,maxZ) && hi>0.01 && lo<0.99) return true;
-    } else {
-      const den=dx*dx+dz*dz, t=clamp(den?((s.x-ax)*dx+(s.z-az)*dz)/den:0,lo,hi);
-      if(Math.hypot(ax+dx*t-s.x,az+dz*t-s.z)<s.r && hi>0.01 && lo<0.99) return true;
-    }
-  }
-  return false;
+function sightBlocked(ax,ay,az,bx,by,bz,below){   // ugyanazok a látható alakok, mint a nyílnál (12-sweep.js): amin a nyíl átmegy, azon át is látni
+  const dx=bx-ax, dy=by-ay, dz=bz-az, cover=s=>!(s.noArrow || (below!=null && solidTop(s)<=below)) && solidSpan(s,ax,ay,az,dx,dy,dz,0) && SPAN.hi>0.01 && SPAN.lo<0.99;
+  return SOLIDS.some(cover) || SHOTS.some(cover);
 }
 const spellEvents=[];
 // késleltetett, csak-látvány ütemek (mellék-villámcsapások, utórobbanások): előre lefoglalt sor -> nincs futás közbeni foglalás
@@ -427,11 +404,11 @@ function updateArsenalHud(){
   if(text!==arsenalText){ arsenalText=text; el.textContent=text; }
 }
 function startWave(n){
-  wave=n; toSpawn=4+n*2; spawnTimer=0; intermission=0;
+  wave=n; toSpawn=coop?4+n*2:6+n*3; spawnTimer=0; intermission=0;
   eliteToSpawn=(n%5===0 && !coop) ? 2+Math.floor(n/10) : 0;   // ELIT HULLÁM minden 5.-en (SP-only, mint a bolt): w5:2, w10:3, w15:3, w20:4...
   bossPending=(n%10===0 && !coop); if(bossPending){ toSpawn++; eliteToSpawn=Math.max(0,eliteToSpawn-1); }   // TURBÓ: minden 10. hullám élén a TROLL KIRÁLY (SP)
   waveDmgTaken=0;
-  spawnAngles=[]; for(let i=0;i<toSpawn;i++) spawnAngles.push(CAVES[(Math.random()*CAVES.length)|0].ang); // FÁZIS 5: barlang-irányok a radar-előrejelzéshez
+  spawnAngles=[]; if(!coop) spawnAngles=LTAC.begin(n,toSpawn); else for(let i=0;i<toSpawn;i++) spawnAngles.push(CAVES[(Math.random()*CAVES.length)|0].ang);   // FÁZIS 5: barlang-irányok a radar-előrejelzéshez (SP: hullámonként 2–5 barlang, 17-level-tactics.js)
   setWaveHud(n); AUD.wave(); toast(bossPending?tr('ui.bossWave',{n:n}):(eliteToSpawn?tr('toast.eliteWave',{n:n,count:eliteToSpawn}):tr('toast.wave',{n:n})));
   resetHpOrbs();   // FÁZIS 4: minden hullám frissíti az élet-gömböket (fenntartás)
   startOmen(n);    // ELEM-TAKTIKA: a hullám opcionális ómen-feladata
@@ -460,13 +437,14 @@ function spawnMonster(){
   let cave=CAVES[0], bd=9; for(const c of CAVES){ let dd=Math.abs(c.ang-ca); if(dd>Math.PI) dd=2*Math.PI-dd; if(dd<bd){ bd=dd; cave=c; } }   // a popolt szöghöz tartozó barlang
   const isBoss=bossPending; if(isBoss) bossPending=false;   // TURBÓ: a főellenség a hullám LEGELSŐ trollja
   const isElite=(!isBoss && eliteToSpawn>0); if(isElite) eliteToSpawn--;   // az elitek a hullám ELEJÉN jönnek
-  let id=isBoss?'brute':pickTrollType();
+  const nx=isBoss?null:TROLLPREP.next; if(nx) TROLLPREP.next=null;   // a háttérben már megépített következő troll
+  let id=isBoss?'brute':(nx?nx.id:pickTrollType());
   if(isElite && !(id==='grunt'||id==='brute'||id==='spitter'||id==='wisp')) id=pick(['grunt','grunt','brute','spitter','wisp']);   // elit sámán/kobold kizárva (frusztráló)
   const T=TROLL_TYPES[id];
   // GÖRBE: lineáris a futam alatt + enyhe rásegítés w20 után + négyzetes fal a w25-ös erő-csúcs után (endless mód) — SP-tükör; a co-op HP-t az mp-server/server.js sorsolja (régi képlet)!
   const baseSc=rand(0.85,1.15)*(1+wave*0.012), baseHp=waveBaseHp(wave), baseSp=(1.9+wave*0.12)*rand(0.85,1.15);
   const sc=baseSc*T.scaleMul*(isBoss?1.9:(isElite?1.3:1)), hp=Math.round(baseHp*T.hpMul*(isBoss?4.5:(isElite?2.8:1))), sp=Math.min(baseSp*T.speedMul*(isBoss?0.9:1), T.speedCap);   // elit: nagyobb + szívósabb, de NEM gyorsabb (kite-olható)
-  const m=makeMonster(id, sc, hp, sp, rollMonsterEl(id));
+  const m=makeMonster(id, sc, hp, sp, (nx&&nx.id===id)?nx.el:rollMonsterEl(id));
   if(isElite){ m.elite=true; m.dmgMul*=1.5;   // elit: ×1.5 sebzés + arany aura + izzóbb szem
     const aura=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffd27a,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending}));
     aura.scale.setScalar(2.6*(m.scale||1)); aura.position.y=(m.bodyCY||1.1); m.g.add(aura); m.eliteAura=aura;
@@ -479,7 +457,7 @@ function spawnMonster(){
   if((isElite||isBoss) && !coop) giveArmor(m);   // ELEM-TAKTIKA: elemi páncél, csak a jelzett reakció töri át
   const inx=-cave.x/R_CAVE, inz=-cave.z/R_CAVE;   // befelé (központ felé) egységvektor
   m.g.position.set(cave.x + inx*2.4 + rand(-0.9,0.9), GROUND_Y, cave.z + inz*2.4 + rand(-0.9,0.9));   // a barlang szája előtt bújik elő, majd befelé indul
-  monsters.push(m); aliveCount++; trollSpawnFx(m);
+  monsters.push(m); aliveCount++; trollSpawnFx(m); if(!coop) LTAC.enter(m,cave);
   if(id==='wisp'){ sparks.burst(m.g.position.x, GROUND_Y+1.0, m.g.position.z, 16, 0x9becff, 5, 0.7); if(!window.__wispSeen){ window.__wispSeen=1; toast(tr('toast.wisp')); } }   // LIDÉRC TELEGRÁF: cián felvillanás + egyszeri figyelmeztetés
   if(Math.random()<0.12 && AUD.growl) AUD.growl();   // spawnkor csak ritkán morran (ne minden troll)
 }

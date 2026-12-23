@@ -11,17 +11,17 @@ function ridgeRing(R, yBot, hFn, cTop, cBot, N){
     pos.push(x0,yBot,z0, x1,yBot,z1, x1,h1,z1,  x0,yBot,z0, x1,h1,z1, x0,h0,z0);
     col.push(B.r,B.g,B.b, B.r,B.g,B.b, T.r,T.g,T.b,  B.r,B.g,B.b, T.r,T.g,T.b, T.r,T.g,T.b); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false,side:THREE.DoubleSide})); m.frustumCulled=false; m.matrixAutoUpdate=false; return m;
+  const m=new THREE.Mesh(g,hdrDisplayMat(new THREE.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false,side:THREE.DoubleSide}))); m.frustumCulled=false; m.matrixAutoUpdate=false; return m;
 }
 (function farRidges(){
   const ridge=(seed,freq,h0,amp)=>(a)=>{ const x=Math.cos(a)*freq+seed, z=Math.sin(a)*freq; let n=fbm3(x,seed*0.37,z,4), n2=fbm3(x*2.7,1.3,z*2.7,3); n=1-Math.abs(n*2-1); return h0+amp*Math.pow(n,1.5)+amp*0.22*n2; };
-  const far=ridgeRing(305,-14, ridge(3.1,2.4,34,92), 0x304c78, 0x1f3556, 900); far.renderOrder=-6; scene.add(far);
-  const mid=ridgeRing(268,-14, ridge(9.7,3.1,20,60), 0x213a60, 0x1b2f4e, 900); mid.renderOrder=-5.5; scene.add(mid);
-  const near=ridgeRing(232,-14, ridge(17.3,4.2,11,36), 0x152a48, 0x172a46, 900); near.renderOrder=-5.2; scene.add(near);
+  const far=ridgeRing(305,-14, ridge(3.1,2.4,34,92), 0x304c78, 0x1f3556, 900); far.renderOrder=44; scene.add(far);
+  const mid=ridgeRing(268,-14, ridge(9.7,3.1,20,60), 0x213a60, 0x1b2f4e, 900); mid.renderOrder=43; scene.add(mid);
+  const near=ridgeRing(232,-14, ridge(17.3,4.2,11,36), 0x152a48, 0x172a46, 900); near.renderOrder=42; scene.add(near);
 })();
 (function treelineSilhouette(){
   const hF=(a,i)=>{ const tw=1-Math.abs(((i/5)%1)*2-1), id=Math.floor(i/5); return 10+6*fbm3(Math.cos(a)*5,2.2,Math.sin(a)*5,2)+8.5*Math.pow(tw,1.35)*(0.55+0.45*_h3(id,1.1,2.2)); };
-  const m=ridgeRing(152,-3, hF, 0x0a1626, 0x0d1b2e, 1700); m.renderOrder=-5; scene.add(m);
+  const m=ridgeRing(152,-3, hF, 0x0a1626, 0x0d1b2e, 1700); m.renderOrder=41; scene.add(m);   // elölről hátra, minden közeli tárgy után, az ég előtt
 })();
 
 /* --- sodródó talajköd: nagy, lapos, lágy sprite-ok; a kamera közelében kihalványulnak (nem "csapnak arcon") --- */
@@ -68,7 +68,7 @@ const hearthLight=new THREE.PointLight(0xff9448, 0.9, 36, 2); hearthLight.positi
     glow.scale.setScalar(2.6); glow.position.y=1.7; g.add(glow); enableBloom(glow);
     const pool=new THREE.Mesh(new THREE.CircleGeometry(5.2,24), new THREE.MeshBasicMaterial({map:GLOW,color:0xff8a3c,transparent:true,opacity:0.2,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
     pool.rotation.x=-Math.PI/2; pool.position.y=0.035; pool.layers.set(NOBLOOM_LAYER); g.add(pool);
-    scene.add(g); solidCyl(x,z,0.5,{mob:true}); braziers.push({x,z,fl,glow,pool,ph:rand(0,6.28),emb:rand(0,0.3)}); }
+    scene.add(g); solidCyl(x,z,0.5,{mob:true,ar:0.42,atop:GROUND_Y+1.28}); braziers.push({x,z,fl,glow,pool,ph:rand(0,6.28),emb:rand(0,0.3)}); }
 })();
 
 /* --- rúna-kör az oltáron: forgó, lélegző cián pecsét (a VIHAR töltöttségével erősödik) --- */
@@ -82,7 +82,7 @@ const runeSeal=(function(){
   for(let i=0;i<16;i++){ x.save(); x.rotate(i*6.283/16); x.translate(0,-182); x.lineWidth=4; x.beginPath();
     let px=(R()-0.5)*14, py=-14; x.moveTo(px,py); for(let k=0;k<3+((R()*3)|0);k++){ px=(R()-0.5)*26; py+=6+R()*9; x.lineTo(px,Math.min(15,py)); } x.stroke(); x.restore(); }
   const tex=new THREE.CanvasTexture(c);
-  const m=new THREE.Mesh(new THREE.CircleGeometry(3.25,48), new THREE.MeshBasicMaterial({map:tex,color:0x36c5ff,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  const m=new THREE.Mesh(flatDisc(3.25,48), new THREE.MeshBasicMaterial({map:tex,color:0x36c5ff,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));
   m.rotation.x=-Math.PI/2; m.position.y=0.17; scene.add(m); enableBloom(m); return m;
 })();
 
@@ -90,6 +90,7 @@ const _shX=new THREE.Vector3(), _shZ=new THREE.Vector3(), _shM=new THREE.Matrix4
 let envUltK=0;   // 0..1: a VIHAR-sáv töltöttsége (az update() írja) -> a rúna-kör fényereje
 function updateEnv(dt,t){
   WIND_U.uWind.value=t; WIND_U.uPlayer.value.set(player.pos.x, player.feet, player.pos.z);
+  updateGrass(); WATER.update(dt); LIFE.update(dt,t);   // taposott fű (09-foliage.js), vízgyűrűk (11-water.js), élővilág + lámpások (18-level-life.js)
   const cx=camera.position.x, cy=camera.position.y, cz=camera.position.z;
   for(const w of mistWisps){ w.a+=w.sp*dt; const x=Math.cos(w.a)*w.r, z=Math.sin(w.a)*w.r; w.s.position.set(x, w.y+Math.sin(t*0.3+w.ph)*0.25, z);
     const d=Math.hypot(x-cx,z-cz); w.s.material.opacity=w.base*clamp((d-4)/9,0,1)*(0.75+0.25*Math.sin(t*0.4+w.ph)); }
@@ -100,7 +101,7 @@ function updateEnv(dt,t){
   let fsum=0;
   for(const b of braziers){ const f=0.86+0.10*Math.sin(t*11+b.ph)+0.07*Math.sin(t*17.3+b.ph*2.1)+0.05*Math.sin(t*29+b.ph); fsum+=f;
     for(const m of b.fl){ const u=m.userData, k=0.8+0.3*Math.sin(t*9+u.ph)+0.18*Math.sin(t*23+u.ph*1.7); m.scale.set(u.s*(1.1-0.2*k),u.s*k,u.s*(1.1-0.2*k)); m.rotation.y=t*3+u.ph; }
-    b.glow.material.opacity=0.42*f; b.glow.scale.setScalar(2.4+0.5*f); b.pool.material.opacity=0.2*f;
+    b.glow.material.opacity=0.42*f; b.glow.scale.setScalar(2.4+0.5*f); b.pool.material.opacity=0.2*f; LIT.frame(b.x,1.75,b.z,0xffa050,1.05*f,8.5); FXD.heat(b.x,2.3,b.z,0.75,0.7);
     b.emb-=dt; if(b.emb<=0 && gfxTier!=='low'){ b.emb=rand(0.10,0.34);   // felszálló parázs
       RP.spawn(b.x+rand(-0.2,0.2),1.5,b.z+rand(-0.2,0.2), rand(-0.3,0.3),rand(0.9,2.2),rand(-0.3,0.3), Math.random()<0.5?0xffb347:0xff7a3d, rand(0.08,0.16),0.01, rand(0.9,1.8), -0.25,0.4,0.9); } }
   hearthLight.intensity=0.9*(fsum/braziers.length);

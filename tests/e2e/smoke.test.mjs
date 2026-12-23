@@ -10,7 +10,7 @@ import { runScenario } from './run-scenario.mjs';
 
 const dir = process.env.E2E_DIR || 'dist';
 
-test('scripted playthrough: no errors, no shader compiles after warm-up, no runaway allocations', { timeout: 30 * 60 * 1000 }, async () => {
+test('scripted playthrough: no errors, no shader compiles after warm-up, no runaway allocations', { timeout: 40 * 60 * 1000 }, async () => {
   assert.ok(fs.existsSync(path.join(dir, 'mohas-roham.html')), `${dir}/mohas-roham.html missing (npm run build)`);
   const res = await runScenario({ dir, gpu: process.env.E2E_GPU === '1', log: s => process.stdout.write(`# ${s}\n`) });
   if (process.env.E2E_JSON) fs.writeFileSync(process.env.E2E_JSON, JSON.stringify(res, null, 2));
@@ -21,6 +21,14 @@ test('scripted playthrough: no errors, no shader compiles after warm-up, no runa
     'shaders compiled after the warm-up (each is a visible hitch): ' + JSON.stringify(res.phases.flatMap(p => p.compiles.map(c => ({ phase: p.phase, ...c })))));
   const boss = res.phases.find(p => p.phase.startsWith('boss-spawn'));
   assert.ok(boss && boss.monsters > 0, 'the boss wave spawned trolls');
+  assert.ok(res.looks.views > 40); assert.deepEqual(res.looks.failed, [], 'pictures that could not be drawn');
+  assert.ok(res.looks.materials > 5); assert.equal(res.looks.mixed, 0, 'materials shared by instanced meshes with and without instance colours');
+  assert.equal(res.ranged.length, 5, 'every ranged attack was tried');
+  for (const a of res.ranged) {
+    assert.ok(a.gap != null, `${a.attack}: never happened`);
+    assert.ok(a.gap <= a.limit, `${a.attack}: starts ${a.gap} m away from the ${a.from}`);
+    assert.ok(a.windup >= 0.4, `${a.attack}: only ${a.windup} s of visible wind-up`);
+  }
   const last = res.phases[res.phases.length - 1];
   assert.ok(last.geometries - res.afterWarmup.geometries < 400, `geometry count keeps growing (${res.afterWarmup.geometries} -> ${last.geometries})`);
 });

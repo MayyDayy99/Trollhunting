@@ -1,19 +1,17 @@
 // =============================================================================
-//  Troll Hunting — CO-OP MULTIPLAYER SERVER (skeleton / scaffolding)
+//  Troll Hunting — CO-OP MULTIPLAYER SERVER
 // =============================================================================
 //
 //  WHAT THIS IS
 //  ------------
-//  A genuinely-runnable *server skeleton* for turning the single-file archery
-//  game "Troll Hunting" (first-person bow vs. waves of mossy trolls) into a
-//  2–4 player CO-OP wave-survival experience: several archers share ONE arena
-//  and fight the SAME wave together.
+//  Turns the single-file archery game "Troll Hunting" (first-person bow vs.
+//  waves of mossy trolls) into a 2–4 player CO-OP wave-survival experience:
+//  several archers share ONE arena and fight the SAME wave together.
 //
 //  This file boots, serves the game's static files over HTTP, accepts WebSocket
 //  connections, runs a room/lobby manager (create/join/leave by room code),
-//  and broadcasts room state on a fixed server tick (~20 Hz). The heartbeat
-//  works today. The *monster/gameplay* logic is intentionally STUBBED with
-//  clear TODOs — this is prep, not finished netcode.
+//  and on a fixed tick (~20 Hz) simulates the waves, the trolls and their
+//  attacks (nav.js: how they get around the map) and broadcasts the result.
 //
 //  Single-player is untouched: the original mohas-roham.html still runs 100%
 //  offline. Multiplayer is strictly OPT-IN (see net-client.js / INTEGRATION.md).
@@ -61,9 +59,19 @@
 //   C->S  player_state   { t:"player_state", pos:{x,y,z}, yaw, pitch, hp, alive }
 //   S->C  player_state   (relayed, server stamps `id`) — peer transforms.
 //
+//   C->S  start          { t:"start", map?:[...] }  — anyone in the waiting room.
+//                          - map: the shapes that are solid for trolls (nav.js);
+//                            left out by old clients => trolls ignore obstacles.
+//   C->S  guard          { t:"guard", id } — this troll throws no rocks (its hands
+//                          are full); every client says the same.
 //   S->C  spawn_wave     { t:"spawn_wave", wave, toSpawn }      (server-auth)
-//   S->C  monster_state  { t:"monster_state", monsters:[ {id,pos,hp,...} ] }
-//                          - sent on the tick; STUB today (empty/placeholder).
+//   S->C  monster_fx     { t:"monster_fx", fx:[ {k,...} ] } — what the trolls do;
+//                          the damage is the server's, the client only plays it.
+//                          swing {id,dur} strike lands in dur s · warn {id,x,y,z,dur}
+//                          a shot is aimed there · cast/wbolt/sbomb/beam it fires ·
+//                          rock {id,to,dur} thrown at a player on a deck ·
+//                          hurt {p,x,z,kb?} player p was hit from there · elements:
+//                          reaction, chain, zone, kill, split.
 //
 //   C->S  arrow_fired    { t:"arrow_fired", from:{x,y,z}, dir:{x,y,z}, power }
 //   S->C  arrow_fired    (relayed, server stamps `id`) — render peer arrows.
@@ -78,10 +86,6 @@
 //   S->C  state          { t:"state", tick, wave, score, players:[...],
 //                          monsters:[...] } — the ~20 Hz heartbeat/state frame.
 //   S->C  error          { t:"error", code, message }
-//
-//  NOTE: This is a *line protocol contract*. The server currently relays the
-//  client-owned messages and emits server-auth frames with placeholder monster
-//  data. Wire the real simulation where the `TODO` markers are.
 //
 //
 //  TRANSPORT / SECURITY NOTE
@@ -102,6 +106,7 @@ import { dirname } from 'node:path';
 import { WebSocketServer } from 'ws';
 // Gameplay numbers shared with the browser game (one source of truth, no hand-mirroring).
 import { R_CAVE, CAVE_ANGS, EL_NULL_CHANCE, STATUS, TROLL_BASE } from '../src/shared/config.js';
+import { readMap, walk, settle, sees } from './nav.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -115,6 +120,17 @@ const MAX_PLAYERS_DEFAULT = 4;
 const MAX_PLAYERS_CAP     = 4;                            // co-op hard cap
 const MIN_PLAYERS         = 2;                            // co-op design minimum
 
+// ---- Flood guard -----------------------------------------------------------
+// Everything a client sends is relayed to its room or touches the simulation, so one runaway (or hostile) socket could
+// slow the server down for everybody. An honest client sends ~20 player_state frames plus its shots and hits per second,
+// well under 50. Each socket therefore gets a token bucket: MSG_RATE messages per second on average, MSG_BURST at once
+// (a short network stall delivers its backlog in one go). What does not fit is dropped; a socket that keeps flooding is closed.
+const MSG_RATE        = Number(process.env.MSG_RATE || 80);
+const MSG_BURST       = Number(process.env.MSG_BURST || 400);
+const MSG_DROP_LIMIT  = 1000;                             // dropped messages, without a calm period in between
+const MAX_CLIENTS     = Number(process.env.MAX_CLIENTS || 400);   // open sockets on this server
+const JOIN_TIMEOUT_MS = 15000;                            // a socket that never joins a room is closed
+
 // ---- Gameplay tuning (server-authoritative monster sim) --------------------
 // Mirrors the single-player pacing in mohas-roham.html so co-op feels the same.
 const SPAWN_R       = 26;     // (legacy ring radius — radar/scale reference; spawns now come from caves)
@@ -122,8 +138,16 @@ const GROUND_Y      = 0;      // monsters live on the ground plane (player y=1.7
 // FÁZIS 5: barlang-spawnpontok — UGYANAZOK a pozíciók mint a kliens CAVES (R_CAVE + CAVE_ANGS: src/shared/config.js)
 const SERVER_CAVES  = CAVE_ANGS.map(a => ({ x: Math.cos(a) * R_CAVE, z: Math.sin(a) * R_CAVE }));
 const MELEE_RANGE   = 2.2;    // horizontal (x,z) distance at which a troll bites
-const MELEE_DMG     = 8;      // hp removed per melee connect
-const MELEE_CD      = 1.0;    // seconds between a given monster's melee hits
+// A bite is announced (`swing`) `wind` seconds before it lands: the client plays the troll's own strike so that the weapon
+// arrives exactly then, and whoever steps out of reach in time is not hit. During the follow-through (`rest`) the troll
+// stands still. dmg / cd is the damage per second the instant bites used to do (8 hp/s, scouts 13).
+const SWING_S       = { grunt: { wind: 0.45, rest: 0.40, cd: 1.5, dmg: 12 }, brute: { wind: 0.50, rest: 0.60, cd: 2.0, dmg: 16, kb: 3.2 },
+                        scout: { wind: 0.30, rest: 0.20, cd: 0.6, dmg: 8 }, shard: { wind: 0.30, rest: 0.15, cd: 1.0, dmg: 8 }, wisp: { wind: 0.40, rest: 0.20, cd: 1.0, dmg: 8 } };
+const EYE           = 1.7;    // the player's pos.y is the eye height above the feet
+const HIGH          = 2.4;    // feet above this are out of reach from the ground (decks, bridges)
+// Players who camp on a deck get rocks thrown at them, like in single-player (src/game/17-level-tactics.js: siege).
+// `pose` is the whole throwing move on the client, the rock leaves the hand after `wind` seconds.
+const ROCK_S        = { after: 3.5, near: 6.5, far: 13, pose: 1.5, wind: 1.02, speed: 12.5, hitR: 1.3, dmg0: 6, dmgWave: 0.35, who: { grunt: 1, brute: 1.35, scout: 0.7 } };
 const INTERMISSION  = 3.0;    // seconds of calm between cleared wave and next
 // 6 troll types must match the client's TROLL_TYPES keys (mohas-roham.html).
 const TROLL_TYPES   = ['grunt', 'scout', 'brute', 'shaman', 'spitter', 'wisp', 'shard'];   // 'shard' csak osztódásból (nem a rollTrollType táblából)
@@ -220,8 +244,10 @@ async function serveStatic(req, res) {
  * @property {number} tick
  * @property {number} wave
  * @property {number} score        shared co-op score
- * @property {Array}  monsters      server-auth monster list (STUB for now)
- * @property {number} waveToSpawn   monsters left to spawn this wave (STUB)
+ * @property {Array}  monsters      server-auth monster list
+ * @property {number} waveToSpawn   monsters left to spawn this wave
+ * @property {Object|null} map      what is solid for trolls (nav.js readMap); null: an older client started, they walk straight
+ * @property {Array}  rocks         thrown rocks on their way to a player on a deck
  */
 
 /** @type {Map<string, Room>} code -> Room */
@@ -285,6 +311,9 @@ function createRoom(code, max) {
     waveTimer: 0,     // intermission countdown between cleared waves
     intermission: false,
     phase: 'lobby',   // FEJLESZTÉS: 'lobby' (pre-game várószoba) | 'playing' (szinkron futam él)
+    map: null,        // what trolls cannot walk or see through (nav.js), sent by the client that pressed START
+    rocks: [],        // rocks on their way to a player on a deck
+    rockCd: 0,        // seconds until the next rock may be thrown in this room
   };
   rooms.set(code, room);
   log(`room created: ${code} (max ${room.max})`);
@@ -331,11 +360,14 @@ wss.on('connection', (ws) => {
   ws._player = null;
   ws._room = null;
   ws.isAlive = true;
+  ws._bucket = { tokens: MSG_BURST, at: performance.now(), dropped: 0 };
   ws.on('pong', () => { ws.isAlive = true; });
+  const joinTimer = setTimeout(() => { if (!ws._player) ws.terminate(); }, JOIN_TIMEOUT_MS);
 
   send(ws, { t: 'hello', message: 'Troll Hunting co-op server. Send {t:"join"} to start.' });
 
   ws.on('message', (raw) => {
+    if (!allowMessage(ws)) return;
     let msg;
     try { msg = JSON.parse(raw.toString()); }
     catch { return send(ws, { t: 'error', code: 'bad_json', message: 'Message must be JSON.' }); }
@@ -345,9 +377,24 @@ wss.on('connection', (ws) => {
     handleMessage(ws, msg);
   });
 
-  ws.on('close', () => handleLeave(ws));
+  ws.on('close', () => { clearTimeout(joinTimer); handleLeave(ws); });
   ws.on('error', () => handleLeave(ws));
 });
+
+/** Flood guard: is there room for one more message from this socket? (checked before the message is even parsed) */
+function allowMessage(ws) {
+  const b = ws._bucket, now = performance.now();
+  b.tokens = Math.min(MSG_BURST, b.tokens + (now - b.at) * MSG_RATE / 1000);
+  b.at = now;
+  if (b.tokens >= MSG_BURST - 1) b.dropped = 0;   // it has calmed down
+  if (b.tokens >= 1) { b.tokens -= 1; return true; }
+  b.dropped += 1;
+  if (b.dropped === MSG_DROP_LIMIT) {
+    log(`flood: closing ${ws._player ? `${ws._player.name} (${ws._player.id})` : 'a socket without a player'}`);
+    ws.terminate();   // not close(): that would keep reading until the other side agrees
+  }
+  return false;
+}
 
 function handleMessage(ws, msg) {
   // `join` is the only message allowed before a player exists.
@@ -400,8 +447,7 @@ function handleMessage(ws, msg) {
       const mid = msg.monsterId;
       const m = room.monsters.find((x) => x.id === mid);
       if (!m) {
-        // Monster logic is still a STUB, so most hits won't resolve yet.
-        // We still relay the visual so peers see the impact spark.
+        // Already dead (or never existed): relay the visual so peers see the impact spark.
         broadcast(room, { t: 'hit', id: player.id, monsterId: mid,
                           headshot: !!msg.headshot, dmg: 0, killed: false,
                           score: room.score }, null);
@@ -449,12 +495,19 @@ function handleMessage(ws, msg) {
       // SZINKRON START: a várószobában BÁRKI elindíthatja -> mindenki egyszerre élesedik. Guard ELŐL = idempotens (két START egy tick-ben / mid-run nyomás = no-op, nem törli a hullámot).
       if (room.phase === 'playing') break;
       room.phase = 'playing';
+      room.map = readMap(msg.map) || room.map;
       for (const p of room.players.values()) { p.playing = true; p.hp = 100; p.alive = true; p.witherT = 0; }
-      room.wave = 0; room.monsters = []; room.waveToSpawn = 0; room.spawnTimer = 0; room.intermission = false; room.waveTimer = 0; room.zones = []; room.score = 0;
+      room.wave = 0; room.monsters = []; room.waveToSpawn = 0; room.spawnTimer = 0; room.intermission = false; room.waveTimer = 0; room.zones = []; room.rocks = []; room.score = 0;
       startWave(room, 1);                                            // wave=1 + spawn_wave broadcast
       broadcast(room, { t: 'room_start', room: room.code, wave: 1 });   // a szinkron 'go' -> minden kliens beginPlay()
       broadcastRoomState(room);
       log(`room ${room.code}: SYNC START by ${player.name} -> ${room.players.size} players`);
+      break;
+    }
+
+    case 'guard': {   // the looks of a troll are made by the clients (from its seed): they tell which one has no free hand for a rock
+      const m = room.monsters.find(x => x.id === msg.id);
+      if (m) m.guard = true;
       break;
     }
 
@@ -832,6 +885,10 @@ function stepWaves(room, dt) {
     }
   }
 
+  // Who stands out of reach from the ground, and for how long (rocks start after a few seconds)?
+  for (const p of room.players.values()) p.upT = room.map && p.pos.y - EYE > HIGH ? (p.upT || 0) + dt : 0;
+  stepRocks(room, dt);
+
   // LIDÉRC erősítő-aura KIVÉVE (túl OP volt) — már nem osztunk buffot; wispBuff mindig 0 marad (a sebesség/sebzés szorzók ×1)
   for (const m of room.monsters) m.wispBuff = 0;
   // ---- Status tick (DoT/slow/freeze) + movement + melee (co-op aggro) -----
@@ -852,23 +909,29 @@ function stepWaves(room, dt) {
     const dz = target.pos.z - m.pos.z;
     const dist = Math.hypot(dx, dz);
     if (!Number.isFinite(dist) || dist <= 0) continue; // skip NaN/degenerate distance (defends against bad client pos)
-    if (m.frozenSolid > 0 || m.rooted > 0) continue;   // ELEM: teljes fagy / bénítás = se mozgás, se harapás
+    if (m.frozenSolid > 0 || m.rooted > 0) { m.swingT = m.throwT = m.casting = 0; continue; }   // ELEM: teljes fagy / bénítás = se mozgás, se harapás (a megkezdett ütés is elmarad)
+    if (m.swingT > 0) {   // ütés közben áll; a csapás a kilengés végén ér célba
+      const w = SWING_S[m.type] || SWING_S.grunt, before = m.swingT; m.swingT -= dt;
+      if (before > w.rest && m.swingT <= w.rest && dist <= MELEE_RANGE + 0.5 && !(target.upT > 0)) hurt(room, target, w.dmg*(m.wispBuff?WISP_S.auraDmg:1), m.pos, w.kb);
+      continue;
+    }
+    const S = room.map, ux = dx / dist, uz = dz / dist, high = target.upT > 0;   // high: a célpont fedélzeten / hídon áll, a földről nem érhető el
+    const seen = sees(S, m, target.pos, dt), go = seek(m, high, dist, seen);     // seen: nincs köztük fal, fa, szikla
     if (m.type === 'shaman') {   // SÁMÁN: távoli arkán lövedék + közeli gyengítő-nyaláb + ally-gyógyítás (szerver-hiteles; a kliens csak rajzol)
       const sp = m.speed*(m.slowMul||1)*dt;
-      if (dist < 5.0) { m.pos.x -= (dx/dist)*sp; m.pos.z -= (dz/dist)*sp; }                       // közel: hátrál
-      else if (dist > SHAMAN_S.castRange+2) { m.pos.x += (dx/dist)*sp; m.pos.z += (dz/dist)*sp; } // távol: közelít
+      if (dist < 5.0) walk(S, m, -ux, -uz, sp, dist, dt);                              // közel: hátrál
+      else if (dist > SHAMAN_S.castRange+2 || !seen) walk(S, m, ux*go, uz*go, sp, dist, dt);   // távol, vagy nem lát rá: közelít
       // MÓD A: arkán lövedék (telegrafált)
-      if (dist > SHAMAN_S.castRange && dist < SHAMAN_S.castMax) {
-        if (m.casting<=0){ m.castTimer-=dt; if(m.castTimer<=0){ m.casting=SHAMAN_S.castWind; m.aimX=target.pos.x; m.aimZ=target.pos.z;   // BEFAGYASZTOTT célpont (ahol a játékos MOST áll)
-          elFx(room,{k:'warn', x:m.aimX, z:m.aimZ, dur:SHAMAN_S.castWind, col:0x6fe0ff}); } }   // TELEGRÁF: becsapódás-jelző -> el lehet lépni
+      if (seen && dist > SHAMAN_S.castRange && dist < SHAMAN_S.castMax) {
+        if (m.casting<=0){ m.castTimer-=dt; if(m.castTimer<=0){ m.casting=SHAMAN_S.castWind; m.aim=feetOf(target);   // BEFAGYASZTOTT célpont (ahol a játékos MOST áll)
+          elFx(room,{k:'warn', id:m.id, ...m.aim, dur:SHAMAN_S.castWind, col:0x6fe0ff}); } }   // TELEGRÁF: becsapódás-jelző -> el lehet lépni
         if (m.casting>0){ m.casting-=dt; if(m.casting<=0){ const dmg=SHAMAN_S.castDmg0+room.wave*0.4;
-          const land=nearestLivingPlayer(room, m.aimX, m.aimZ);   // DODGE: csak az kapja, aki a befagyasztott pont blast-körén belül maradt
-          if(land && Math.hypot(land.pos.x-m.aimX, land.pos.z-m.aimZ) < SHAMAN_S.castBlast){ land.hp=clamp(land.hp-dmg,0,999); land.witherT=Math.max(land.witherT||0,SHAMAN_S.witherDur); if(land.hp<=0&&land.alive){ land.alive=false; broadcast(room,{t:'player_down',id:land.id}); } }
-          elFx(room,{k:'cast', id:m.id, from:{x:m.pos.x,y:GROUND_Y+2.0,z:m.pos.z}, to:{x:m.aimX,y:GROUND_Y+0.3,z:m.aimZ}});   // a strike a BEFAGYASZTOTT pontra megy (vizuál = sebzés helye)
+          const hit=strike(room, m.aim, SHAMAN_S.castBlast, dmg, m.pos); if(hit) hit.witherT=Math.max(hit.witherT||0,SHAMAN_S.witherDur);   // DODGE: csak az kapja, aki a befagyasztott pont blast-körén belül maradt
+          elFx(room,{k:'cast', id:m.id, from:{x:m.pos.x,y:GROUND_Y+2.0,z:m.pos.z}, to:{x:m.aim.x,y:m.aim.y+0.3,z:m.aim.z}});   // a strike a BEFAGYASZTOTT pontra megy (vizuál = sebzés helye)
           m.castTimer=SHAMAN_S.castCd*(0.9+Math.random()*0.3); } }
       } else m.casting=0;
       // MÓD B: gyengítő-nyaláb (4Hz akkumulátor -> tick-független drain; az FX is csak a 4Hz tick-en megy ki)
-      if (dist < (m.beaming?SHAMAN_S.beamDrop:SHAMAN_S.beamNear)) { m.beaming=true; m.beamAcc=(m.beamAcc||0)+dt; const period=1/SHAMAN_S.beamTickHz; let fired=false;
+      if (seen && dist < (m.beaming?SHAMAN_S.beamDrop:SHAMAN_S.beamNear)) { m.beaming=true; m.beamAcc=(m.beamAcc||0)+dt; const period=1/SHAMAN_S.beamTickHz; let fired=false;
         while(m.beamAcc>=period){ m.beamAcc-=period; target.hp=clamp(target.hp-SHAMAN_S.beamDps*period,0,999); target.witherT=Math.max(target.witherT||0,SHAMAN_S.witherDur); fired=true; }
         if(fired){ elFx(room,{k:'beam', id:m.id, target:target.id, from:{x:m.pos.x,z:m.pos.z}, to:{x:target.pos.x,y:target.pos.y-0.3,z:target.pos.z}});
           if(target.hp<=0&&target.alive){ target.alive=false; broadcast(room,{t:'player_down',id:target.id}); } }
@@ -881,61 +944,107 @@ function stepWaves(room, dt) {
     }
     if (m.type === 'wisp') {   // FEJLESZTÉS: távolsági jég-lövedék (az erősítő-aura KIVÉVE — túl OP volt)
       const sp = m.speed*(m.slowMul||1)*dt;
-      if (dist > WISP_S.bandMax) { m.pos.x += (dx/dist)*sp; m.pos.z += (dz/dist)*sp; }
-      else if (dist > MELEE_RANGE && dist < WISP_S.bandMin) { m.pos.x -= (dx/dist)*sp*0.7; m.pos.z -= (dz/dist)*sp*0.7; }
-      if (dist > MELEE_RANGE) {
+      const close = dist <= MELEE_RANGE && seen && !high;
+      if (dist > WISP_S.bandMax || !seen) walk(S, m, ux*go, uz*go, Math.min(sp, dist), dist, dt);
+      else if (!close && dist < WISP_S.bandMin) walk(S, m, -ux, -uz, sp*0.7, dist, dt);
+      if (!close) {
         m.castTimer = (m.castTimer||0) - dt;
         if (m.casting>0) { m.casting-=dt; if(m.casting<=0){ const dmg=WISP_S.castDmg0+room.wave*0.4;
-          const land=nearestLivingPlayer(room, m.aimX, m.aimZ);   // DODGE: befagyasztott pont blast-köre
-          if(land && Math.hypot(land.pos.x-m.aimX, land.pos.z-m.aimZ) < WISP_S.castBlast){ land.hp=clamp(land.hp-dmg,0,999); if(land.hp<=0&&land.alive){ land.alive=false; broadcast(room,{t:'player_down',id:land.id}); } }
-          elFx(room,{k:'wbolt', id:m.id, from:{x:m.pos.x,y:GROUND_Y+1.2,z:m.pos.z}, to:{x:m.aimX,y:GROUND_Y+0.4,z:m.aimZ}});
+          strike(room, m.aim, WISP_S.castBlast, dmg, m.pos);   // DODGE: befagyasztott pont blast-köre
+          elFx(room,{k:'wbolt', id:m.id, from:{x:m.pos.x,y:GROUND_Y+1.2,z:m.pos.z}, to:{x:m.aim.x,y:m.aim.y+0.4,z:m.aim.z}});
           m.castTimer=WISP_S.castCd*(0.85+Math.random()*0.3); } }
-        else if (m.castTimer<=0 && dist<=WISP_S.bandMax){ m.casting=WISP_S.castWind; m.aimX=target.pos.x; m.aimZ=target.pos.z; elFx(room,{k:'warn', x:m.aimX, z:m.aimZ, dur:WISP_S.castWind, col:0x9becff}); }   // BEFAGYASZTOTT célpont + TELEGRÁF
+        else if (m.castTimer<=0 && dist<=WISP_S.bandMax && seen){ m.casting=WISP_S.castWind; m.aim=feetOf(target); elFx(room,{k:'warn', id:m.id, ...m.aim, dur:WISP_S.castWind, col:0x9becff}); }   // BEFAGYASZTOTT célpont + TELEGRÁF
         continue;
       }
-      // dist<=MELEE_RANGE -> beleesik a generikus melee-be (nincs continue)
+      // close -> beleesik a generikus melee-be (nincs continue)
     }
     if (m.type === 'spitter') {   // FEJLESZTÉS: 2 lövedék/cadencia, landolás-közelség alapú sebzés (co-op authority)
       const sp = m.speed*(m.slowMul||1)*dt;
-      if (dist < SPITTER_S.bandMin) { m.pos.x -= (dx/dist)*sp*0.9; m.pos.z -= (dz/dist)*sp*0.9; }
-      else if (dist > SPITTER_S.bandMax) { m.pos.x += (dx/dist)*sp*0.8; m.pos.z += (dz/dist)*sp*0.8; }
+      if (!seen || dist > SPITTER_S.bandMax) walk(S, m, ux*go, uz*go, Math.min(sp*0.8, dist), dist, dt);
+      else if (dist < SPITTER_S.bandMin) walk(S, m, -ux, -uz, sp*0.9, dist, dt);
       m.castTimer = (m.castTimer||0) - dt;
       if (m.casting>0){ m.casting-=dt; if(m.casting<=0){ const dmg=SPITTER_S.dmg0+room.wave*0.5;
-        for(let k=0;k<m.aim.length;k++){ const lx=m.aim[k].x, lz=m.aim[k].z;   // BEFAGYASZTOTT landolás-pontok (1 vagy 2 — wave>10 fölött 2)
-          const land=nearestLivingPlayer(room, lx, lz);
-          if(land && Math.hypot(land.pos.x-lx, land.pos.z-lz) < SPITTER_S.landR){ land.hp=clamp(land.hp-dmg,0,999); if(land.hp<=0&&land.alive){ land.alive=false; broadcast(room,{t:'player_down',id:land.id}); } }
-          elFx(room,{k:'sbomb', id:m.id, from:{x:m.pos.x,y:GROUND_Y+1.5,z:m.pos.z}, to:{x:lx,y:GROUND_Y+0.2,z:lz}}); }
+        for(const a of m.aims){   // BEFAGYASZTOTT landolás-pontok (1 vagy 2 — wave>10 fölött 2)
+          strike(room, a, SPITTER_S.landR, dmg, m.pos);
+          elFx(room,{k:'sbomb', id:m.id, from:{x:m.pos.x,y:GROUND_Y+1.5,z:m.pos.z}, to:{x:a.x,y:a.y+0.2,z:a.z}}); }
         m.castTimer=SPITTER_S.rangedCd*(0.85+Math.random()*0.3); } }
-      else if (m.castTimer<=0 && dist>=SPITTER_S.bandMin-1 && dist<=SPITTER_S.bandMax+3) {
-        m.casting=SPITTER_S.castWind; m.aim=[]; const NB=(room.wave>10)?2:1;   // START windup: a 2. golyó CSAK wave 10 felett (mint a brute-osztódás)
+      else if (m.castTimer<=0 && seen && dist>=SPITTER_S.bandMin-1 && dist<=SPITTER_S.bandMax+3) {
+        m.casting=SPITTER_S.castWind; m.aims=[]; const NB=(room.wave>10)?2:1;   // START windup: a 2. golyó CSAK wave 10 felett (mint a brute-osztódás)
         for(let k=0;k<NB;k++){ const spread=(k===0?0:(Math.random()<0.5?1:-1)*(0.10+Math.random()*0.12));
           const a=Math.atan2(target.pos.z-m.pos.z, target.pos.x-m.pos.x)+spread, dd=Math.hypot(target.pos.x-m.pos.x, target.pos.z-m.pos.z);
-          const lx=m.pos.x+Math.cos(a)*dd, lz=m.pos.z+Math.sin(a)*dd; m.aim.push({x:lx,z:lz});
-          elFx(room,{k:'warn', x:lx, z:lz, dur:SPITTER_S.castWind, col:0x9acb3a}); }
+          const at={x:m.pos.x+Math.cos(a)*dd, y:target.pos.y-EYE, z:m.pos.z+Math.sin(a)*dd}; m.aims.push(at);
+          elFx(room,{k:'warn', id:m.id, ...at, dur:SPITTER_S.castWind, col:0x9acb3a}); }
       }
       continue;
     }
     const rushMul = (m.type==='scout') ? (1.0 + Math.min(0.8, room.wave*0.04)) : 1;   // FEJLESZTÉS: scout hullámmal gyorsuló roham (cap +80%)
     const buffSpd = m.wispBuff ? WISP_S.auraSpd : 1;                                   // FEJLESZTÉS: LIDÉRC-aura sebesség
-    if (dist > MELEE_RANGE) {
-      // Walk toward the target on the ground plane (lassítás + roham + aura-szorzóval).
-      const step = Math.min(m.speed * (m.slowMul||1) * buffSpd * rushMul * dt, dist);
-      m.pos.x += (dx / dist) * step;
-      m.pos.z += (dz / dist) * step;
-    } else if (m.meleeCd <= 0) {
-      // In range: bite. Server owns melee damage to players.
-      m.meleeCd = (m.type==='scout') ? 0.6 : MELEE_CD;   // FEJLESZTÉS: scout gyorsabb harapás
-      target.hp = clamp(target.hp - MELEE_DMG*(m.wispBuff?WISP_S.auraDmg:1), 0, 999);   // FEJLESZTÉS: LIDÉRC-aura sebzés (CSAK a generikus melee-ben — nincs dupla)
-      if (target.hp <= 0 && target.alive) {
-        target.alive = false;
-        broadcast(room, { t: 'player_down', id: target.id });
-        log(`room ${room.code}: player_down ${target.name} (${target.id})`);
-      }
+    const pace = m.speed * (m.slowMul||1) * buffSpd * rushMul * dt;
+    if (siege(room, m, target, ux, uz, dist, pace, seen, dt)) continue;
+    if (dist > MELEE_RANGE || (!seen && !high)) {
+      // Walk toward the target on the ground plane (lassítás + roham + aura-szorzóval), around whatever is in the way.
+      walk(S, m, ux, uz, Math.min(pace, dist), dist, dt);
+    } else if (m.meleeCd <= 0 && !high) {
+      const w = SWING_S[m.type] || SWING_S.grunt;
+      m.meleeCd = w.cd; m.swingT = w.wind + w.rest;
+      elFx(room, { k: 'swing', id: m.id, dur: w.wind });
     }
   }
   separateMonstersS(room);   // MOZGÁS: troll-vs-troll szétválás (egymásba-torlódás ellen — co-op beszorulás)
+  for (const m of room.monsters) if (!(m.frozenSolid > 0)) settle(room.map, m);   // a szétválás se tolhasson senkit falba
   reapDead(room);   // ELEM: DoT/reakció-halálok (pontozás + elem-igazított halál-FX a kliensnek)
   for(const p of room.players.values()){ if(p.witherT>0) p.witherT=Math.max(0, p.witherT-dt); }   // SÁMÁN-HEX gyengítés csillapodása
+}
+const feetOf = p => ({ x: p.pos.x, y: p.pos.y - EYE, z: p.pos.z });
+// The server owns the players' hp. `from`: where it came from (the client points there), `kb`: metres of knock-back.
+function hurt(room, p, dmg, from, kb) {
+  p.hp = clamp(p.hp - dmg, 0, 999);
+  elFx(room, { k: 'hurt', p: p.id, x: from.x, z: from.z, ...(kb && { kb }) });
+  if (p.hp <= 0 && p.alive) {
+    p.alive = false;
+    broadcast(room, { t: 'player_down', id: p.id });
+    log(`room ${room.code}: player_down ${p.name} (${p.id})`);
+  }
+}
+// A shot lands where it was aimed at the start of the wind-up: only a player who is still there (same spot, same height) is hit.
+function strike(room, at, r, dmg, from) {
+  const p = nearestLivingPlayer(room, at.x, at.z);
+  if (!p || Math.hypot(p.pos.x - at.x, p.pos.z - at.z) >= r || Math.abs(p.pos.y - EYE - at.y) > 2.2) return null;
+  hurt(room, p, dmg, from);
+  return p;
+}
+// Which way a troll without a clear shot walks: towards the player (1), or back (-1) when it is under the player's deck.
+function seek(m, high, dist, seen) {
+  if (seen || !high || dist > 15) m.back = false; else if (dist < 9) m.back = true;
+  return m.back ? -1 : 1;
+}
+// The target camps on a deck or bridge: a melee troll keeps 6.5-13 m away and throws rocks. True while it is busy with this.
+function siege(room, m, target, ux, uz, dist, pace, seen, dt) {
+  const k = ROCK_S.who[m.type];
+  if (m.throwT > 0) { m.throwT -= dt; return true; }
+  if (!k || !(target.upT > ROCK_S.after) || dist > ROCK_S.far) return false;
+  if (m.guard) return false;                                // about every third one waits at the foot of the deck instead (message `guard`)
+  m.rockCd = (m.rockCd ?? Math.random() * 1.8) - dt;
+  if (dist < ROCK_S.near) { walk(room.map, m, -ux, -uz, pace, 6, dt); return true; }
+  if (!seen) {   // steps sideways around the player, drifting to 12 m, until there is a clear line
+    const r = dist > 12 ? 0.4 : -0.25, l = Math.hypot(1, r);
+    walk(room.map, m, (ux * r - uz) / l, (uz * r + ux) / l, pace * 0.8, 6, dt);
+  } else if (m.rockCd <= 0 && room.rockCd <= 0) {
+    const fly = clamp(dist / ROCK_S.speed, 0.5, 1.35), at = feetOf(target);
+    room.rocks.push({ by: m, at, t: ROCK_S.wind + fly, fly, dmg: (ROCK_S.dmg0 + room.wave * ROCK_S.dmgWave) * k });
+    m.throwT = ROCK_S.pose; m.rockCd = 3.2 + Math.random() * 1.8; room.rockCd = Math.max(0.8, 1.6 - room.wave * 0.04);
+    elFx(room, { k: 'rock', id: m.id, to: at, dur: ROCK_S.wind + fly });
+  }
+  return true;
+}
+function stepRocks(room, dt) {
+  room.rockCd -= dt;
+  room.rocks = room.rocks.filter(r => {
+    r.t -= dt;
+    if (r.t > r.fly) return r.by.hp > 0 && !(r.by.frozenSolid > 0);   // still in the hand: it falls down with its thrower
+    if (r.t <= 0) strike(room, r.at, ROCK_S.hitR, r.dmg, r.by.pos);
+    return r.t > 0;
+  });
 }
 // troll-vs-troll szétválás a szerveren (a kliens separateMonsters tükre; a scale-ből számolt footprint)
 function separateMonstersS(room){
@@ -1033,6 +1142,7 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, socket, head) => {
   const { url } = req;
   if (url && url.split('?')[0] === '/ws') {
+    if (wss.clients.size >= MAX_CLIENTS) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   } else {
     socket.destroy();

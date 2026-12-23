@@ -3,11 +3,9 @@ function variantCount() {
   /* diszkrét tengelyek szorzata (a folytonos arányok/színek NÉLKÜL) */
   let n = 1;
   n *= Object.keys(CASTES).length;
-  n *= PARTS.skull.length * PARTS.brow.length * PARTS.jaw.length;
-  n *= PARTS.ear.length * PARTS.horn.length * PARTS.tusk.length * PARTS.crest.length;
-  n *= 4;                                   // szemszám
-  n *= 3;                                   // pupilla
-  n *= PARTS.skinKind.length;
+  n *= Object.keys(SKINS).reduce((a, k) => a + SKINS[k].length, 0) / Object.keys(SKINS).length;   // bőr-paletták (átlag)
+  n *= PARTS.nose.length * PARTS.ear.length * PARTS.horn.length * PARTS.tusk.length * PARTS.crest.length * PARTS.hair.length * PARTS.pattern.length;
+  n *= HAIRS.length * HORNS.length * DYES.length * LEATHERS.length * 2;   // haj-, szarv-, kelme-, bőrszín, pupilla
   n *= PARTS.weapon.length;
   n *= 3;                                   // tier
   n *= 5;                                   // elem (+ nincs)
@@ -23,9 +21,10 @@ function dispose(m) {
 }
 
 global.TrollGen = {
-  VERSION: '1.0',
-  CASTES, TIERS, PARTS, EL, SKIN_KIND, M,
-  RNG, describe, build, dispose, stickArrow, anim, variantCount, dsHex, mossify, mossRel, springStep,
+  VERSION: '2.0',
+  CASTES, TIERS, PARTS, EL, SKINS, M,
+  RNG, describe, build, buildSteps, dispose, stickArrow, anim, variantCount, dsHex, mossify, mossRel, springStep,
   BOWS, ARROW_EL, makeBow, makeArrowMesh,
+  setDetail(k) { SCULPT_CELL = k; },
   make(seed, opts) { return build(describe(seed, opts)); },
 };

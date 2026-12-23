@@ -2,17 +2,20 @@
    m.iceShell = EGY Group (a handle-szerződés marad). Anyagok MEGOSZTOTTAK (ICE_MATS, sose dispose-oljuk,
    a warmup lefordítja) -> nincs shader-recompile; a geometria per-fagy épül (olcsó, merge-elt), removeIceShell dobja. */
 const ICE_MATS={
-  shellEncase: new THREE.MeshStandardMaterial({color:0xbfe6ff, emissive:0x6fd8ff, emissiveIntensity:0.50,
+  shellEncase: new THREE.MeshStandardMaterial({color:0x6fb8e6, emissive:0x2f9fe0, emissiveIntensity:0.20,
       transparent:true, opacity:0.55, flatShading:false, roughness:0.22, metalness:0, depthWrite:false}),
-  shellFull:   new THREE.MeshStandardMaterial({color:0xa8dcf5, emissive:0x3fa8e0, emissiveIntensity:0.55,
+  shellFull:   new THREE.MeshStandardMaterial({color:0x5fa8dc, emissive:0x1f7fd0, emissiveIntensity:0.26,
       transparent:true, opacity:0.80, flatShading:false, roughness:0.15, metalness:0}),   // op>=0.78 -> tömörnek olvasható, nem szellem; telített jég-cián
-  core:        new THREE.MeshStandardMaterial({color:0x6fa8cc, emissive:0x1d4a66, emissiveIntensity:0.35,
-      transparent:true, opacity:0.92, flatShading:false, roughness:0.30, vertexColors:true}),   // belső jégmag: sötétebb kék tömeg -> a héj facettái kirajzolódnak rajta
+  core:        new THREE.MeshStandardMaterial({color:0x3f7fb0, emissive:0x1d4a66, emissiveIntensity:0.30,
+      transparent:true, opacity:0.34, flatShading:false, roughness:0.30, vertexColors:true, depthWrite:false}),   // belső jégmag: sötétebb kék tömeg -> a héj facettái kirajzolódnak rajta
   rim:         new THREE.MeshBasicMaterial({color:0x9fe8ff, transparent:true, opacity:0.50,
       side:THREE.BackSide, blending:THREE.AdditiveBlending, depthWrite:false}),   // fake-Fresnel perem: éjszakai háttéren élesen tartja a kontúrt
-  cryst:       new THREE.MeshStandardMaterial({color:0x8fd8ff, emissive:0x4fc8ff, emissiveIntensity:1.25,
+  cryst:       new THREE.MeshStandardMaterial({color:0x8fd8ff, emissive:0x38a8f0, emissiveIntensity:0.75,
       transparent:true, opacity:0.92, flatShading:false, roughness:0.25, vertexColors:true})   // jégcsap/kristály: erős cián izzás, hogy a héjon is átüssön
 };
+// jég-optika: szemből átlátszó (a befagyott troll látszik benne), a peremén tömör és világos
+for(const k of ['shellEncase','shellFull']) ICE_MATS[k].onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',
+  'float iceF=pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),2.2); gl_FragColor.rgb=mix(gl_FragColor.rgb*0.85,gl_FragColor.rgb*1.7+vec3(0.10,0.24,0.36),iceF); gl_FragColor.a*=mix(0.42,1.25,iceF);\n#include <tonemapping_fragment>'); };
 function buildIceShell(m, full){
   const R=(m.bodyR/m.scale)*1.25, cy=m.bodyCY/m.scale;   // lokális (skálázatlan) egységek — m.g skálázza
   const g=new THREE.Group(); g.userData={full:!!full, born:performance.now()};
@@ -161,6 +164,7 @@ function splashR(el){ return el==='fire'?3.6 : el==='ice'?3.0 : el==='poison'?2.
 // "AHOL IZZIK, OTT SEBEZ": kis becsapódási AoE. A látható gyűrű sugara == a sebző sugár. radMul: fél területre a földbe-állt nyílhoz.
 function elementalSplashAt(px, pz, el, dmg, charge, head, exclude, radMul){
   const R = splashR(el) * (radMul||1);
+  if(typeof LTAC!=='undefined') LTAC.splash(el,px,pz,R||1.8);   // spóragömb, szurok (17-level-tactics.js)
   if(R<=0) return;
   const frac = (el==='fire'?0.30 : el==='ice'?0.22 : 0.20) * (head?1.5:1);
   const col = el==='fire'?0xff7a3d : el==='ice'?0x9fd0ff : 0x9fdc4a;

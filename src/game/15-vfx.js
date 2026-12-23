@@ -20,11 +20,11 @@ function makeRichPool(max, blending, fade, atlas){
   const aage=book?new Float32Array(max):null, avar=book?new Float32Array(max):null;
   if(book){ g.setAttribute('aage',new THREE.BufferAttribute(aage,1)); g.setAttribute('avar',new THREE.BufferAttribute(avar,1)); }
   const mat=book ? new THREE.ShaderMaterial({
-    uniforms:{ map:{value:atlas.tex} },
-    vertexShader:'attribute float size; attribute float alpha; attribute vec3 acolor; attribute float aage; attribute float avar;'+
+    uniforms:{ map:{value:atlas.tex}, uPS:PT_U },
+    vertexShader:'uniform float uPS; attribute float size; attribute float alpha; attribute vec3 acolor; attribute float aage; attribute float avar;'+
       'varying vec3 vC; varying float vA; varying float vAge; varying float vVar;'+
       'void main(){ vC=acolor; vA=alpha; vAge=aage; vVar=avar; vec4 mv=modelViewMatrix*vec4(position,1.0);'+
-      'gl_PointSize=clamp(size*1.1*(300.0/-mv.z),1.0,260.0); gl_Position=projectionMatrix*mv; }',   // 1.1: a pamacs nem tölti ki teljesen a kockát, mint a puha GLOW-folt
+      'float s=uPS*projectionMatrix[1][1]/-mv.z; gl_PointSize=clamp(size*1.1*s,1.0,uPS*1.2); gl_Position=projectionMatrix*mv; }',   // 1.1: a pamacs nem tölti ki teljesen a kockát, mint a puha GLOW-folt
     fragmentShader:'uniform sampler2D map; varying vec3 vC; varying float vA; varying float vAge; varying float vVar;'+
       'vec4 cell(float f, vec2 pc){ float col=mod(f,8.0), row=floor(f/8.0); return texture2D(map, vec2((col+pc.x)*0.125,(3.0-row+pc.y)*0.25)); }'+
       'void main(){ vec2 pc=vec2(gl_PointCoord.x, 1.0-gl_PointCoord.y); if(vVar>=2.0) pc.x=1.0-pc.x;'+   // tükrözés a koordinátán
@@ -35,10 +35,10 @@ function makeRichPool(max, blending, fade, atlas){
       ' c+=vec3(0.045,0.035,0.02)*step(0.89,h);'+   // tus-kontúr / hűvös árnyék / közép / fény / meleg csúcsfény
       ' gl_FragColor=vec4(c, a); }',
     transparent:true, blending:blending, depthWrite:false, depthTest:true }) : new THREE.ShaderMaterial({
-    uniforms:{ map:{value:GLOW} },
-    vertexShader:'attribute float size; attribute float alpha; attribute vec3 acolor; varying vec3 vC; varying float vA;'+
+    uniforms:{ map:{value:GLOW}, uPS:PT_U },
+    vertexShader:'uniform float uPS; attribute float size; attribute float alpha; attribute vec3 acolor; varying vec3 vC; varying float vA;'+
       'void main(){ vC=acolor; vA=alpha; vec4 mv=modelViewMatrix*vec4(position,1.0);'+
-      'gl_PointSize=clamp(size*(300.0/-mv.z),1.0,260.0); gl_Position=projectionMatrix*mv; }',
+      'float s=uPS*projectionMatrix[1][1]/-mv.z; gl_PointSize=clamp(size*s,1.0,uPS*1.2); gl_Position=projectionMatrix*mv; }',
     fragmentShader:'uniform sampler2D map; varying vec3 vC; varying float vA;'+
       'void main(){ vec4 t=texture2D(map,gl_PointCoord); if(t.a<0.02)discard; gl_FragColor=vec4(vC, t.a*vA); }',
     transparent:true, blending:blending, depthWrite:false, depthTest:true });
@@ -259,7 +259,7 @@ const VFX=(function(){
     'void main(){ float n=texture2D(uNoise,vec2(vUv.x*2.0+uSeed,vUv.y*0.5-uTime*1.1)).r*0.6+texture2D(uNoise,vec2(vUv.x*5.0-uSeed,vUv.y*1.2-uTime*2.0)).r*0.4;'+
     ' float f=n*1.25+(1.0-vUv.y)*0.95-0.80-vUv.y*0.30-uBurn*1.7; float face=abs(dot(normalize(vN),normalize(vV)));'+   // face: a henger-sziluett pereme lágyan elhal -> térfogat-hatás, nem "kúp-héj"
     ' float a=smoothstep(0.0,0.32,f)*smoothstep(0.0,0.08,vUv.y)*smoothstep(0.02,0.55,face)*(0.5+0.5*(1.0-vUv.y)); float heat=clamp(f*0.9,0.0,1.0);'+
-    ' vec3 c=mix(uEdge,uMid,smoothstep(0.0,0.36,heat)); c=mix(c,uCore,smoothstep(0.52,0.95,heat)); c*=0.9+0.7*heat; float al=a*uAlpha; gl_FragColor=vec4(c*(1.0-0.5*uBloom)*al,al*0.85);'+TONE+'}';
+    ' vec3 c=mix(uEdge,uMid,smoothstep(0.0,0.36,heat)); c=mix(c,uCore,smoothstep(0.52,0.95,heat)); c*=0.9+0.7*heat; float al=a*uAlpha*smoothstep(1.5,9.0,length(vV)); gl_FragColor=vec4(c*(1.0-0.5*uBloom)*al,al*0.85);'+TONE+'}';
   const FL_N=40, flames=[]; let flI=0;
   { const geo=new THREE.CylinderGeometry(0.5,1,1,18,5,true); geo.translate(0,0.5,0);
     for(let i=0;i<FL_N;i++){ const mat=shader(VS_FLAME,FS_FLAME,{uNoise:{value:NOISE},uTime:U_TIME,uSeed:{value:Math.random()*9},uAlpha:{value:1},uBurn:{value:0},uBloom:BLOOM_PASS_U,uCore:{value:new THREE.Color()},uMid:{value:new THREE.Color()},uEdge:{value:new THREE.Color()}},HYB);
@@ -273,6 +273,7 @@ const VFX=(function(){
     else if(f.st===3) f.st=2;
     f.keep=0.25; f.r=r; f.h=h; f.a=alpha==null?1:alpha; f.m.position.set(x,y,z); }
   function updFlames(dt,run){ for(const f of flames){ if(f.st===0) continue; f.age+=dt;
+      { const q=f.m.position, u=f.u, a=u.uAlpha.value*(1-u.uBurn.value*0.8); if(a>0.05){ const fl=0.85+0.15*Math.sin(U_TIME.value*19+u.uSeed.value*7); C.copy(u.uMid.value).convertLinearToSRGB(); LIT.frame(q.x,q.y+f.h*0.45,q.z,C.getHex(),a*fl*(0.9+f.r*0.9),3.5+f.r*2.2+f.h); if(f.h>1.2) FXD.heat(q.x,q.y+f.h*0.75,q.z,f.r*1.1+0.3,a*0.8); } }
       if(f.st===1){ const k=f.age/f.max; if(k>=1){ f.st=0; f.m.visible=false; continue; }
         const rise=easeOutBack(Math.min(1,f.age/0.14)), w=f.r*(0.62+0.38*Math.min(1,rise)); f.m.scale.set(w,f.h*rise,w); f.u.uBurn.value=k<0.5?0:Math.pow((k-0.5)/0.5,1.6); }
       else if(f.st===2){ const g=Math.min(1,f.age/0.3); f.m.scale.set(f.r,f.h*(0.35+0.65*g),f.r); f.u.uBurn.value=0.25*(1-g); f.u.uAlpha.value=f.a*g; if(run){ f.keep-=dt; if(f.keep<=0){ f.st=3; f.die=0; } } }
@@ -283,14 +284,16 @@ const VFX=(function(){
     'void main(){ float fr=clamp(dot(normalize(vN),normalize(vV)),0.0,1.0);'+
     ' float n=texture2D(uNoise,vUv*vec2(3.0,2.0)+vec2(uSeed,-uTime*0.5)).r*0.65+texture2D(uNoise,vUv*vec2(6.0,4.0)-vec2(uSeed,uTime*0.9)).r*0.35;'+
     ' float f=fr*1.05+n*0.95-0.70-uBurn*1.75; float a=smoothstep(0.0,0.30,f); float heat=clamp(f*0.95,0.0,1.0);'+
-    ' vec3 c=mix(uEdge,uMid,smoothstep(0.0,0.38,heat)); c=mix(c,uCore,smoothstep(0.58,1.0,heat)); c*=0.9+0.7*heat; float al=a*uAlpha*0.92; gl_FragColor=vec4(c*(1.0-0.5*uBloom)*al,al*0.8);'+TONE+'}';
+    ' vec3 c=mix(uEdge,uMid,smoothstep(0.0,0.38,heat)); c=mix(c,uCore,smoothstep(0.58,1.0,heat)); c*=0.9+0.7*heat; float al=a*uAlpha*0.92*smoothstep(0.8,4.5,length(vV)); gl_FragColor=vec4(c*(1.0-0.5*uBloom)*al,al*0.8);'+TONE+'}';
   const BALL_N=10, balls=[]; let ballI=0;
   { const geo=new THREE.SphereGeometry(1,18,12);
     for(let i=0;i<BALL_N;i++){ const mat=shader(VS_NV,FS_BALL,{uNoise:{value:NOISE},uTime:U_TIME,uSeed:{value:0},uAlpha:{value:1},uBurn:{value:0},uBloom:BLOOM_PASS_U,uCore:{value:new THREE.Color()},uMid:{value:new THREE.Color()},uEdge:{value:new THREE.Color()}},Object.assign({side:THREE.FrontSide},HYB));
       const m=pooled(new THREE.Mesh(geo,mat),5); enableBloom(m); balls.push({m,u:mat.uniforms,age:0,max:0,r0:1,r1:2}); } }
   function ball(x,y,z,r0,r1,dur,pal){ const b=balls[ballI++%BALL_N]; b.age=0; b.max=dur; b.r0=r0; b.r1=r1; setPal(b.u,pal||PAL.fire); b.u.uSeed.value=Math.random()*9; b.u.uBurn.value=0; b.u.uAlpha.value=1;
-    b.m.position.set(x,y,z); b.m.rotation.set(Math.random()*6,Math.random()*6,0); b.m.scale.setScalar(r0); b.m.visible=true; }
+    b.m.position.set(x,y,z); b.m.rotation.set(Math.random()*6,Math.random()*6,0); b.m.scale.setScalar(r0); b.m.visible=true;
+    b.lc=(pal||PAL.fire).mid; LIT.pulse(x,y+0.4,z,b.lc,4+r1*1.6,5+r1*3.2,dur*1.6); FXD.shock(x,y,z,r1*1.9,Math.min(0.55,dur*0.9),clamp(r1/3,0.35,1)); }
   function updBalls(dt){ for(const b of balls){ if(b.max<=0) continue; b.age+=dt; const k=b.age/b.max; if(k>=1){ b.max=0; b.m.visible=false; continue; }
+      { const q=b.m.position; FXD.heat(q.x,q.y+0.6,q.z,b.r1*1.5,1-k); }
       b.m.scale.setScalar(b.r0+(b.r1-b.r0)*(1-Math.pow(1-k,3))); b.u.uBurn.value=Math.pow(k,1.3); } }
 
   /* --- 6) JÉGKRISTÁLY-FÜRT: fazettás hatszög-tüskék; Fresnel-perem + csillanás; kitör, megáll, majd szilánkokra pattan --- */
@@ -348,7 +351,7 @@ const VFX=(function(){
   function updVortex(dt){ for(const v of vort){ if(v.max<=0) continue; v.age+=dt;
       if(v.age>=v.max){ v.max=0; v.m.visible=false; discFree(v.d); v.d=null; continue; }
       const env=Math.min(1,v.age/0.25)*Math.min(1,(v.max-v.age)/0.4); discSet(v.d,v.x,GROUND_Y+0.06,v.z,v.r,0.7*env);
-      v.m.scale.set(v.r*0.52,v.h*(0.55+0.45*env),v.r*0.52); v.m.rotation.y+=dt*2.4; v.u.uAlpha.value=0.55*env;
+      LIT.frame(v.x,GROUND_Y+1.0,v.z,0x9be040,1.6*env,v.r*1.7+2); v.m.scale.set(v.r*0.52,v.h*(0.55+0.45*env),v.r*0.52); v.m.rotation.y+=dt*2.4; v.u.uAlpha.value=0.55*env;
       v.acc+=dt*(lowFx()?12:26);
       while(v.acc>=1){ v.acc-=1; const a=Math.random()*6.283, rr=v.r*rand(0.35,1.0), ca=Math.cos(a), sa=Math.sin(a);   // befelé-felfelé csavarodó spórák
         RP.spawn(v.x+ca*rr,GROUND_Y+0.15,v.z+sa*rr, -ca*2.2-sa*3.0,rand(0.8,2.4),-sa*2.2+ca*3.0, Math.random()<0.5?0xb8f25a:0x7ecb3a, 0.34,0.05,0.5,-0.9,1.3); } } }
@@ -356,14 +359,14 @@ const VFX=(function(){
   /* --- 8) FÉNYOSZLOP + CSILLAG-VILLANÁS --- */
   const FS_COL='uniform sampler2D uNoise; uniform float uTime,uAlpha,uSeed,uBloom; uniform vec3 uColor; varying vec3 vN; varying vec3 vV; varying vec2 vUv;'+
     'void main(){ float fr=abs(dot(normalize(vN),normalize(vV))); float n=texture2D(uNoise,vec2(vUv.x*2.0+uSeed,vUv.y*0.6+uTime*2.4)).r;'+
-    ' gl_FragColor=vec4(mix(uColor,vec3(1.0),pow(fr,9.0)*0.75)*(1.0-0.5*uBloom),pow(fr,2.2)*(0.35+0.65*n)*smoothstep(1.0,0.5,vUv.y)*uAlpha*0.75);'+TONE+'}';
+    ' gl_FragColor=vec4(mix(uColor,vec3(1.0),pow(fr,9.0)*0.75)*(1.0-0.5*uBloom),pow(fr,2.2)*(0.35+0.65*n)*smoothstep(1.0,0.5,vUv.y)*uAlpha*0.75*smoothstep(1.5,7.0,length(vV)));'+TONE+'}';
   const COL_N=5, cols=[]; let colI=0;
   { const geo=new THREE.CylinderGeometry(1,1,1,16,1,true); geo.translate(0,0.5,0);
     for(let i=0;i<COL_N;i++){ const mat=shader(VS_NV,FS_COL,{uNoise:{value:NOISE},uTime:U_TIME,uSeed:{value:Math.random()*9},uAlpha:{value:0},uBloom:BLOOM_PASS_U,uColor:{value:new THREE.Color()}});
       const m=pooled(new THREE.Mesh(geo,mat),5); enableBloom(m); cols.push({m,u:mat.uniforms,age:0,max:0,r:1,h:1}); } }
   function column(x,y,z,r,h,color,dur){ const c=cols[colI++%COL_N]; c.age=0; c.max=dur; c.r=r; c.h=h; c.u.uColor.value.set(color).convertSRGBToLinear(); c.u.uAlpha.value=0; c.m.position.set(x,y,z); c.m.scale.set(r,h,r); c.m.visible=true; }
   function updCols(dt){ for(const c of cols){ if(c.max<=0) continue; c.age+=dt; const k=c.age/c.max; if(k>=1){ c.max=0; c.m.visible=false; continue; }
-      const w=c.r*(1-0.55*k); c.m.scale.set(w,c.h,w); c.u.uAlpha.value=(k<0.12?k/0.12:Math.pow(1-(k-0.12)/0.88,1.5)); } }
+      const w=c.r*(1-0.55*k); c.m.scale.set(w,c.h,w); const al=c.u.uAlpha.value=(k<0.12?k/0.12:Math.pow(1-(k-0.12)/0.88,1.5)); C.copy(c.u.uColor.value).convertLinearToSRGB(); LIT.frame(c.m.position.x,c.m.position.y+1.6,c.m.position.z,C.getHex(),al*(2.5+c.r*1.5),7+c.r*3); } }
   const FLR_N=16, flares=[]; let flrI=0;
   for(let i=0;i<FLR_N;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:STAR,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
     s.visible=false; scene.add(s); enableBloom(s); flares.push({s,age:0,max:0,size:1}); }
@@ -416,12 +419,13 @@ const EFX=(function(){
   // a lökéshullám-gyűrűk és a villám-ívek a VFX-készlet szalag/shader-technikáját használják (azonos hívási felület)
   const ring=VFX.ring, bolt=VFX.bolt;
   // dinamikus fény (egy megosztott, villanó pontfény)
-  const L=new THREE.PointLight(0xffffff,0,18,2); L.visible=true; scene.add(L); let Ll=0,Lm=1,Li=0;   // MINDIG visible: a fény-szám konstans marad -> nincs shader-újrafordítás játék közben (intenzitás-kapuzás)
-  function light(x,y,z,color,intensity,dur){ L.position.set(x,y,z); L.color.set(color); L.intensity=intensity; Li=intensity; Ll=dur; Lm=dur; L.visible=true; }
+  const L=new THREE.PointLight(0xffffff,0,18,2); L.visible=!bloomOn; scene.add(L); FORWARD_FX_LIGHTS.push(L); let Ll=0,Lm=1,Li=0;   // MINDIG visible: a fény-szám konstans marad -> nincs shader-újrafordítás játék közben (intenzitás-kapuzás)
+  function light(x,y,z,color,intensity,dur){ if(bloomOn){ LIT.pulse(x,y,z,color,intensity*2.2,6+intensity*2.2,dur*1.5); return; }   // HDR: minden villanás SAJÁT fényt kap (halasztott), nem egyetlen közös osztozik
+    L.position.set(x,y,z); L.color.set(color); L.intensity=intensity; Li=intensity; Ll=dur; Lm=dur; }
   function update(dt){
     for(const f of fl){ if(f.life>0){ f.life-=dt; const k=Math.max(0,f.life/f.max); f.s.scale.setScalar(f.r0+(f.r1-f.r0)*(1-k*k*k)); f.s.material.opacity=f.a0*k*k*0.7; if(f.life<=0)f.s.visible=false; } }
     if(Ll>0){ Ll-=dt; L.intensity=Li*Math.max(0,Ll/Lm); if(Ll<=0)L.intensity=0; } }
   return { flash, ring, bolt, light, update };
 })();
-const arrowLight=new THREE.PointLight(0x88ccff,0,9,2); arrowLight.visible=true; scene.add(arrowLight); let arrowLightT=0;   // MINDIG visible (konstans fény-szám), intenzitással kapuzva
+const arrowLight=new THREE.PointLight(0x88ccff,0,9,2); arrowLight.visible=!bloomOn; scene.add(arrowLight); FORWARD_FX_LIGHTS.push(arrowLight); let arrowLightT=0;   // MINDIG visible (konstans fény-szám), intenzitással kapuzva
 

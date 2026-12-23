@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./src/styles/hud.css">
+<link rel="stylesheet" href="./src/styles/carnage.css">
 <link rel="stylesheet" href="./src/styles/shop.css">
 <link rel="stylesheet" href="./src/styles/menu.css">
 <link rel="stylesheet" href="./src/styles/mobile.css">
@@ -20,6 +21,7 @@
     <div class="dot"></div>
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
   </div>
+  <div id="fps"></div>
   <div id="wave"><div class="n">HULLÁM 1</div><div class="wbar"><div class="wfill"></div></div><div class="left">trollok: 0</div></div>
   <div id="score"><div class="n">0</div><small>pont</small><div class="best"></div></div>
   <div id="hpwrap"><div class="hprow"><div class="lab">Életerő</div><div id="hpnum">100<span>/100</span></div></div><div id="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div>
@@ -67,7 +69,7 @@
 <div id="callout"></div>
 <div id="chainHud" hidden><span class="pips"></span><b></b><i class="t"><i></i></i></div>
 <div id="omenHud" hidden></div>
-<div id="loading"><div style="text-align:center"><div class="ltitle">TROLL HUNTING</div><div class="lsub">BETÖLTÉS…</div><div id="loadbarwrap"><div id="loadbar"></div></div><div style="margin-top:10px;font:600 10px/1 ui-monospace,Consolas,monospace;color:#44608a;letter-spacing:.14em">BUILD 2026-11-15.1 · LÁTVÁNY-TURBÓ</div></div></div>
+<div id="loading"><div style="text-align:center"><div class="ltitle">TROLL HUNTING</div><div class="lsub">BETÖLTÉS…</div><div id="loadbarwrap"><div id="loadbar"></div></div><div style="margin-top:10px;font:600 10px/1 ui-monospace,Consolas,monospace;color:#44608a;letter-spacing:.14em">BUILD 2026-12-23.1</div></div></div>
 
 <div id="start" class="screen">
   <div class="card menucard">
@@ -79,7 +81,8 @@
       <button class="mtab on" data-pg="0">Alapok</button>
       <button class="mtab" data-pg="1">Elemek</button>
       <button class="mtab" data-pg="2">Taktika</button>
-      <button class="mtab" data-pg="3">Beállítások</button>
+      <button class="mtab" data-pg="3">Pálya</button>
+      <button class="mtab" data-pg="4">Beállítások</button>
     </div>
     <div class="mpager">
       <button class="mnav" id="mPrev" aria-label="Előző oldal">‹</button>
@@ -132,15 +135,19 @@
             <div class="mtip"><b style="color:#ffd27a">Túlélés:</b> a zöld élet-gömbök gyógyítanak és újratermődnek · minden 5. hullám <b>⚔ elit trollokat</b> hoz (extra pont!), utána a <b>Kovácsműhelyben</b> költheted el a pontjaid.</div>
           </section>
 
-          <section class="mpage" data-static="1"><!-- 4 · BEÁLLÍTÁSOK -->
+          <section class="mpage"></section><!-- 4 · PÁLYA (17-level-tactics.js) -->
+
+          <section class="mpage" data-static="1"><!-- 5 · BEÁLLÍTÁSOK -->
       <div class="setgrid">
-        <label class="setrow"><span data-i18n="ui.setSens">Egér-érzékenység</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><b data-setv="sens"></b></label>
+        <label class="setrow"><span data-i18n="ui.setSens">Nézet-érzékenység</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><b data-setv="sens"></b></label>
         <label class="setrow"><span data-i18n="ui.setFov">Látószög</span><input type="range" data-set="fov" min="60" max="100" step="1"><b data-setv="fov"></b></label>
         <label class="setrow"><span data-i18n="ui.setVol">Hangerő</span><input type="range" data-set="vol" min="0" max="100" step="5"><b data-setv="vol"></b></label>
         <div class="setchips">
           <button class="gfxbtn setchip" data-tog="invY" data-i18n="ui.setInv">Fordított Y</button>
           <button class="gfxbtn setchip" data-tog="dmgNums" data-i18n="ui.setNums">Sebzés-számok</button>
           <button class="gfxbtn setchip" data-tog="shake" data-i18n="ui.setShake">Képrázkódás</button>
+          <button class="gfxbtn setchip" data-tog="gore" data-i18n="ui.setGore">Vér</button>
+          <button class="gfxbtn setchip" data-tog="fps" data-i18n="ui.setFps">FPS-kijelző</button>
         </div>
       </div>
             <div class="mtip dim" data-i18n="ui.setHint">A beállítások a böngészőben megmaradnak. Kontroller csatlakoztatva automatikusan működik.</div>
@@ -150,7 +157,7 @@
       </div>
       <button class="mnav" id="mNext" aria-label="Következő oldal">›</button>
     </div>
-    <div class="mdots"><span class="on"></span><span></span><span></span><span></span></div>
+    <div class="mdots"><span class="on"></span><span></span><span></span><span></span><span></span></div>
 
     <div class="mstart">
       <div class="gfxrow">
@@ -166,9 +173,8 @@
 
 <div id="pause" class="screen hide">
   <div class="card">
-    <div class="eyebrow">Szünet</div>
+    <div class="eyebrow">HULLÁM 1</div>
     <h1>SZÜNET</h1>
-    <p>Kattints a folytatáshoz.</p>
     <div class="gfx-h">GRAFIKA</div>
     <div class="gfxrow">
       <button class="gfxbtn" data-gfx="low">ALACSONY</button>
@@ -176,15 +182,18 @@
       <button class="gfxbtn" data-gfx="high">MAGAS</button>
     </div>
     <div class="setgrid">
-        <label class="setrow"><span data-i18n="ui.setSens">Egér-érzékenység</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><b data-setv="sens"></b></label>
+        <label class="setrow"><span data-i18n="ui.setSens">Nézet-érzékenység</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><b data-setv="sens"></b></label>
         <label class="setrow"><span data-i18n="ui.setFov">Látószög</span><input type="range" data-set="fov" min="60" max="100" step="1"><b data-setv="fov"></b></label>
         <label class="setrow"><span data-i18n="ui.setVol">Hangerő</span><input type="range" data-set="vol" min="0" max="100" step="5"><b data-setv="vol"></b></label>
         <div class="setchips">
           <button class="gfxbtn setchip" data-tog="invY" data-i18n="ui.setInv">Fordított Y</button>
           <button class="gfxbtn setchip" data-tog="dmgNums" data-i18n="ui.setNums">Sebzés-számok</button>
           <button class="gfxbtn setchip" data-tog="shake" data-i18n="ui.setShake">Képrázkódás</button>
+          <button class="gfxbtn setchip" data-tog="gore" data-i18n="ui.setGore">Vér</button>
+          <button class="gfxbtn setchip" data-tog="fps" data-i18n="ui.setFps">FPS-kijelző</button>
         </div>
       </div>
+    <button class="gfxbtn coopInvite hide">MEGHÍVÓ LINK MÁSOLÁSA</button>
     <button id="resumeBtn">FOLYTATÁS ▶</button>
   </div>
 </div>
@@ -222,12 +231,13 @@
   <div class="card">
     <div class="eyebrow">CO-OP · VÁRÓTEREM</div>
     <h1>VÁRÓTEREM</h1>
-    <p>Szoba: <b id="coopWaitCode" style="color:#7fe2ff;letter-spacing:.18em">----</b></p>
+    <p>Szoba: <b id="coopWaitCode">----</b></p>
+    <button class="gfxbtn coopInvite">MEGHÍVÓ LINK MÁSOLÁSA</button>
     <div class="keys">A csapat együtt indul. Bárki megnyomhatja a STARTOT.</div>
-    <div class="brief-h" style="text-align:left">Csapat (<span id="coopWaitCount">1</span>)</div>
-    <ul id="coopWaitList" style="list-style:none;margin:6px 0 18px;padding:0;text-align:left;display:inline-block;"></ul>
+    <div class="brief-h">Csapat (<span id="coopWaitCount">1</span>)</div>
+    <ul id="coopWaitList"></ul>
     <button id="coopStartBtn">START ▶</button>
-    <div class="brief-hint" style="margin-top:14px">mindenki egyszerre indul</div>
+    <div class="brief-hint">mindenki egyszerre indul</div>
   </div>
 </div>
 <script type="module" src="./src/main.js"></script>

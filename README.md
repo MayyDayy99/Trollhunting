@@ -2,11 +2,11 @@
 
 A first-person **archery wave-survival** game: you're the last archer in a
 forest-night glade, holding off hordes of mossy trolls with a charged longbow
-and a deep **elemental arrow system**. The whole game is one self-contained HTML
-file (Three.js r128, no build step), with an optional **2–4 player co-op**
+and a deep **elemental arrow system**. It builds into one self-contained HTML
+file (Three.js r128, bundled by Vite), with an optional **2–4 player co-op**
 server.
 
-**▶ Play single-player: https://mayydayy99.github.io/GameDev/**
+**▶ Play single-player: https://trollhunting.maydayprod.app/**
 
 ---
 
@@ -16,14 +16,20 @@ server.
 |---|---|
 | **Mouse** | Aim |
 | **Hold Left Mouse** | Draw the bow · **release** to fire |
-| **WASD** | Move · **Space** jump · **Shift** run · **Esc** pause |
+| **WASD** / arrows | Move · **Space** jump · **Shift** run · **Esc** pause (**Enter** resumes). Keys are read by position, so QWERTZ and AZERTY keyboards work the same way |
 | **Q** | Dash in your movement direction (backwards when standing still) with a brief moment of invulnerability |
-| **Right Mouse / F** | Melee swing · **Mouse wheel** cycles the arrow element · **Tab** toggles the radar legend |
+| **Right Mouse / F** | Melee swing · **Mouse wheel** cycles the arrow element (one notch or one touchpad swipe = one step) · **Tab** toggles the radar legend |
 | **1–5** | Arrow element: `1` ALAP · `2` TŰZ 🔥 · `3` JÉG 🧊 · `4` MÉREG ☠️ · `5` VILLÁM ⚡ |
 | **R** | VIHAR ultimate (when the meter is full) |
-| **Phone / touch** | Touch anywhere on the left side for a floating joystick (push it to the edge to run) · drag the right side **or the LŐ/FIRE button itself** to aim · hold **LŐ** to draw, release to fire · **UGR / KITÉR / ÜT** jump, dash, melee · **VIHAR** fills its ring and pulses when ready · element chips at the bottom · **FULL** fullscreen. Aiming slows slightly over a troll, Android phones vibrate on hits and kills, and the HUD scales to the screen. |
-| **Gamepad** | Left stick move · right stick aim · **RT** draw/release · **RB / X** melee · **A** jump · **B** dash · **Y** VIHAR · **LB / D-pad** element · **L3** sprint · **Start** pause |
+| **Phone / touch** | Touch anywhere on the left side for a floating joystick (push it to the edge to run) · drag the right side **or the LŐ/FIRE button itself** to aim · hold **LŐ** to draw, release to fire · **UGR / KITÉR / ÜT** jump, dash, melee · **VIHAR** fills its ring and pulses when ready · element chips at the bottom · **FULL** fullscreen. Aiming slows slightly over a troll, Android phones vibrate on hits and kills, and the HUD scales to the screen. Landscape is the comfortable way to play; portrait works too. |
+| **Gamepad** | Left stick move · right stick aim · **RT** draw/release · **RB / X** melee · **A** jump · **B** dash · **Y** VIHAR · **LB / D-pad** element · **L3** sprint · **Start** pause. Menus and the shop: **D-pad / left stick** moves the highlight, **A** presses it, **LB / RB** turns the help pages, **Start** continues. The HUD shows controller buttons while you play with one, and the pad rumbles (off with *Camera shake*) |
 | **EN / HU** | Toggle the game language between English and Hungarian (`?lang=en` / `?lang=hu` also works) |
+
+Above 1080p the HUD and the menus grow with the window, so they stay readable at 1440p and 4K.
+The game aims for a steady 60 FPS: when the graphics card cannot keep up it lowers the internal
+render resolution in small steps. On Medium and High a sharp filter scales the finished picture
+back up; the HUD always stays at full resolution. **Settings → FPS counter** shows what your own
+machine does: frame rate, internal resolution and the slowest frame of the last half second.
 
 Longer draw = stronger, faster arrow **and** stronger elemental effect.
 Headshots deal double damage. Release the instant the crosshair ring turns
@@ -72,7 +78,7 @@ eased shockwaves, flickering lightning and growing ice shells.
 
 Tests (after `npm install`):
 
-- `npm test` — animation, combat and static-world batching regressions plus the single-file build check.
+- `npm test` — animation, combat, physics, level-plan, static-world batching, view-culling, input, dynamic-resolution, co-op navigation and co-op server regressions plus the single-file build check.
 - `npm run build && npm run test:e2e` — a scripted playthrough of the built game in
   headless Edge/Chrome (waves, every element, the Forge, spells, freezes, the
   Troll King, VIHAR, dash, melee). It fails on page errors, on shaders compiled
@@ -158,8 +164,14 @@ then (re)start the server — the lobby and in-game HUD will hand out
 `http://192.168.x.x:PORT/...` links that work from any device on the network.
 (`mp-server/.env` is git-ignored since it's machine-specific.)
 
+The server limits how much one client may send and how many can connect; the
+limits and their settings are in **[`mp-server/README.md`](mp-server/README.md)**.
+
 > Co-op is **server-authoritative** (waves, monster sim, elemental status,
 > reactions, chains, scoring) and strictly **opt-in** via `?room=CODE`.
+> Every player of a room gets the same forest, and the server's trolls walk
+> around its trees, rocks and walls. **Redeploy the server together with the
+> game**: an older one still works, but its trolls ignore the obstacles.
 > Single-player behaves identically whether the server is running or not.
 
 ---
@@ -192,10 +204,10 @@ can always confirm you're playing the latest version.
 | `tools/props/` | Offline prop pipeline: `optimize.mjs` (simplify, WebP textures, rune glow map), `render.mjs` (preview), `to-webp.mjs`. Own `package.json`, not part of the game build. |
 | `src/assets/vfx/`, `tools/vfx/` | Blender-made effects (fire burst, smoke puff, poison pool, dust poof, lightning impact): flipbook atlases plus their `.blend` files and headless build/render scripts ([README](tools/vfx/README.md)). |
 | `build/concat-modules.js` | Vite plugin that joins a folder into one module (with source maps). |
-| `tests/` | Unit tests, build test, `e2e/` browser playthrough + performance probe. |
+| `tests/` | Unit tests (game rules, physics, rendering, co-op server), build test, `e2e/` browser playthrough + performance probe. |
 | `ELEMENTAL-SPEC.md` | The elemental deepening design + implementation spec. |
 | `elemental-ingame.js` | Canonical elemental cinematic-FX reference (`makeRichPool`/`EFX`). |
-| `mp-server/server.js` | Node `ws` co-op server (server-authoritative waves + elemental sim). |
+| `mp-server/server.js`, `nav.js` | Node `ws` co-op server (server-authoritative waves, trolls + elemental sim) and how its trolls get around the map. |
 | `mp-server/public/` | `net-client.js` (co-op glue), `index.html` lobby; the built game is copied in by `npm run build:mp` / the Docker build. |
 | `mp-server/.env.example` | Template for `mp-server/.env` (`HOST_IP` for LAN invite links; the real `.env` is git-ignored). |
 
