@@ -9,7 +9,7 @@
    A mozdulat csak LÁTVÁNY: az elem azonnal vált, a lövést semmi sem várakoztatja. Húzáskor a kéz rögtön elindul a nyílért (stow). Feszített húrnál a kör
    a nyílon fut végig, gravitációs ütés vagy simogatás közben csak az íj villan.
    A kéz a 18-gravhand.js nézet-keze. A tartások betöltéskor készülnek el csontonként, játék közben gömbi átmenet megy köztük (nincs új háló, nincs új animáció). */
-/* KIAD: RUNEHAND */
+/* KIAD: RUNEHAND, runeRing */
 
 /* RÚNAKÖR: egy négyzet, a rajzolatot a shader számolja (élesen bármekkora méretben): külső, jelekkel teli gyűrű + ellenkező irányba forgó belső ábra.
    uKind: 0 alap, 1 tűz (háromszög), 2 jég (hópehely), 3 méreg (hármas kör), 4 villám (tört csillag); uDraw: 0..1 kirajzolódás. A kör sugara a négyzet 1/1.1-e. */
@@ -56,8 +56,8 @@ const RUNEHAND=(function(){
   for(const f of FING) NAMES.push(f+'1',f+'2',f+'3');
   /* TARTÁSOK az ARMS terében (-x a képen jobbra, +y fel, -z előre). at: a csukló helye, f: merre mutatnak az ujjak, n: merre néz a tenyér, el: a könyök helye;
      c: a három ujjperc hajlása fokban, s: terpesz, th: a hüvelyk percei kéz-térben (ujjak -z, hüvelyk +y, tenyér +x) */
-  const ELBOW=[-0.37,-0.47,0.02], TH={ open:[[0.16,0.86,-0.48],[0.14,0.72,-0.68],[0.10,0.62,-0.78]], soft:[[0.45,0.66,-0.60],[0.50,0.38,-0.78],[0.42,0.20,-0.88]],
-    claw:[[0.66,0.56,-0.50],[0.86,0.20,-0.47],[0.62,-0.10,-0.78]], fist:[[0.46,0.46,-0.76],[0.88,-0.10,-0.46],[0.60,-0.62,-0.50]] };
+  const ELBOW=[-0.37,-0.47,0.02], TH={ flat:[[0.24,0.74,-0.63],[0.18,0.50,-0.85],[0.10,0.36,-0.93]], open:[[0.16,0.86,-0.48],[0.14,0.72,-0.68],[0.10,0.62,-0.78]], soft:[[0.45,0.66,-0.60],[0.50,0.38,-0.78],[0.42,0.20,-0.88]],
+    claw:[[0.66,0.56,-0.50],[0.86,0.20,-0.47],[0.62,-0.10,-0.78]], fist:[[0.80,0.30,-0.52],[0.42,-0.42,-0.80],[0.06,-0.96,-0.26]] };
   const POSES={
     fireA:{at:[-0.275,-0.255,-0.40], f:[0.34,0.12,-0.93], n:[0.04,0.92,0.30], c:[62,66,42], s:0.02, th:TH.claw},
     fireB:{at:[-0.268,-0.205,-0.42], f:[0.40,0.06,-0.91], n:[0.02,0.90,0.40], c:[4,8,6],   s:0.26, th:TH.open},
@@ -69,7 +69,7 @@ const RUNEHAND=(function(){
     poisonB:{at:[-0.360,-0.082,-0.47], f:[0.88,0.08,-0.46], n:[0.08,-0.98,0.10], c:[34,30,20], s:0.20, th:TH.soft, el:[-0.66,-0.40,-0.10]},
     lightningA:{at:[-0.285,-0.240,-0.41], f:[0.22,0.92,-0.32], n:[0.86,-0.10,0.42], c:[30,70,48], s:0.12, th:TH.claw},
     lightningB:{at:[-0.275,-0.205,-0.43], f:[0.24,0.92,-0.30], n:[0.84,-0.10,0.46], c:[6,46,38],  s:0.27, th:TH.claw},
-    baseA:{at:[-0.275,-0.225,-0.42], f:[0.22,0.84,-0.49], n:[0.30,0.36,0.88], c:[8,12,8],   s:0.20, th:TH.open},
+    baseA:{at:[-0.275,-0.225,-0.42], f:[0.22,0.84,-0.49], n:[0.30,0.36,0.88], c:[8,12,8],   s:0.20, th:TH.flat},
     baseB:{at:[-0.270,-0.215,-0.43], f:[0.24,0.80,-0.54], n:[0.34,0.38,0.85], c:[84,96,62], s:0.00, th:TH.fist} };
   /* MOZDULATOK: keys [mikorra (mp), melyik tartás]; send: ekkor indul az energia az íj felé; kör: o a tenyér közepétől, n a síkjának iránya, r a sugara */
   const G={ fire:     {keys:[[0.15,'fireA'],[0.26,'fireB'],[0.64,'fireC']],            send:0.50, o:[0,0.012,0],      n:[0.02,0.90,0.42], r:0.130},
@@ -79,7 +79,7 @@ const RUNEHAND=(function(){
             base:     {keys:[[0.15,'baseA'],[0.24,'baseA'],[0.40,'baseB'],[0.52,'baseB']], send:0.40, o:[0.01,0.02,0.02], n:[0.12,0.30,0.95], r:0.115} };
   const DOWN=0.26, FLY=0.13;   // ennyi idő alatt süllyed vissza a kéz, illetve ér át a fény az íjhoz
   const B={}, P={}, Qx=new THREE.Quaternion(), _p=new THREE.Quaternion(), _q=new THREE.Quaternion(), _d=V(), _y=V(), _a=V(), _b=V(), _c=V(), _w=V(), _m=new THREE.Matrix4(), X=V(1,0,0), Z=V(0,0,1);
-  let bones=null, keep=[], root0=null, cur=null, from=null;
+  const keepP=V(), back=new THREE.Quaternion(); let bones=null, keep=[], root0=null, cur=null, from=null;
   const blank=()=>({p:V(),q:new THREE.Quaternion(),h:new THREE.Quaternion(),b:NAMES.map(()=>new THREE.Quaternion())});
   function mix(o,a,b,k){ o.p.lerpVectors(a.p,b.p,k); o.q.copy(a.q).slerp(b.q,k); o.h.copy(a.h).slerp(b.h,k); for(let i=0;i<o.b.length;i++) o.b[i].copy(a.b[i]).slerp(b.b[i],k); return o; }
   function aim(b,x,y,z){ b.updateWorldMatrix(true,false); b.parent.getWorldQuaternion(_p); _d.set(x,y,z).normalize().applyQuaternion(_p.invert());   // a csont hossztengelye (+y) a megadott kéz-térbeli irányba áll
@@ -95,12 +95,14 @@ const RUNEHAND=(function(){
     r.b[1].copy(rest[0]).premultiply(r.h).premultiply(_q.copy(r.q).invert()).premultiply(_p.copy(rest[0]).invert()).multiply(rest[1]);   // a tenyér a csuklónál hajlik el az alkartól
     return r;
   }
+  /* a gravitációs mozdulat végén álló kéz pillanatnyi tartása: az elemváltás innen folytatja, nem a kép alól */
+  function grab(o){ const r=GRAVHAND.view.root; o.q.copy(r.quaternion); o.p.copy(bones[0].position).applyQuaternion(r.quaternion).add(r.position); o.h.copy(r.quaternion).multiply(bones[0].quaternion).multiply(bones[1].quaternion).multiply(back); bones.forEach((b,i)=>o.b[i].copy(b.quaternion)); return o; }
   const lowered=(r)=>{ const d=mix(blank(),r,r,0); d.p.x-=0.05; d.p.y-=0.40; d.p.z+=0.07; return d; };   // ugyanaz a tartás a kép alsó széle alatt
   const ready=GRAVHAND.ready.then(()=>{ const host=GRAVHAND.view.root, rig=host.children[0]; if(!rig) return;
     try{ rig.traverse(o=>{ if(o.isBone) B[o.name]=o; }); bones=NAMES.map(n=>B[n]); host.remove(rig); rig.updateMatrixWorld(true);   // a játékostól függetlenül, a saját terében számolunk
       const rest=bones.map(b=>b.quaternion.clone()); for(const k in POSES) P[k]=build(POSES[k],rest); bones.forEach((b,i)=>b.quaternion.copy(rest[i])); host.add(rig);
       for(const id in G){ const g=G[id], K=g.keys.map(([t,k])=>[t,P[k]]), last=K[K.length-1]; g.K=K; g.first=lowered(K[0][1]); g.end=last[0]+DOWN; K.push([g.end,lowered(last[1])]); }
-      keep=bones.map(()=>new THREE.Quaternion()); root0=host.quaternion.clone(); cur=blank(); from=blank(); }
+      keep=bones.map(()=>new THREE.Quaternion()); back.copy(rest[0]).multiply(rest[1]).invert(); root0=host.quaternion.clone(); cur=blank(); from=blank(); }
     catch(e){ bones=null; logErr('rúna-kéz',e); } });
 
   /* --- ami a kéz körül látszik: minden a kamerához kötött térben, hogy fordulás és futás közben is a kézen maradjon --- */
@@ -117,7 +119,7 @@ const RUNEHAND=(function(){
   const drops=[0,1,2,3].map(i=>{ const m=new THREE.Mesh(dropGeo,ELEM_HEAD_RES.poisonMat); m.visible=false; m.frustumCulled=false; ARMS.add(m); return {m, u:0, land:false, i, x:0,y:0,z:0}; });
   const HOT={fire:[0xff8a3a,0xffc24d,0xfff1c4], ice:[0xffffff,0xd8f2ff,0x8fd4ff], poison:[0xc8f26a,0x9fdc4a,0xe2ff9a], lightning:[0xffffff,0xd8ccff,0xa88cff], base:[0xf4f7ff,0xcfe0ff,0xffe9c0]}, OWN={};
 
-  const S={on:false, el:'base', t:0, sent:false, w:1, wrote:false, out:-1, K:null, end:1, live:0, acc:0, arc:0, lit:false};   // w: mennyire ez a mozdulat mozgatja a kezet (a gravitációs ütés elveszi), out: a húzás miatt távozó kéz órája
+  const S={on:false, el:'base', t:0, sent:false, w:0, wrote:false, out:-1, K:null, end:1, live:0, acc:0, arc:0, lit:false};   // w: mennyire ez a mozdulat mozgatja a kezet (a gravitációs ütés átveszi), out: a húzás miatt távozó kéz órája
   const bolt={fly:-1, el:'base', a:V(), dur:FLY}, limb={k:1, el:'base'}, glow={k:0}, shaft={k:1, el:'base'}; let lit='base';   // lit: amelyik elem színében az íj berakása épp ég
 
   const dot=(p,vx,vy,vz,c,s0,s1,life,g,d,a)=>{ S.live=Math.max(S.live,life+0.1); DOTS.spawn(p.x,p.y,p.z,vx,vy,vz,c,s0,s1,life,g||0,d||0,a); };
@@ -129,33 +131,35 @@ const RUNEHAND=(function(){
     for(let i=0;i<8;i++){ const a=i*0.785+rand(0,0.5), c=Math.cos(a)*1.5; VFX.streak(_w.x,_w.y,_w.z, vx+rx*c,Math.sin(a)*1.5+0.4,vz+rz*c, col, rand(0.18,0.3), 3, 2.5, 0.006, 0.06); } }
   function send(dur){ if(S.sent) return; S.sent=true; bolt.fly=0; bolt.el=S.el; bolt.dur=dur||FLY; palm(bolt.a); }
   const palm=(o)=>o.set(0.014,0.004,-0.070).applyQuaternion(cur.h).add(cur.p);   // a tenyér közepe az ARMS terében
-  const hide=()=>{ ring.m.visible=ice.visible=false; for(const d of drops) d.m.visible=false; };
+  const hide=()=>{ ring.m.visible=ice.visible=false; for(const d of drops) d.m.visible=false; VFX.drop(OWN); };
 
-  /* setElement hívja, miután az elem már átváltott */
-  function cast(el){
-    if(!running || !player.alive){ lit=el; return; }
+  /* setElement hívja, miután az elem már átváltott (was: az előző) */
+  function cast(el,was){
+    if(!running || !player.alive) return;
+    if(bolt.fly>=0){ bolt.fly=-1; lit=bolt.el; } else if(!S.on) lit=was;   // gyors tekerésnél az úton lévő fény elvész, az új mozdulat viszi a sajátját
     AUD.rune(el);
-    if(bolt.fly>=0){ bolt.fly=-1; lit=bolt.el; }   // gyors tekerésnél az úton lévő fény elvész, az új mozdulat viszi a sajátját
     if(drawing){ shaft.k=0; shaft.el=el; ring.el(el); arrive(el); return; }
-    if(!bones || BOWHANDS.PAT.k>0.05 || (GRAVHAND.shown && !S.on)){ arrive(el); return; }
-    const g=G[el]; mix(from,S.on?cur:g.first,S.on?cur:g.first,0); if(!S.on) mix(cur,from,from,0);
+    const g=G[el], gv=GRAVHAND.view; if(!bones || BOWHANDS.PAT.k>0.05 || (!S.on && gv.k>0.05 && gv.show>0.38)){ arrive(el); return; }   // simogat, vagy épp lesújt: csak az íj felel
+    const ins=GRAVHAND.inset(), old=S.on || gv.k>0.05; if(S.on) mix(from,cur,cur,0); else if(old) grab(from); else mix(from,g.first,g.first,0); mix(cur,from,from,0); if(old) from.p.x-=ins; else cur.p.x+=ins; gv.show=gv.k=0;
     S.on=true; S.el=el; S.t=0; S.sent=false; S.w=1; S.out=-1; S.K=g.K; S.end=g.end; S.acc=0; S.lit=false; GRAVHAND.glyph.color.setHex(EL[el].fx).convertSRGBToLinear(); shaft.k=1; hide(); ring.el(el); ring.u.uR1.value=rand(0,6.28); ring.u.uR2.value=el==='fire'?Math.PI/2:(el==='lightning'?0:rand(0,6.28));
     for(const d of drops){ d.u=-0.10-d.i*0.13; d.land=false; }
   }
   // a kéz másfelé kell: a húzás azonnal elviszi, a gravitációs ütés átveszi a helyén (a megkezdett energia még átér az íjba)
   function stow(){ if(!S.on || S.out>=0) return; send(0.08); S.out=0; mix(from,cur,cur,0); }
-  function yieldTo(){ if(!S.on) return false; send(0.08); S.on=false; hide(); return true; }
+  function yieldTo(){ if(!S.on) return false; send(0.08); S.on=false; hide(); return true; }   // a tartás néhány század másodperc alatt átolvad az ütésbe (S.w)
 
   /* csontok: a keverő (Idle, Lift, Slam, Push) minden képkockában a saját értékét kapja vissza, és utána kerül rá ez a tartás */
-  function lift(){ if(!S.wrote) return; S.wrote=false; for(let i=0;i<bones.length;i++) bones[i].quaternion.copy(keep[i]); GRAVHAND.view.root.quaternion.copy(root0); }
+  function lift(){ if(!S.wrote) return; S.wrote=false; for(let i=0;i<bones.length;i++) bones[i].quaternion.copy(keep[i]); bones[0].position.copy(keepP); GRAVHAND.view.root.quaternion.copy(root0); }
+  function write(w){ const r=GRAVHAND.view.root; S.wrote=true; keepP.copy(bones[0].position); bones[0].position.multiplyScalar(1-w); r.position.lerp(cur.p,w); r.quaternion.slerp(cur.q,w); for(let i=0;i<bones.length;i++){ keep[i].copy(bones[i].quaternion); bones[i].quaternion.slerp(cur.b[i],w); } }   // a csukló saját elmozdulása is a keverőé (gyökérmozgás)
   function pose(dt){
-    if(!S.on) return; S.t+=dt; const el=S.el;
-    if(S.out>=0){ S.out+=dt; const k=S.out/0.11; if(k>=1){ S.on=false; hide(); return; } mix(cur,from,from,0); cur.p.y-=0.36*k*k; cur.p.x-=0.05*k; }
+    if(!S.on){ if(S.w>0){ S.w=Math.max(0,S.w-dt/0.09); if(GRAVHAND.view.k>0.5) write(S.w*S.w*(3-2*S.w)); } return; }
+    S.t+=dt; const el=S.el;
+    if(S.out>=0){ S.out+=dt; const k=S.out/0.10; if(k>=1){ S.on=false; S.w=0; hide(); return; } mix(cur,from,from,0); cur.p.y-=0.42*k*(2-k); cur.p.x-=0.05*k; }
     else { let a=from, ta=0, done=true; for(let i=0;i<S.K.length;i++){ const tb=S.K[i][0], b=S.K[i][1]; if(S.t<tb){ let k=(S.t-ta)/(tb-ta); mix(cur,a,b,i===0?easeOutCubic(k):easeInOut(k)); done=false; break; } a=b; ta=tb; }
-      if(done){ S.on=false; hide(); return; }
+      if(done){ S.on=false; S.w=0; hide(); return; }
+      cur.p.x+=GRAVHAND.inset();
       if(S.t>=G[el].send) send(); }
-    const root=GRAVHAND.view.root; root.visible=true; root.position.copy(cur.p); root.quaternion.copy(cur.q); S.wrote=true;
-    for(let i=0;i<bones.length;i++){ keep[i].copy(bones[i].quaternion); bones[i].quaternion.copy(cur.b[i]); }
+    const root=GRAVHAND.view.root; root.visible=true; write(1);
     // élő ujjak: a méreg babonáz, a villám görcsösen remeg, a többi épp csak mozdul
     for(let f=0;f<4;f++) for(let j=1;j<4;j++){ const d=el==='poison'?0.30*Math.sin(S.t*15-f*1.15-j*0.5)*(j===1?1:0.6):(el==='lightning'?rand(-0.085,0.085):0.03*Math.sin(S.t*9+f)); B[FING[f]+j].quaternion.multiply(Qx.setFromAxisAngle(X,-d)); }
     if(el==='lightning'){ root.position.x+=rand(-0.0014,0.0014); root.position.y+=rand(-0.0014,0.0014); }
@@ -171,7 +175,7 @@ const RUNEHAND=(function(){
     camera.updateMatrixWorld(true); bow.updateMatrix(); const el=S.el, hot=HOT[el];
     if(S.on){ const g=G[el], t=S.t, u=ring.u, gone=S.out>=0?clamp(S.out/0.07,0,1):clamp((t-g.send)/0.16,0,1), d=clamp((t-0.03)/0.30,0,1);
       if(!S.sent || lit!==el) inlay();   // amíg a fény nem ért át, az íj a régi elem színében ég
-      const r=g.r*(0.72+0.28*easeOutCubic(d))*(1-0.80*gone*gone)*(1+(el==='lightning'?rand(-0.02,0.02):0.015*Math.sin(t*20))); palm(_c); ring.m.visible=gone<1; ring.m.scale.setScalar(r*1.1);
+      const r=g.r*(1-GRAVHAND.inset()*1.4)*(0.72+0.28*easeOutCubic(d))*(1-0.80*gone*gone)*(1+(el==='lightning'?rand(-0.02,0.02):0.015*Math.sin(t*20))); palm(_c); ring.m.visible=gone<1; ring.m.scale.setScalar(r*1.1);
       ring.m.position.set(...g.o).multiplyScalar(1-0.7*gone).add(_c); ring.m.quaternion.setFromUnitVectors(Z,_d.set(...g.n).normalize());
       u.uDraw.value=easeInOut(d); u.uAlpha.value=clamp(t/0.06,0,1)*(1-gone)*(el==='lightning'?rand(0.72,1):1); u.uR1.value+=dt*(1.5+9*gone); u.uR2.value-=dt*(el==='fire'||el==='lightning'?0.5:1.1+7*gone);
       S.acc+=dt*(gfxTier==='low'?34:62)*(1-gone); let n=S.acc|0; S.acc-=n;
@@ -193,15 +197,16 @@ const RUNEHAND=(function(){
           else { const f=(d.u-0.42)/2.6, y=d.y-0.006-0.1*f-3.2*f*f, floor=g.o[1]+_c.y; m.visible=y>floor; m.position.set(d.x,y,d.z); m.scale.set(0.0066,0.0066*(1.5+f*3),0.0066);
             if(!m.visible && !d.land){ d.land=true; _a.set(d.x,floor,d.z); for(let i=0;i<8;i++) dot(_a,rand(-0.18,0.18),rand(0.12,0.36),rand(-0.18,0.18),pick(hot),rand(0.010,0.018),0.003,rand(0.18,0.30),1.6,1); }
             if(d.u>1.05){ d.u=0; d.land=false; } } }
-        if(Math.random()<dt*22*up){ onRim(_a,rand(0,6.283),rand(0,0.75)); dot(_a,0,rand(0.08,0.2),0,pick(hot),0.012,rand(0.026,0.040),rand(0.3,0.5),-0.1,1,0.75); } }   // nagyobb, felszálló buborékok
+        if(Math.random()<dt*22*up){ onRim(_a,rand(0,6.283),rand(0,0.75)); dot(_a,0,rand(0.08,0.2),0,pick(hot),0.012,rand(0.026,0.040),rand(0.3,0.5),-0.1,1,0.75); }   // nagyobb, felszálló buborékok
+        if(Math.random()<dt*30*up){ onRim(_a,rand(0,6.283),rand(0,0.7)); dot(_a,rand(-0.02,0.02),rand(0.05,0.12),0,0x5f9a24,0.06,0.15,rand(0.4,0.6),-0.05,1,0.13); } }   // és lassan gomolygó pára
       else if(el==='lightning' && up>0.05){
-        S.arc-=dt; if(S.arc<=0){ S.arc=rand(0.016,0.034); const i=(Math.random()*4)|0, q=Math.random(); tipAt(FING[i],_a); if(q<0.42) tipAt('Thumb',_b); else if(q<0.75) tipAt(FING[i<3?i+1:0],_b); else onRim(_b,rand(0,6.283),0.95);
-          dot(_a,0,0,0,0xffffff,0.040,0.010,0.07); dot(_c,0,0,0,0xa88cff,0.11,0.07,0.06,0,0,0.35); world(_a); world(_b); VFX.bolt(_a.x,_a.y,_a.z,_b.x,_b.y,_b.z,pick([0xffffff,0xcdbcff,0xb9a4ff]),rand(0.05,0.10),0.014,rand(0.0030,0.0052),true); } }
+        S.arc-=dt; if(S.arc<=0){ S.arc=rand(0.016,0.034); const i=(Math.random()*4)|0, q=Math.random(), w=rand(0,6.283); tipAt(FING[i],_a); if(q<0.30) tipAt('Thumb',_b); else if(q<0.52) tipAt(FING[i<3?i+1:0],_b); else { onRim(_b,w,0.97); if(q>0.74) onRim(_a,w+rand(0.45,1.0),0.97); }
+          dot(_a,0,0,0,0xffffff,0.040,0.010,0.07); dot(_c,0,0,0,0xa88cff,0.11,0.07,0.06,0,0,0.35); world(_a); world(_b); VFX.bolt(_a.x,_a.y,_a.z,_b.x,_b.y,_b.z,pick([0xffffff,0xcdbcff,0xb9a4ff]),rand(0.05,0.10),0.012,rand(0.0060,0.0105),true); } }
       if(el!=='fire' && up>0.05){ world(_w.copy(_c)); LIT.frame(_w.x,_w.y,_w.z,EL[el].fx,up*(el==='lightning'?rand(0.35,0.9):(el==='base'?0.25:0.5)),1.3); } }
     // az energia íve a tenyértől az íj markolatáig
     if(bolt.fly>=0){ const h=HOT[bolt.el], k0=bolt.fly, k1=Math.min(1,k0+dt/bolt.dur); bolt.fly=k1; _b.set(0,0.02,0.02).applyMatrix4(bow.matrix);
-      const N=Math.max(3,Math.ceil((k1-k0)*(gfxTier==='low'?16:30))); for(let i=0;i<N;i++){ const k=k0+(k1-k0)*(i+1)/N, e=k*k*(3-2*k); _a.lerpVectors(bolt.a,_b,e); const s=Math.sin(e*Math.PI); _a.y+=0.075*s; _a.z-=0.10*s;
-        dot(_a,rand(-0.05,0.05),rand(-0.05,0.05),rand(-0.03,0.03),pick(h),rand(0.034,0.052),0.006,rand(0.14,0.30),0,1.5); if(i===N-1) dot(_a,0,0,0,0xffffff,0.085,0.03,0.05); }
+      const N=Math.max(3,Math.ceil((k1-k0)*(gfxTier==='low'?26:60))); for(let i=0;i<N;i++){ const k=k0+(k1-k0)*(i+1)/N, e=k*k*(3-2*k); _a.lerpVectors(bolt.a,_b,e); const s=Math.sin(e*Math.PI); _a.y+=0.075*s; _a.z-=0.10*s;
+        dot(_a,rand(-0.05,0.05),rand(-0.05,0.05),rand(-0.03,0.03),pick(h),rand(0.030,0.056),0.006,rand(0.12,0.30),0,1.5); if(i===N-1){ dot(_a,0,0,0,0xffffff,0.10,0.03,0.05); dot(_a,0,0,0,h[1],0.16,0.08,0.05,0,0,0.5); } }
       if(k1>=1){ bolt.fly=-1; arrive(bolt.el); } }
     // a két szárban kifutó fény
     if(limb.k<1){ const h=HOT[limb.el], k0=limb.k; limb.k=Math.min(1,k0+dt/0.24); const N=Math.max(1,Math.round((limb.k-k0)*22)), M=limbProfile.length-1; for(let i=0;i<N;i++){ const f=(k0+(limb.k-k0)*(i+1)/N)*M, j=Math.min(M-1,f|0), q=f-j, p=limbProfile[j], n=limbProfile[j+1];
@@ -212,6 +217,6 @@ const RUNEHAND=(function(){
         ring.m.scale.setScalar(lerp(0.050,0.085,k)); u.uDraw.value=1; u.uAlpha.value=0.85*Math.sin(Math.min(1,shaft.k*1.02)*Math.PI); u.uR1.value+=dt*7; u.uR2.value-=dt*6; ring.m.visible=shaft.k<1; for(let i=0;i<2;i++) dot(_a,rand(-0.1,0.1),rand(-0.1,0.1),rand(-0.1,0.1),pick(HOT[shaft.el]),0.012,0.002,rand(0.12,0.25),0,2); } }
     S.live=Math.max(0,S.live-dt); DOTS.update(dt);
   }
-  function reset(){ lift(); if(S.on) GRAVHAND.view.root.visible=false; S.on=false; S.lit=false; S.out=-1; bolt.fly=-1; limb.k=shaft.k=1; glow.k=0; lit=currentElement; hide(); if(S.live>0){ DOTS.update(9); S.live=0; } inlay(); }
-  return { ready, cast, stow, yieldTo, lift, pose, draw, reset, S, G, P, POSES, ring, get up(){ return S.on && !(S.out>0.045); } };
+  function reset(){ lift(); if(S.on) GRAVHAND.view.root.visible=false; S.on=false; S.w=0; S.lit=false; S.out=-1; bolt.fly=-1; limb.k=shaft.k=1; glow.k=0; lit=currentElement; hide(); if(S.live>0){ DOTS.update(9); S.live=0; } inlay(); }
+  return { ready, cast, stow, yieldTo, lift, pose, draw, reset, S, G, P, POSES, ring, get up(){ return S.on && !(S.out>0.034); } };
 })();

@@ -274,6 +274,7 @@ const VFX=(function(){
     if(!f || f.owner!==owner || f.st===0){ f=freeFlame(); f.owner=owner; owner._vfl=f; f.st=2; f.age=0; setPal(f.u,pal||PAL.fire); f.u.uSeed.value=Math.random()*9; f.u.uAlpha.value=0; f.m.visible=true; }
     else if(f.st===3) f.st=2;
     f.keep=0.25; f.r=r; f.h=h; f.a=alpha==null?1:alpha; f.near=!!near; f.u.uFar.value=near?0:1; f.m.position.set(x,y,z); }
+  function drop(owner){ const f=owner._vfl; if(f && f.owner===owner && f.st===2){ f.st=3; f.die=0.24; } }   // azonnal elhagyja a gazdáját, gyorsan kialszik
   function updFlames(dt,run){ for(const f of flames){ if(f.st===0) continue; f.age+=dt;
       { const q=f.m.position, u=f.u, a=u.uAlpha.value*(1-u.uBurn.value*0.8); if(a>0.05){ const fl=0.85+0.15*Math.sin(U_TIME.value*19+u.uSeed.value*7); C.copy(u.uMid.value).convertLinearToSRGB(); LIT.frame(q.x,q.y+f.h*0.45,q.z,C.getHex(),a*fl*(f.near?0.7:0.9+f.r*0.9),f.near?1.3:3.5+f.r*2.2+f.h); if(f.h>1.2) FXD.heat(q.x,q.y+f.h*0.75,q.z,f.r*1.1+0.3,a*0.8); } }
       if(f.st===1){ const k=f.age/f.max; if(k>=1){ f.st=0; f.m.visible=false; continue; }
@@ -411,7 +412,7 @@ const VFX=(function(){
   function warm(){ for(const R of [BR,TR,SR,CR]) R.mesh.visible=true;
     for(const a of [rings,decals,flames,balls,crystals,discs,vort,cols,teles]) for(const o of a){ o.m.visible=true; if(o.u.uAlpha) o.u.uAlpha.value=0; }
     for(const f of flares){ f.s.visible=true; f.s.material.opacity=0; } }
-  return { PAL, bolt, trail, streak, spray, chip, debris, ring, decal, flame, hold, ball, crystal, disc, discSet, discFree, vortex, column, flare, tele, teleSet, teleOff, update, reset, warm };
+  return { PAL, bolt, trail, streak, spray, chip, debris, ring, decal, flame, hold, drop, ball, crystal, disc, discSet, discFree, vortex, column, flare, tele, teleSet, teleOff, update, reset, warm };
 })();
 
 const EFX=(function(){

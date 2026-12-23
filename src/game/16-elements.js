@@ -324,7 +324,7 @@ function nockLoopFx(t){   // a fő ciklus applyCamera() UTÁN hívja: ekkor a he
       if(Math.random()<0.6) VFX.streak(x,y,z, vx+rand(-0.8,0.8),rand(-0.2,0.8),vz+rand(-0.8,0.8), 0xd8ccff, rand(0.1,0.2),2,2,0.005,0.035);
     } }
 }
-function setElement(id){ if(!EL[id]) return; const sw=id!==currentElement; currentElement=id; lastSwapT=performance.now()*0.001; updateElementHUD(); updateNockElement(); updateMobileElementButtons(); if(sw) RUNEHAND.cast(id); }   // PLAYER: rezonancia-ablak nyílik váltáskor + nock frissül + kézmozdulat (18-rune-hand.js)
+function setElement(id){ if(!EL[id]) return; const was=currentElement; currentElement=id; lastSwapT=performance.now()*0.001; updateElementHUD(); updateNockElement(); updateMobileElementButtons(); if(id!==was) RUNEHAND.cast(id,was); }   // PLAYER: rezonancia-ablak nyílik váltáskor + nock frissül + kézmozdulat (18-rune-hand.js)
 function gainUlt(n){ if(coopV2()) return; ult=Math.min(100, ult+n*RUNM.ultMul); }   // FEJLESZTÉS: Vihar-Vezeték (ult-töltés szorzó; a 100-as plafon marad); co-opban a szerver tölti (29-coop.js)
 function buildUltHud(){
   const w=document.createElement('div'); w.id='ulthud'; w.innerHTML='<div id="ultlab"></div><div class="ut"><div class="ub"></div></div>';

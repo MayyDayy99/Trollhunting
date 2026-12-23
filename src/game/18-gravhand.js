@@ -57,11 +57,12 @@ const GRAVHAND=(function(){
     ghost.from.copy(from); ghost.to.copy(to); ghost.life=0; ghost.max=dur; ghost.root.rotation.set(0,yaw,0); ghost.root.scale.setScalar(scale||7); ghost.root.scale.x*=-1;   // ez is jobb kéz
     ghost.root.position.copy(from); ghost.root.visible=true; play(ghost,name);
   }
+  const inset=()=>0.30*(1-clamp((camera.aspect||1.6)/1.45,0.34,1));   // keskeny / álló képen a kéz beljebb jön, különben kilógna
   function update(dt){
     if(view.mixer) view.mixer.update(dt);
     view.show=Math.max(0,view.show-dt); const want=view.show>0?1:0;
-    view.k+= (want-view.k)*(1-Math.exp(-dt*(want?22:9)));
-    view.root.visible=view.k>0.01; view.root.position.lerpVectors(VIEW_HIDE,VIEW_REST,view.k);
+    view.k+= (want-view.k)*(1-Math.exp(-dt*(want||drawing?22:9)));   // felhúzáskor sietősebben tűnik el: ugyanez a kéz hozza a nyilat
+    view.root.visible=view.k>0.01; view.root.position.lerpVectors(VIEW_HIDE,VIEW_REST,view.k); view.root.position.x+=inset();
     if(ghost.root.visible){ ghost.life+=dt; const u=Math.min(1,ghost.life/ghost.max);
       if(ghost.mixer) ghost.mixer.update(dt);
       ghost.root.position.lerpVectors(ghost.from,ghost.to,1-Math.pow(1-Math.min(1,u*1.6),3));
@@ -71,7 +72,7 @@ const GRAVHAND=(function(){
   }
   function reset(){ view.show=0; view.k=0; view.root.visible=false; ghost.root.visible=false; }
   function warm(){ view.root.visible=true; ghost.root.visible=true; ghostMat.opacity=0.4; ghostRune.opacity=0.8; ghost.root.position.set(120,GROUND_Y+1,124); }
-  return { ready, view, glyph:runeMat, gesture, spectral, update, reset, warm, stow(){ view.show=0; RUNEHAND.stow(); }, get shown(){ return view.k>0.3 || RUNEHAND.up; } };
+  return { ready, view, inset, glyph:runeMat, gesture, spectral, update, reset, warm, stow(){ view.show=0; RUNEHAND.stow(); }, get shown(){ return view.k>0.3 || RUNEHAND.up; } };
 })();
 const _gvA=new THREE.Vector3(), _gvB=new THREE.Vector3();
 function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közelebbiek előre
