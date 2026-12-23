@@ -6,7 +6,7 @@ function resetGame(){
   stepPhase=0; stepWeight=0; bowLag.yaw=bowLag.pitch=bowLag.x=bowLag.y=bowLag.sprint=bowLag.air=bowLag.swap=0; sprintNow=false;
   equippedBow='starter'; ownedBows.clear(); ownedBows.add('starter'); if(!coop) dressBow('starter');
   spellCd=0; spellKick=0; spellEvents.length=0; for(const q of spellFx) q.on=false;
-  resetTactics(); resetGravHand(); _poisonQ.length=0;   // ELEM-TAKTIKA: lánc, kataklizma-töltés, ómen, jégfalak, jelek nullára
+  resetTactics(); LTAC.reset(); resetGravHand(); _poisonQ.length=0;   // ELEM-TAKTIKA: lánc, kataklizma-töltés, ómen, jégfalak, jelek nullára
   clearZones(); VFX.reset(); FIREBURST.reset(); POISONPOOL.reset(); DUSTPOOF.reset(); ZAPBURST.reset(); POISONCLOUD.reset(); POISONSKULL.reset();   // előző futam zónái + minden élő effekt (láng, matrica, örvény, jelző, flipbook) nullára
   if(typeof BOW_SKINS!=='undefined') BOW_SKINS.sigil.g.visible=false;
   clearBossHazards(); KNOCK.t=0; playerMotion.x=0; playerMotion.z=0; playerMotion.ready=false;
@@ -106,7 +106,7 @@ const _shopGo=document.getElementById('shopGoBtn'); if(_shopGo) _shopGo.addEvent
 document.getElementById('startBtn').addEventListener('click',beginPlay);
 document.getElementById('resumeBtn').addEventListener('click',resumeGame);
 document.querySelectorAll('.gfxbtn').forEach(b=> b.addEventListener('click', e=>{ e.stopPropagation(); applyGraphics(b.dataset.gfx,true); }));
-// --- Főmenü-lapozó (Alapok / Elemek / Taktika): fülek + nyilak + pöttyök + ←/→ + érintés-húzás.
+// --- Főmenü-lapozó (Alapok / Elemek / Taktika / Pálya / Beállítások): fülek + nyilak + pöttyök + ←/→ + érintés-húzás.
 //     Körbejár, és teljesen független a JÁTÉK gombtól (az mindig látszik a lapok alatt).
 (function(){
   const track=document.getElementById('mTrack'); if(!track) return;
@@ -130,7 +130,7 @@ document.querySelectorAll('.gfxbtn').forEach(b=> b.addEventListener('click', e=>
 document.getElementById('restartBtn').addEventListener('click',beginPlay);
 
 // --- fejlesztői/teszt-hook: csak #dev hash-sel aktív (Playwright-verifikációhoz; játékos-úton inert) ---
-if(location.hash.indexOf('dev')>=0) window.__MR={ monsters, RUN, RUNM, applyUpgrades, addScore, startWave, freezeEncase, freezeFull, killMonster, openShop, applyStatus, renderer, player, damagePlayer, camera, scene, THREE, CAVES,
+if(location.hash.indexOf('dev')>=0) window.__MR={ mobGround, monsters, RUN, RUNM, applyUpgrades, addScore, startWave, freezeEncase, freezeFull, killMonster, openShop, applyStatus, renderer, player, damagePlayer, camera, scene, THREE, CAVES,
   BOW_DEFS, BOW_SKINS, VFX, buyBow, dressBow, buyUpgrade, castElementSpell, resolveSpell, spellEvents, updateSpells, spellTarget, hitWithSpell, sightBlocked, tacticalHeading,
   bossTick, beginBossAttack, chooseBossAttack, bossHazards, updateBossHazards, clearBossHazards, playerMotion, samplePlayerVelocity, resetGame, closeShop,
   get equippedBow(){return equippedBow}, get ownedBows(){return [...ownedBows]}, get spellCd(){return spellCd}, get coop(){return coop}, get running(){return running},
@@ -139,6 +139,6 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ monsters, RUN, RUNM, applyUpgr
   SHOTS, shotR, sweepSolids, SWEEP, sightBlocked, slidePlayer, movePlayerY, ceilingAt, keys, groundAt, resolveMove, clampToBoundary, pushMob, fireArrow, ebombs, wbolts, abolts, spitterFire, shamanCast, coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
   setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
   get bloomOn(){return bloomOn}, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
-  ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS,
+  ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS, LEVEL, TPROPS, LTAC, TAC_T,
   get wave(){return wave}, get score(){return score}, get worldBatch(){return worldBatchInfo} };
 

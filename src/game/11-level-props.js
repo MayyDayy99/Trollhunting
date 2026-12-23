@@ -4,6 +4,8 @@
    A mozdulatlan részek a közös festett anyagokból készülnek, a 12-world-batch.js egyesíti őket. Minden tárgy ütközője a LÁTHATÓ alakot követi. */
 const MOB_STEPS=[[0,0,3.6,0.18]];   // alacsony emelvények, amikre a trollok fellépnek [x,z,sugár,magasság]
 function mobGround(x,z){ let y=0; for(const s of MOB_STEPS){ const d=Math.hypot(x-s[0],z-s[1]); if(d<s[2]+0.35 && s[3]>y) y=d<s[2]?s[3]:Math.max(y,s[3]*(1-(d-s[2])/0.35)); } return y; }
+// a troll az alacsony emelvényre (oltár, rom) fel-, illetve onnan lelép: legfeljebb 1,6 m/s-mal, tehát nem ugrik. Emelve, lökve és kipattanva a saját íve viszi, a lidérc lebeg.
+function mobStep(m,dt){ const p=m.g.position, G=mobGround(p.x,p.z); if(m.gy==null||m.grav||m.knock||m.spawnArc!=null){ m.gy=G; return; } m.gy+=clamp(G-m.gy,-1.6*dt,1.6*dt); if(m.typeId!=='wisp') p.y=GROUND_Y+m.gy; }
 const PROPS={ wheel:null, fires:[], crystals:[], windows:[], lampIM:null };
 (function(){
   const rnd=(function(){ let s=90210; return (a,b)=>{ s=(s*1664525+1013904223)>>>0; const u=s/4294967296; return b==null?(a==null?u:u*a):a+(b-a)*u; }; })();   // a díszlet mindig ugyanaz (az ütközőkkel együtt)
@@ -129,5 +131,6 @@ const PROPS={ wheel:null, fires:[], crystals:[], windows:[], lampIM:null };
         const b=[dx*r0,dy*r0+0.12,dz*r0], m=[dx*(r0+l*0.55),dy*(r0+l*0.62)+0.14,dz*(r0+l*0.55)], e=[dx*(r0+l),dy*(r0+l*0.85)+0.10,dz*(r0+l)]; g.setAttribute('position',new THREE.Float32BufferAttribute([...b,m[0]+tx*w,m[1],m[2]+tz*w,...e,...b,...e,m[0]-tx*w,m[1],m[2]-tz*w],3)); g.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,2,3,4,5].flatMap(()=>[dx*0.6,dy*0.6+0.45,dz*0.6]),3));
         L.push({geo:g,c:(x,y,z)=>{ const k=clamp(Math.hypot(x,z)*1.5+y*0.7,0.15,1); return [0.055+0.13*k,0.12+0.22*k,0.045+0.045*k]; },tint:1,sway:y=>0.02*Math.max(0,y)}); }
     const N=MOBILE_INPUT?34:96, g=decoGeo(L); let c=null; const T={n:0xa8c8ff,e:0xffffff,s:0xffc880,w:0xd8a8ff};
-    scatter(g,decoMat,N,i=>{ if(i%3===0) c=growSpot(13,51,0.8,(x,z)=>zoneFree(x,z,0.2)); const x=c[0]+rand(-1.3,1.3)*(i%3?1:0), z=c[1]+rand(-1.3,1.3)*(i%3?1:0); if(LEVEL.path(x,z)>0.2||LEVEL.wet(x,z)>0.6||!zoneFree(x,z,-0.4)) return null; const d=LEVEL.district(x,z); let k='e', b=0; for(const q of ['n','e','s','w']) if(d[q]>b){ b=d[q]; k=q; } const s=rand(0.9,1.9); return {x,z,s,sy:s*rand(0.75,1.1),c:T[k]}; }); }
+    scatter(g,decoMat,N,i=>{ if(i%3===0) c=growSpot(13,51,0.8,(x,z)=>zoneFree(x,z,0.2)); const x=c[0]+rand(-1.3,1.3)*(i%3?1:0), z=c[1]+rand(-1.3,1.3)*(i%3?1:0); if(LEVEL.path(x,z)>0.2||LEVEL.wet(x,z)>0.6||!zoneFree(x,z,-0.4)) return null; const d=LEVEL.district(x,z); let k='e', b=0; for(const q of ['n','e','s','w']) if(d[q]>b){ b=d[q]; k=q; } const s=rand(0.9,1.9); return {x,z,s,sy:s*rand(0.75,1.1),c:T[k]}; },{thin:true}); }
+  PROPS.kit={rnd,put,world,tone,block,stoneP,ironP,boneP};   // a taktikai tárgyak (11-tactic-props.js) ugyanebből a készletből épülnek
 })();

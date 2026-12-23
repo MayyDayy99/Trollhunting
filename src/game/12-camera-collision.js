@@ -90,8 +90,9 @@ function ceilingAt(x,z,feet){ let c=1e9;
     const m=0.12; if(b.kind==='box'?(x>b.minX-m&&x<b.maxX+m&&z>b.minZ-m&&z<b.maxZ+m):((x-b.x)*(x-b.x)+(z-b.z)*(z-b.z))<(b.r+m)*(b.r+m)) c=bot; }
   return c; }
 // elmozdulás legfeljebb 0,22 m-es részlépésekben: kitérésnél / hátralökésnél / akadozó képnél sem lehet átugrani egy vékony testet
-function slidePlayer(dx,dz){ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/0.22));
-  for(let i=0;i<n;i++){ const r=resolveMove(player.pos.x+dx/n, player.pos.z+dz/n, player.feet); player.pos.x=r.x; player.pos.z=r.z; }
+// A kitolás legfeljebb a saját lépés + 9 cm: aki ugrás közben egy alacsony fal mellé zuhan, azt pár képkocka alatt, simán tolja le róla, nem rántja oldalra.
+function slidePlayer(dx,dz){ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/0.22)), lim=Math.hypot(dx,dz)/n+0.09;
+  for(let i=0;i<n;i++){ const tx=player.pos.x+dx/n, tz=player.pos.z+dz/n, r=resolveMove(tx, tz, player.feet), cx=r.x-tx, cz=r.z-tz, k=Math.min(1,lim/(Math.hypot(cx,cz)||1)); player.pos.x=tx+cx*k; player.pos.z=tz+cz*k; }
   clampToBoundary(); }
 // függőleges mozgás: pontos ugrásív (nem függ a képkockaszámtól), lépcsőn/rámpán felfelé ÉS lefelé is a felszínt követi, fej a mennyezetbe ütközik.
 // Visszaadja a földet érés sebességét (0, ha nem most ért földet).

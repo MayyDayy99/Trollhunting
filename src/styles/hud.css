@@ -195,7 +195,7 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 .card button.gfxbtn{font:800 13px/1 inherit;letter-spacing:.08em;padding:9px 14px;border-radius:10px;
   background:#1b2942;color:#a9bcdc;box-shadow:none;}
 .card button.gfxbtn.on{background:#7fe2ff;color:#061018;}
-/* --- Főmenü: 3 lapos ismertető (Alapok / Elemek / Taktika) — a JÁTÉK gomb mindig látszik --- */
+/* --- Főmenü: lapozható ismertető (Alapok / Elemek / Taktika / Pálya / Beállítások) — a JÁTÉK gomb mindig látszik --- */
 .menucard{max-width:640px;padding:30px 30px 26px;}
 .menucard .tagline{margin:4px 0 10px;}
 .mtabs{display:flex;gap:6px;justify-content:center;margin:8px 0 0;}

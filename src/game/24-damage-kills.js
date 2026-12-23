@@ -121,7 +121,7 @@ function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage
   let dx=p.x-player.pos.x, dz=p.z-player.pos.z; const dl=Math.hypot(dx,dz)||1; dx/=dl; dz/=dl;
   m.deathDir={x:dx,z:dz}; m.deathSpin=rand(-1,1);
   // halál-stílus: típus → fejlövés → véletlen
-  const kx=(m._kx && (src==null||src==='bowl'))?m._kx:null; if(kx && src==null) src=kx.src; m._kx=null;
+  const kx=(m._kx && (src==null||src==='bowl'||src==='trap'))?m._kx:null; if(kx && src==null) src=kx.src; m._kx=null;
   const exec=pickExecution(m, headshot, src, kx);
   let style;
   const big=(m.maxHp>=60);

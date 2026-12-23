@@ -78,7 +78,7 @@ const GIBS=(function(){
     for(let i=0;i<n;i++){ const a=rand(0,6.283), v=speed*rand(0.35,1), u=rand(0.2,1); spawn(o.bone?1:0,x+rand(-0.25,0.25),y+rand(-0.3,0.35),z+rand(-0.25,0.25), Math.cos(a)*v*(1-u*0.4)+(o.vx||0),u*speed*0.85+(o.up||1.5),Math.sin(a)*v*(1-u*0.4)+(o.vz||0), (o.size||0.1)*rand(0.55,1.5), pick(cols), o.life, o.wet); } }
   function update(dt){ for(const k of K){ let n=0;
     for(const g of k.p){ if(g.life<=0) continue; g.life-=dt; const p=g.pos, v=g.vel;
-      if(g.w>0){ v.y-=15*dt; p.addScaledVector(v,dt); g.q.premultiply(Q.setFromAxisAngle(g.ax,g.w*dt)); const f=GROUND_Y+g.s*0.6;
+      if(g.w>0){ v.y-=15*dt; p.addScaledVector(v,dt); g.q.premultiply(Q.setFromAxisAngle(g.ax,g.w*dt)); const f=GROUND_Y+mobGround(p.x,p.z)+g.s*0.6;
         if(p.y<f){ p.y=f; if(g.wet>0 && v.y<-2.5){ g.wet-=0.5; BLOOD.splat(p.x,groundAt(p.x,p.z,GROUND_Y+0.6),p.z,g.s*rand(2.2,4),pick(GORE_COL()),20); }
           if(v.y<-1.6){ v.y*=-0.36; v.x*=0.6; v.z*=0.6; g.w*=0.55; } else { v.set(0,0,0); g.w=0; } }
         else if(g.wet>0 && Math.random()<dt*14) BLOOD.drop(p.x,p.y,p.z,v.x*0.3,v.y*0.3,v.z*0.3,0.022,GORE_COL()[1],0.25); }
@@ -95,7 +95,7 @@ const CARN={ blasts:[], corpses:[], recent:[], multi:0, multiT:0, bestMulti:0, b
 const _cv=new THREE.Vector3(), _cv2=new THREE.Vector3(), _cq=new THREE.Quaternion(), _up=new THREE.Vector3(0,1,0), _ca=new THREE.Vector3();
 const corpseMax=()=>gfxTier==='low'?5:(gfxTier==='medium'?9:14);
 
-// melyik kivégzés jár ennek a halálnak? src: 'arrow' | 'dot' | 'grav' | 'slam' | 'push' | 'storm' | 'nova' | 'chain' | 'bowl' | 'spell' | …
+// melyik kivégzés jár ennek a halálnak? src: 'arrow' | 'dot' | 'grav' | 'slam' | 'push' | 'storm' | 'nova' | 'chain' | 'bowl' | 'trap' | 'spell' | …
 function pickExecution(m, head, src, kx){
   if(!m.gen || m.typeId==='wisp') return null;   // a lidérc szellem: marad a szertefoszlás
   const el=(kx && kx.el && kx.el!=='base')?kx.el:m.statusEl, over=Math.max(0,-m.hp)/(m.maxHp||1), pow=kx?kx.pow:0.6;
@@ -104,6 +104,7 @@ function pickExecution(m, head, src, kx){
   if(src==='push') return 'launch';
   if(src==='storm' && (!el || Math.random()<0.4)) return 'storm';
   if(m.typeId==='brute' && !m.noSplit) return 'gib';   // a Kőbunkó szétrobban, a szilánkjai élve hullanak ki belőle
+  if(kx && kx.log) return Math.random()<0.7?'launch':'gib';   // rönkcsapda: elsodorja, és a repülő test a többit is ledönti
   if(m.frozenSolid>0 || src==='nova' || el==='ice') return 'shatter';
   if(CARN.frenzy>0 && Math.random()<0.6) return 'gib';
   if(head) return (over>0.45 || (kx && kx.perfect) || pow>1.05)?'headpop':'decap';
@@ -155,7 +156,7 @@ function startExecution(m, id, head, src, kx){
     case 'decap': { push(m,cutHead(m),dx*rand(3,5.5),rand(5,7),dz*rand(3,5.5),1.7); BLOOD.jet(hx.x,hx.y-0.25*s,hx.z,dx*0.4,1,dz*0.4,26,6.5,0.35); C.neck=true; hitStop(0.07); break; }
     case 'headpop': { m.head.scale.setScalar(0.0001); BLOOD.jet(hx.x,hx.y,hx.z,dx*0.6,0.5,dz*0.6,46,8,0.8); GIBS.burst(hx.x,hx.y,hx.z,9,5.5,{size:0.075*s,vx:dx*3,vz:dz*3}); GIBS.burst(hx.x,hx.y,hx.z,4,5,{bone:true,size:0.09*s,cols:[0xfff4d8,0xe8d8b0],vx:dx*3,vz:dz*3});
       goreMist(hx.x,hx.y,hx.z,1.1*s); FXD.shock(hx.x,hx.y,hx.z,1.6*s,0.28,0.6); C.neck=true; C.ph=0.25; hitStop(0.09); break; }
-    case 'bisect': { const b=cutBody(m,null); push(m,b,dx*(3+3*pow),rand(3.2,4.8),dz*(3+3*pow),0.9); C.stand=p.y>GROUND_Y+0.4?0:rand(0.35,0.7); BLOOD.jet(p.x,p.y+1.05*s,p.z,dx*0.3,1,dz*0.3,34,5.5,0.55); GIBS.burst(p.x,p.y+1.05*s,p.z,6,3.4,{size:0.085*s,vx:dx*2,vz:dz*2}); bigSplat(0.9); hitStop(0.05); break; }
+    case 'bisect': { const b=cutBody(m,null); push(m,b,dx*(3+3*pow),rand(3.2,4.8),dz*(3+3*pow),0.9); C.stand=p.y>GROUND_Y+mobGround(p.x,p.z)+0.4?0:rand(0.35,0.7); BLOOD.jet(p.x,p.y+1.05*s,p.z,dx*0.3,1,dz*0.3,34,5.5,0.55); GIBS.burst(p.x,p.y+1.05*s,p.z,6,3.4,{size:0.085*s,vx:dx*2,vz:dz*2}); bigSplat(0.9); hitStop(0.05); break; }
     case 'legs': { const k=Math.random()<0.5?'L':'R', o=k==='L'?'R':'L'; push(m,cutLeg(m,k),dx*4+rand(-1.5,1.5),rand(3.5,5),dz*4+rand(-1.5,1.5),1.6); const b=push(m,cutBody(m,[o]),dx*1.5,1.6,dz*1.5,0.25); b.w.x=-3.5; BLOOD.jet(p.x,p.y+0.8*s,p.z,dx*0.5,0.5,dz*0.5,24,5,0.5); bigSplat(0.7,1); break; }
     case 'pin': { C.pin=kx.pin; C.from={x:p.x,z:p.z}; C.dur=Math.max(0.05,C.pin.d/26); C.life+=2.2; BLOOD.jet(p.x,by,p.z,dx,0.2,dz,18,9,0.25); break; }
     case 'launch': { const b=push(m,cutBody(m,['L','R']),dx*rand(11,14),rand(5.5,7.5),dz*rand(11,14),1.1); C.bowl=new Set(); BLOOD.jet(p.x,by,p.z,dx,0.5,dz,16,7,0.4); hitStop(0.05); break; }
@@ -193,7 +194,7 @@ function tickCorpse(m, dt){
   const C=m.corpse, g=m.g, p=g.position, s=m.scale||1; C.t+=dt; const t=C.t;
   if(t>C.life){ p.y-=dt*0.75*s; return t<C.life+1.15; }   // elnyeli a láp
   if(C.id==='decap'||C.id==='headpop'){   // fejetlen test: vérszökőkút, tántorgás, összeesés
-    if(!C.fell){ const k=C.ph+t+(C.y0>GROUND_Y+0.4?1:0), w=Math.sin(k*13); m.arms.L.rotation.x=-0.6+w*0.8; m.arms.R.rotation.x=-0.6-w*0.8; m.pelvis.rotation.z=w*0.10; m.pelvis.rotation.x=-0.16*Math.sin(k*5); m.legs.L.rotation.x=w*0.4; m.legs.R.rotation.x=-w*0.4; p.x+=C.dx*dt*0.9; p.z+=C.dz*dt*0.9;
+    if(!C.fell){ const k=C.ph+t+(C.y0>GROUND_Y+mobGround(p.x,p.z)+0.4?1:0), w=Math.sin(k*13); m.arms.L.rotation.x=-0.6+w*0.8; m.arms.R.rotation.x=-0.6-w*0.8; m.pelvis.rotation.z=w*0.10; m.pelvis.rotation.x=-0.16*Math.sin(k*5); m.legs.L.rotation.x=w*0.4; m.legs.R.rotation.x=-w*0.4; p.x+=C.dx*dt*0.9; p.z+=C.dz*dt*0.9;
       C.jet=(C.jet||0)-dt; if(C.jet<=0){ C.jet=0.03; g.updateMatrixWorld(true); _cv.set(0,(m.headCY/s)-1.45,0); m.torso.localToWorld(_cv); const pul=0.65+0.35*Math.sin(t*26); BLOOD.jet(_cv.x,p.y+(m.headCY||2)-0.30*s,_cv.z,0.05,1,0.05,3,6.2*pul,0.16,null,0.04); }
       if(k>0.62){ C.fell=true; const b=push(m,cutBody(m,['L','R']),C.dx*1.4,0.8,C.dz*1.4,0.12); b.w.x+=2.4; } } }
   else if(C.id==='bisect'){ if(!C.fell && t>C.stand){ C.fell=true; const a=rand(0,6.28); push(m,cutLeg(m,'L'),Math.cos(a)*0.9,0.4,Math.sin(a)*0.9,0.22); push(m,cutLeg(m,'R'),-Math.cos(a)*0.9,0.4,-Math.sin(a)*0.9,0.22); }
@@ -204,11 +205,11 @@ function tickCorpse(m, dt){
     else if(!C.fell){ const h=t-C.dur, sw=Math.sin(h*9)*0.35*Math.exp(-h*2.2); m.pelvis.rotation.x=0.12+sw*0.2; m.head.rotation.x=lerp(m.head.rotation.x,0.75,dt*5); for(const k2 of ['L','R']){ m.arms[k2].rotation.x=-0.25+sw; m.elbows[k2].rotation.x=-0.1; m.legs[k2].rotation.x=sw*(k2==='L'?1:-0.7); m.knees[k2].rotation.x=0.25; }
       if(Math.random()<dt*9*Math.exp(-h*0.5)) BLOOD.drop(p.x+rand(-0.1,0.1),p.y+rand(0.5,1.2)*s,p.z+rand(-0.1,0.1),0,-0.5,0,0.035,GORE_COL()[0],0.5);
       if(t>C.life-1.6){ C.fell=true; push(m,cutBody(m,['L','R']),-C.dx*0.9,0,-C.dz*0.9,0.15); } } }
-  else if(C.id==='splat'){ const k=Math.min(1,t/0.07); g.scale.set(s*(1+0.55*k),s*(1-0.87*k),s*(1+0.55*k)); p.y=GROUND_Y+0.02; }
+  else if(C.id==='splat'){ const k=Math.min(1,t/0.07); g.scale.set(s*(1+0.55*k),s*(1-0.87*k),s*(1+0.55*k)); p.y=GROUND_Y+mobGround(p.x,p.z)+0.02; }
   else if(C.id==='inferno' && !C.fell){   // ÉLŐ FÁKLYA: rohan a társai közé, aztán felrobban
     if(!C.tg||!C.tg.alive) C.tg=nearestTrolls(p.x,p.z,m,14,1)[0]||null;
     let ax=C.tg?C.tg.g.position.x-p.x:Math.cos(C.seed+t*2), az=C.tg?C.tg.g.position.z-p.z:Math.sin(C.seed+t*2); const d=Math.hypot(ax,az)||1; ax/=d; az/=d; const r=resolveMove(p.x+ax*6.4*dt,p.z+az*6.4*dt,GROUND_Y); p.x=r.x; p.z=r.z; g.rotation.y=Math.atan2(ax,az);
-    const w=t*17; m.legs.L.rotation.x=Math.sin(w)*0.95; m.legs.R.rotation.x=-Math.sin(w)*0.95; m.knees.L.rotation.x=Math.max(0,-Math.sin(w))*1.1; m.knees.R.rotation.x=Math.max(0,Math.sin(w))*1.1; m.arms.L.rotation.x=-2.7+Math.sin(w*1.3)*0.5; m.arms.R.rotation.x=-2.7+Math.cos(w*1.2)*0.5; m.arms.L.rotation.z=0.35; m.arms.R.rotation.z=-0.35; p.y=GROUND_Y+Math.abs(Math.sin(w))*0.10; if(m.jaw) m.jaw.rotation.x=0.5;
+    const w=t*17; m.legs.L.rotation.x=Math.sin(w)*0.95; m.legs.R.rotation.x=-Math.sin(w)*0.95; m.knees.L.rotation.x=Math.max(0,-Math.sin(w))*1.1; m.knees.R.rotation.x=Math.max(0,Math.sin(w))*1.1; m.arms.L.rotation.x=-2.7+Math.sin(w*1.3)*0.5; m.arms.R.rotation.x=-2.7+Math.cos(w*1.2)*0.5; m.arms.L.rotation.z=0.35; m.arms.R.rotation.z=-0.35; p.y=GROUND_Y+mobGround(p.x,p.z)+Math.abs(Math.sin(w))*0.10; if(m.jaw) m.jaw.rotation.x=0.5;
     tintCorpse(m,0x0c0806,Math.min(1,dt*1.6)); VFX.hold(C,p.x,GROUND_Y+0.35*s,p.z,0.62*s,2.7*s,VFX.PAL.fire,0.85); LIT.frame(p.x,p.y+1.4*s,p.z,0xff8a3a,2.4,8); FXD.heat(p.x,p.y+2.0*s,p.z,1.5*s,0.6);
     if(Math.random()<dt*34) RP.spawn(p.x+rand(-0.4,0.4),p.y+rand(0.6,2.2)*s,p.z+rand(-0.4,0.4),-ax*1.5,rand(1.5,3.5),-az*1.5,pick([0xff8a3a,0xffc24d]),rand(0.12,0.24),0.02,rand(0.5,0.9),-1,1);
     if(t>C.run || (C.tg && d<1.2+(C.tg.bodyR||0.6))){ C.fell=true; C.t=0; C.life=3.4; const y=p.y+1.1*s; VFX.ball(p.x,y,p.z,0.5*s,2.7*s,0.6,VFX.PAL.fire); LIT.pulse(p.x,y,p.z,0xff8a3a,5,11,0.5); FXD.shock(p.x,y,p.z,4,0.45,1); FXD.punch(0.4); EFX.ring(p.x,GROUND_Y+0.06,p.z,0xff8a3a,0.5,4.4*s,0.5,0.8); VFX.decal(p.x,GROUND_Y,p.z,2.2*s,0,0x120805,0.8,14,0xff6a1a,3);
@@ -222,9 +223,9 @@ function tickCorpse(m, dt){
       const nx=nearestTrolls(p.x,p.z,m,6,3); for(const o of nx) EFX.bolt(p.x,y,p.z,o.g.position.x,o.g.position.y+(o.bodyCY||1),o.g.position.z,0xffffff,0.16,0.22); chainBlast(m,'lightning',5.2,0.42,0.05); } }
   else if(C.id==='shatter' && !C.fell && t>C.fuse){ C.fell=true; const y=p.y+1.1*s, ic=[0xbfe9ff,0xe8f8ff,0x8fd4ff,0x6fb9e6]; tearApart(m,{up:3.4,out:6.5,spin:1.4,vx:C.dx*2.5,vz:C.dz*2.5}); GIBS.burst(p.x,y,p.z,26,7,{size:0.10*s,cols:ic,wet:0}); GIBS.burst(p.x,y,p.z,5,5,{size:0.07*s}); VFX.spray(p.x,y,p.z,26,[0xffffff,0xbfe9ff,0x8fd4ff],10,{up:-0.2,lift:1,life:0.55,grav:13,w:0.024,len:0.03}); LIT.pulse(p.x,y,p.z,0x9fdcff,3,7,0.3); FXD.shock(p.x,y,p.z,2.4,0.3,0.6); shake=Math.max(shake,0.3); hitStop(0.05); chainBlast(m,'ice',2.8,0.35,0.06); }
   // --- testrészek fizikája (a troll saját terében) ---
-  const G=17/s, fl=(GROUND_Y-p.y)/s; let moving=false;
+  const G=17/s, fl=(GROUND_Y-p.y)/s, up=MOB_STEPS.some(q=>Math.hypot(q[0]-p.x,q[1]-p.z)<q[2]+9), cy=Math.cos(g.rotation.y)*s, sy=Math.sin(g.rotation.y)*s; let moving=false;
   for(const q of C.parts){ if(q.rest>0.35) continue; moving=true; q.v.y-=G*dt; q.pos.addScaledVector(q.v,dt); const w=q.w.length(); if(w>1e-3) q.q.premultiply(_cq.setFromAxisAngle(_ca.copy(q.w).multiplyScalar(1/w),w*dt));
-    const f=fl+q.r; let air=true;
+    const f=fl+q.r+(up?mobGround(p.x+q.pos.x*cy+q.pos.z*sy,p.z-q.pos.x*sy+q.pos.z*cy)/s:0); let air=true;
     if(q.pos.y<f){ q.pos.y=f; air=false; const vy=q.v.y*s;
       if(vy<-2.2){ if(q.hits<3){ q.hits++; g.localToWorld(_cv.copy(q.pos)); if(C.gore){ BLOOD.splat(_cv.x,groundAt(_cv.x,_cv.z,GROUND_Y+0.6),_cv.z,(q.body?0.75:0.38)*s*rand(0.8,1.3),pick(GORE_COL()),24); if(q.body) BLOOD.jet(_cv.x,GROUND_Y+0.15,_cv.z,0,0.5,0,8,4,0.8); } if(q.body){ DUSTPOOF.spawn(_cv.x,GROUND_Y,_cv.z,2.2*s,0.9); shake=Math.max(shake,0.12); if(AUD.squelch) AUD.squelch(0.35); } }
         q.v.y*=-0.3; q.v.x*=0.6; q.v.z*=0.6; q.w.multiplyScalar(0.45); }
@@ -292,9 +293,9 @@ const hordeCap=()=>coop?14:(gfxTier==='low'?13:(gfxTier==='medium'?16:20));
 function updateHorde(dt){
   if(coop||!running) return;
   if(CARN.packQ.length){ CARN.packD=(CARN.packD||0)-dt; if(CARN.packD<=0){ CARN.packD=0.16; const c=CARN.packQ.shift(), hp=Math.max(6,Math.round(waveBaseHp(wave)*0.34)), m=makeMonster('grunt',rand(0.58,0.68),hp,Math.min(5.4,(2.6+wave*0.12)*rand(0.9,1.15)),c.el); m.runt=true; m.noSplit=true; m.dmgMul=(m.dmgMul||1)*0.5;
-    const ix=-c.x/R_CAVE, iz=-c.z/R_CAVE; m.g.position.set(c.x+ix*2.4+rand(-1.3,1.3),GROUND_Y,c.z+iz*2.4+rand(-1.3,1.3)); monsters.push(m); aliveCount++; trollSpawnFx(m); } return; }
+    const ix=-c.x/R_CAVE, iz=-c.z/R_CAVE; m.g.position.set(c.x+ix*2.4+rand(-1.3,1.3),GROUND_Y,c.z+iz*2.4+rand(-1.3,1.3)); monsters.push(m); aliveCount++; trollSpawnFx(m); LTAC.enter(m,c.cave); } return; }
   if(toSpawn<=0 || intermission>0 || wave<2) return; CARN.packT-=dt; if(CARN.packT>0 || aliveCount>hordeCap()-5) return;
-  CARN.packT=Math.max(7,15-wave*0.5); toSpawn--; const cave=pick(CAVES), n=4+Math.min(3,wave>>2), el=Math.random()<0.5?null:pick(['fire','ice','poison','lightning']); for(let i=0;i<n;i++){ CARN.packQ.push({x:cave.x,z:cave.z,el}); prepTroll('grunt',el); } CARN.packD=0.7; callout(tr('ui.pack'),false); if(AUD.growl) AUD.growl(); }
+  CARN.packT=Math.max(7,15-wave*0.5); toSpawn--; const cave=LTAC.packCave(), n=4+Math.min(3,wave>>2), el=Math.random()<0.5?null:pick(['fire','ice','poison','lightning']); for(let i=0;i<n;i++){ CARN.packQ.push({x:cave.x,z:cave.z,el,cave}); prepTroll('grunt',el); } CARN.packD=0.7; callout(tr('ui.pack'),false); if(AUD.growl) AUD.growl(); }
 function updateCarnage(dt){   // minden képkocka (25-main-loop): fizika-poolok + időzítők + HUD
   BLOOD.update(dt); GIBS.update(dt); if(!running) return;
   updateBlasts(dt); updateHorde(dt);

@@ -4,7 +4,7 @@
    ösvény, nedves part), az játékszabályként is igaz: a trollok az ösvényen jönnek, a vízben elázva és lassabban gázolnak.
      ÉSZAK (-z) Holdromok, hideg ezüst   ·  KELET (+x) Vízimalom és patak, üde zöld
      DÉL   (+z) Trolltábor, meleg okker  ·  NYUGAT (-x) Gombaliget, ibolya
-   A nedves észak a villám/jég, a száraz dél a tűz/szurok terepe; a felszerelés (12b, 17b) és az élővilág (18b) erre épül. */
+   A nedves észak a villám/jég, a száraz dél a tűz/szurok terepe; a csapdák (11-tactic-props.js, 17-level-tactics.js) és az élővilág (18-level-life.js) erre épül. */
 const LEVEL=(function(){
   // barlang -> oltár ösvények, a SHARED.CAVE_ANGS sorrendjében (a szilárd tereptárgyakat elkerülve)
   const lanes=[
@@ -28,15 +28,18 @@ const LEVEL=(function(){
   function beside(li,seg,t,off){ const a=lanes[li][seg], b=lanes[li][seg+1], dx=b[0]-a[0], dz=b[1]-a[1], l=Math.hypot(dx,dz);
     return { x:a[0]+dx*t+dz/l*off, z:a[1]+dz*t-dx/l*off, ux:dx/l, uz:dz/l }; }
   const at=(o,x)=>Object.assign(o,x||{});
-  const pods=[beside(0,1,0.42,2.7),beside(1,0,0.92,2.7),beside(1,2,0.86,-2.8),beside(2,2,0.45,-2.7),beside(3,1,0.4,2.7),beside(4,2,0.5,-2.8),beside(5,1,0.45,2.8),beside(6,3,0.55,2.7)];
+  const pods=[beside(0,1,0.42,2.7),beside(1,0,0.92,2.7),beside(1,2,0.8,2.8),beside(2,2,0.4,2.7),beside(3,1,0.4,2.7),beside(4,2,0.5,-2.8),beside(5,1,0.9,-2.8),beside(6,3,0.55,2.7)];
   const tars=[at({x:28.2,z:18.3},{r:3.2}), at({x:-27.6,z:25},{r:3.2})];
   const logs=[beside(1,2,0.03,0),beside(4,1,0.5,0),beside(6,2,0.5,0)];   // rönkcsapdák: ux,uz az ösvény iránya az oltár felé
   const shrines=[{x:-4,z:-31.6,y:0.6,k:'n'},{x:37.6,z:11.2,y:0,k:'e'},{x:-3.4,z:37.4,y:0,k:'s'},{x:-38.4,z:8.8,y:0,k:'w'}];
   const bounces=[{x:16.4,z:4.5,v:9.7},{x:4.9,z:14.7,v:9.7},{x:37.7,z:-3.1,v:12.7},{x:-24.8,z:21.9,v:12.7}];   // a kilátókhoz (4,1 m) és a lombházakhoz (7,7 m)
-  const zips=[{ax:24,az:-21.1,ay:7.7,bx:6.6,bz:-8.2},{ax:-31.1,az:-18,ay:7.7,bx:-8.6,bz:-5.6}];               // lombház -> oltár
+  const zips=[{ax:22.75,az:-19.1,ay:7.7,bx:9.8,bz:-5.6},{ax:-29,az:-16.8,ay:7.7,bx:-12.2,bz:-6.6}];              // drótkötélpályák: lombház pereme -> az oltár előtere
   const walls=[[11.2,1.3,1.62],[-3.6,14.8,0.25],[-9.6,-6.2,-1.02],[-4.4,-10.9,-0.38],[6.2,-9.4,0.58]];          // romos mellvédek az oltár körül [x,z,szög]: derékmagas fedezék
   // lámpások: minden ösvény mellett kettő (kint r≈35, bent r≈20) — a következő hullám ösvényén vörösre váltanak (18-level-life.js)
-  const lamps=[]; lanePts.forEach((P,li)=>{ for(const [R,sd] of [[35,1],[20,-1]]){ let b=1; while(b<P.length-1 && Math.hypot(P[b][0],P[b][1])>R) b++; const p=P[b], q=P[b-1], dx=p[0]-q[0], dz=p[1]-q[1], l=Math.hypot(dx,dz)||1; lamps.push({x:p[0]+dz/l*2.3*sd,z:p[1]-dx/l*2.3*sd,li,ry:Math.atan2(-dz/l*sd,dx/l*sd)+Math.PI/2,far:R>30}); } });
+  const lamps=[]; lanePts.forEach((P,li)=>{ for(const [R,sd] of [[35,1],[20,-1]]){ let b=1; while(b<P.length-1 && Math.hypot(P[b][0],P[b][1])>R) b++; const p=P[b], q=P[b-1], dx=p[0]-q[0], dz=p[1]-q[1], l=Math.hypot(dx,dz)||1; let x=p[0]+dz/l*2.3*sd, z=p[1]-dx/l*2.3*sd;
+    for(const g of logs){ const a=(x-g.x)*g.ux+(z-g.z)*g.uz; if(Math.hypot(x-g.x,z-g.z)<6 && Math.abs(a)<4.8){ const k=(a<0?-1:1)*4.8-a; x+=g.ux*k; z+=g.uz*k; } }   // ne a rönk lengési síkjában álljon
+    for(const g of tars) if(Math.hypot(x-g.x,z-g.z)<g.r+1){ x-=dx/l*5; z-=dz/l*5; }   // se a szurokban
+    lamps.push({x,z,li,ry:Math.atan2(-dz/l*sd,dx/l*sd)+Math.PI/2,far:R>30}); } });
   const willows=[[-21,-10.8],[30.9,5.1],[47.4,-0.9]], arch={x:9.4,z:-34,ux:-0.482,uz:0.876};
   const ruins={x:-4,z:-31.6}, camp={x:-11.4,z:37.4}, mill={x:43.2,z:7.4}, glade={x:-38,z:5};
   // óriásgombák [x, z, magasság]

@@ -408,7 +408,7 @@ function startWave(n){
   eliteToSpawn=(n%5===0 && !coop) ? 2+Math.floor(n/10) : 0;   // ELIT HULLÁM minden 5.-en (SP-only, mint a bolt): w5:2, w10:3, w15:3, w20:4...
   bossPending=(n%10===0 && !coop); if(bossPending){ toSpawn++; eliteToSpawn=Math.max(0,eliteToSpawn-1); }   // TURBÓ: minden 10. hullám élén a TROLL KIRÁLY (SP)
   waveDmgTaken=0;
-  spawnAngles=[]; for(let i=0;i<toSpawn;i++) spawnAngles.push(CAVES[(Math.random()*CAVES.length)|0].ang); // FÁZIS 5: barlang-irányok a radar-előrejelzéshez
+  spawnAngles=[]; if(!coop) spawnAngles=LTAC.begin(n,toSpawn); else for(let i=0;i<toSpawn;i++) spawnAngles.push(CAVES[(Math.random()*CAVES.length)|0].ang);   // FÁZIS 5: barlang-irányok a radar-előrejelzéshez (SP: hullámonként 2–5 barlang, 17-level-tactics.js)
   setWaveHud(n); AUD.wave(); toast(bossPending?tr('ui.bossWave',{n:n}):(eliteToSpawn?tr('toast.eliteWave',{n:n,count:eliteToSpawn}):tr('toast.wave',{n:n})));
   resetHpOrbs();   // FÁZIS 4: minden hullám frissíti az élet-gömböket (fenntartás)
   startOmen(n);    // ELEM-TAKTIKA: a hullám opcionális ómen-feladata
@@ -457,7 +457,7 @@ function spawnMonster(){
   if((isElite||isBoss) && !coop) giveArmor(m);   // ELEM-TAKTIKA: elemi páncél, csak a jelzett reakció töri át
   const inx=-cave.x/R_CAVE, inz=-cave.z/R_CAVE;   // befelé (központ felé) egységvektor
   m.g.position.set(cave.x + inx*2.4 + rand(-0.9,0.9), GROUND_Y, cave.z + inz*2.4 + rand(-0.9,0.9));   // a barlang szája előtt bújik elő, majd befelé indul
-  monsters.push(m); aliveCount++; trollSpawnFx(m);
+  monsters.push(m); aliveCount++; trollSpawnFx(m); if(!coop) LTAC.enter(m,cave);
   if(id==='wisp'){ sparks.burst(m.g.position.x, GROUND_Y+1.0, m.g.position.z, 16, 0x9becff, 5, 0.7); if(!window.__wispSeen){ window.__wispSeen=1; toast(tr('toast.wisp')); } }   // LIDÉRC TELEGRÁF: cián felvillanás + egyszeri figyelmeztetés
   if(Math.random()<0.12 && AUD.growl) AUD.growl();   // spawnkor csak ritkán morran (ne minden troll)
 }

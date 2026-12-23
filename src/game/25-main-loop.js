@@ -11,7 +11,7 @@ function update(dt,t){
     fwd.set(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
     right.set(Math.cos(player.yaw),0,-Math.sin(player.yaw));
     const sprinting=!!(keys['shift']||mobileSprint||padSprint);
-    const sp=(sprinting?8:4.6)*RUNM.spdMul;   // FEJLESZTÉS: Fürge Láb
+    const sp=(sprinting?8:4.6)*RUNM.spdMul*LTAC.slow;   // FEJLESZTÉS: Fürge Láb
     let mx=0,mz=0;
     if(keys['w']) { mx+=fwd.x; mz+=fwd.z; } if(keys['s']){ mx-=fwd.x; mz-=fwd.z; }
     if(keys['d']){ mx+=right.x; mz+=right.z; } if(keys['a']){ mx-=right.x; mz-=right.z; }
@@ -27,6 +27,7 @@ function update(dt,t){
     bumpTrolls(dt);  // a trollok teste tömör: nem lehet átsétálni rajtuk
     { const fell=movePlayerY(dt, !!(keys[' ']||mobileJump||padJump));   // ugrás, esés, lépcső, mennyezet (12-camera-collision.js)
       if(fell<-5){ landDip=Math.min(0.22,-fell*0.014); if(fell<-9){ shake=Math.max(shake,0.12); if(AUD.tap) AUD.tap(); } } }   // TURBÓ: földet érés -> kamera-rogyás
+    LTAC.afterMove(dt);   // drótkötél: csúszás közben a kötél viszi a játékost (17-level-tactics.js)
     if(landDip>0.001) landDip*=Math.pow(0.0008,dt); else landDip=0;
     const travelled=Math.hypot(player.pos.x-oldX,player.pos.z-oldZ);
     if(player.onGround && dashT<=0) stepPhase+=Math.min(travelled,sp*dt*1.2)*(sprinting?1.45:1.75);
@@ -188,6 +189,7 @@ function update(dt,t){
     if(H.kind) a.g.position.lerpVectors(a.prev,a.g.position,H.t);
     orientArrow(a);
     emitArrowTrail(a,dt);   // ELEM: element-colored flight trail
+    if(H.kind==='tac'){ H.q.hit(a); a.active=false; a.g.visible=false; if(!a._counted){ a._counted=true; STATS.hits++; } hitMarker(''); continue; }   // PÁLYA-CSAPDA ellőve
     // TALAJ vagy TÖMÖR TEST (fa/kő/építmény): a nyíl beleáll, nem fúr át
     if(H.kind==='ground' || H.kind==='solid'){ const x=a.g.position.x, z=a.g.position.z, y=H.kind==='ground'?GROUND_Y+0.1:a.g.position.y, s=H.s;
       arrowThud(x,y,z,a.vel.x,a.vel.z); plantArrow(a, s?0.13:0.17);
@@ -196,7 +198,7 @@ function update(dt,t){
       if(a.el==='poison') poisonPool(x,y,z,splashR('poison')*0.5*RUNM.elemRadiusMul);   // méregtócsa = a fél sugarú sebző terület
       if(a.el!=='base'){   // beleállt ELEMI nyíl: FÉL sugarú területi sebzés (FEJLESZTÉS: Robbanó Szív sugár-szorzó; co-op: a szerver birtokolja)
         if(coop) coop.send({t:'splash_at', x, z, el:a.el, dmg:a.dmg, charge:a.charge});
-        else elementalSplashAt(x, z, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); }
+        else { elementalSplashAt(x, z, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); if(H.kind==='ground') LTAC.groundHit(a,x,z); } }   // szurok-gyújtás, villám / jég / tűz a vízben
       continue; }
     // szörny-találat: a becsapódás a testfelszín alatt van egy kicsivel (ott marad a beleállt nyíl)
     const hit=H.kind==='troll'?H.m:null, head=H.head, dmgMul=H.mul;
@@ -226,6 +228,7 @@ function update(dt,t){
       const _willDie=(!coopIsRemote(hit) && hit.hp<=0);
       hitMarker(_absorbed?'':(_willDie?'kill':(head?'head':'')));
       if(_willDie){ const vl=a.vel.length()||1; hit._kx={src:'arrow',el:a.el,dx:a.vel.x/vl,dy:a.vel.y/vl,dz:a.vel.z/vl,pow:a.charge,perfect:a.perfect,leg:dmgMul===0.6}; killMonster(hit, head); }
+      if(a.el==='lightning' && !coop && !_absorbed) LTAC.conduct(hit,a.dmg);
       let consumed = true;
       if(a.el==='base' && !coopIsRemote(hit)){
         if(a.pierceLeft>0){ a.pierceLeft--; consumed=false; sparks.burst(hp.x,hp.y,hp.z,6,0xcfd6df,4,0.3); }   // ÁTÜTÉS: átrepül, sebzi a következőt
@@ -245,6 +248,7 @@ function update(dt,t){
 
   /* --- szörnyek --- */
   if(running){ updateSpells(dt); updateBossHazards(dt); samplePlayerVelocity(dt); updateTactics(dt,t); }   // ELEM-TAKTIKA: jégfal, kataklizma, páncél, jelek, HUD
+  LTAC.update(dt,t);   // PÁLYA-TAKTIKA: spóragömb, rönkcsapda, szurok, rúnakő, ugrógomba, drótkötél, kőhajítás
   if(running) applyWispAuras();   // LIDÉRC-aura frissítése a monster-loop ELŐTT (hogy a trollAI friss buffot lásson)
   aliveCount=0;
   for(let i=monsters.length-1;i>=0;i--){ const m=monsters[i]; try {
@@ -260,7 +264,7 @@ function update(dt,t){
         case 'topple': {
           const f=easeOutCubic(Math.min(1,k/0.9));
           const settle=(k>0.9)?Math.sin((k-0.9)*16)*0.07*Math.exp(-(k-0.9)*6):0;   // földet érés utáni rugózó megülés
-          g.rotation.x=lerp(0,1.55,f)+settle; g.rotation.z=lerp(0,m.deathSpin*0.3,f); p.y=GROUND_Y-0.05*f;
+          g.rotation.x=lerp(0,1.55,f)+settle; g.rotation.z=lerp(0,m.deathSpin*0.3,f); p.y=GROUND_Y+(m.gy||0)-0.05*f;
           if(k>0.82) deathThud(1);
           m.head.rotation.x=lerp(0,0.9,Math.min(1,k/0.6)); m.head.rotation.z=lerp(0,m.deathSpin*0.6,Math.min(1,k/0.7));
           m.arms.L.rotation.x=lerp(0.5,1.7,f); m.arms.L.rotation.z=lerp(0,0.5,f);
@@ -270,7 +274,7 @@ function update(dt,t){
           if(k>1.55){ scene.remove(g); disposeMonster(m); monsters.splice(i,1); } continue;
         }
         case 'dissolve': {
-          const r=Math.min(1,k/1.4); g.position.y=GROUND_Y+r*1.4; g.rotation.y+=dt*1.2;
+          const r=Math.min(1,k/1.4); g.position.y=GROUND_Y+(m.gy||0)+r*1.4; g.rotation.y+=dt*1.2;
           const sc=m.scale*(1+r*0.35); g.scale.set(sc,sc*(1-r*0.9),sc);
           if(m.eyeMat) m.eyeMat.emissiveIntensity=lerp(2,0,r);
           if(Math.random()<0.6) gore.burst(p.x+rand(-0.4,0.4),p.y+rand(0.3,1.3),p.z+rand(-0.4,0.4),2,0x7fe2ff,2.5,0.8);
@@ -290,7 +294,7 @@ function update(dt,t){
           if(k>1.1){ scene.remove(g); disposeMonster(m); monsters.splice(i,1); } continue;
         }
         case 'sink': {
-          const r=easeOutCubic(Math.min(1,k/1.2)); g.position.y=GROUND_Y-r*1.7;
+          const r=easeOutCubic(Math.min(1,k/1.2)); g.position.y=GROUND_Y+(m.gy||0)-r*1.7;
           const sc=m.scale*(1-r*0.5); g.scale.set(sc,sc*(1-r*0.3),sc); g.rotation.y+=dt*0.6;
           m.head.rotation.x=lerp(0,0.5,r);
           if(k<0.7 && Math.random()<0.4) gore.burst(p.x+rand(-0.3,0.3),GROUND_Y+0.1,p.z+rand(-0.3,0.3),3,0x3c5a3e,3,0.2);
@@ -301,7 +305,7 @@ function update(dt,t){
           if(k<0.7){ const s=easeOutBack(Math.min(1,k/0.7)); g.rotation.x=lerp(0,-0.35,s);
             p.x+=m.deathDir.x*dt*1.4; p.z+=m.deathDir.z*dt*1.4;
             m.arms.L.rotation.x=0.5+Math.sin(k*22)*0.6; m.arms.R.rotation.x=0.5-Math.sin(k*22)*0.6; m.head.rotation.z=Math.sin(k*18)*0.3;
-          } else { const f=easeOutCubic(Math.min(1,(k-0.7)/0.8)); g.rotation.x=lerp(-0.35,1.5,f)+((k>1.4)?Math.sin((k-1.4)*15)*0.06*Math.exp(-(k-1.4)*6):0); p.y=GROUND_Y-0.05*f;
+          } else { const f=easeOutCubic(Math.min(1,(k-0.7)/0.8)); g.rotation.x=lerp(-0.35,1.5,f)+((k>1.4)?Math.sin((k-1.4)*15)*0.06*Math.exp(-(k-1.4)*6):0); p.y=GROUND_Y+(m.gy||0)-0.05*f;
             if(k>1.35) deathThud(1);
             m.head.rotation.x=lerp(0,1.0,f); m.arms.L.rotation.x=lerp(0.5,1.6,f); m.arms.R.rotation.x=lerp(0.5,1.6,f);
             m.legs.L.rotation.x=lerp(0,-0.5,f); m.legs.R.rotation.x=lerp(0,-0.5,f); }
@@ -309,7 +313,7 @@ function update(dt,t){
           if(k>1.9){ scene.remove(g); disposeMonster(m); monsters.splice(i,1); } continue;
         }
         case 'crumple': {
-          const r=easeOutCubic(Math.min(1,k/1.0)); p.y=GROUND_Y-r*0.55;
+          const r=easeOutCubic(Math.min(1,k/1.0)); p.y=GROUND_Y+(m.gy||0)-r*0.55;
           m.legs.L.rotation.x=lerp(0,1.4,r); m.legs.R.rotation.x=lerp(0,1.4,r); g.rotation.x=lerp(0,0.95,r);
           m.head.rotation.x=lerp(0,1.1,Math.min(1,k/0.8)); m.arms.L.rotation.x=lerp(0.5,2.0,r); m.arms.R.rotation.x=lerp(0.5,2.0,r);
           const flat=Math.min(1,Math.max(0,(k-0.9)/0.5)); g.scale.set(m.scale,m.scale*(1-flat*0.35),m.scale);
@@ -346,7 +350,7 @@ function update(dt,t){
     if(!m.alive){ aliveCount--; continue; }    // ELEM: a DoT just killed it → hand over to the dying animation
     if(coopIsRemote(m)){ /* CO-OP: server owns this monster's movement/attacks; skip local AI (interpolated in coopTick) */ }
     else { if(m.gen) motionRig(m); const bossOwns=m.boss && running && bossTick(m,dt); if(!bossOwns) trollAI(m, dt, t);
-      if(running && player.alive) animateMonster(m,dt); } // típus-függő mozgás/támadás (belül running&&alive gate)
+      if(running && player.alive){ animateMonster(m,dt); mobStep(m,dt); } } // típus-függő mozgás/támadás (belül running&&alive gate)
     // sérülés-villanás a szemeken
     if(m.hurtFlash>0){ m.hurtFlash-=dt; const f=m.hurtFlash>0?1:0; for(const e of m.eyes) e.material.emissiveIntensity=2+f*4; setTrollFlash(m, f?Math.min(0.34,m.hurtFlash*2.0):0); }
     else { for(const e of m.eyes) e.material.emissiveIntensity=2; if(m._flashV) setTrollFlash(m,0); }

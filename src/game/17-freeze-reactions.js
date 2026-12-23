@@ -164,6 +164,7 @@ function splashR(el){ return el==='fire'?3.6 : el==='ice'?3.0 : el==='poison'?2.
 // "AHOL IZZIK, OTT SEBEZ": kis becsapódási AoE. A látható gyűrű sugara == a sebző sugár. radMul: fél területre a földbe-állt nyílhoz.
 function elementalSplashAt(px, pz, el, dmg, charge, head, exclude, radMul){
   const R = splashR(el) * (radMul||1);
+  if(typeof LTAC!=='undefined') LTAC.splash(el,px,pz,R||1.8);   // spóragömb, szurok (17-level-tactics.js)
   if(R<=0) return;
   const frac = (el==='fire'?0.30 : el==='ice'?0.22 : 0.20) * (head?1.5:1);
   const col = el==='fire'?0xff7a3d : el==='ice'?0x9fd0ff : 0x9fdc4a;

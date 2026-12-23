@@ -88,7 +88,7 @@ function decoGeo(parts){ let n=0; const L=parts.map(q=>{ const g=q.geo.index?q.g
 // példányosított háló egy függvényből: put(i) -> {x,z,y,ry,rx,rz,s,sy,c} vagy null (kimarad)
 function scatter(geo,mat,N,put,o){ o=o||{}; const im=new THREE.InstancedMesh(geo,mat,N); im.castShadow=!!o.cast; im.receiveShadow=!!o.recv; im.frustumCulled=false; if(!o.bloom) im.layers.set(NOBLOOM_LAYER); let n=0; const c=new THREE.Color();
   for(let i=0;i<N;i++){ const q=put(i); if(!q) continue; _fe.set(q.rx||0,q.ry!=null?q.ry:rand(0,6.283),q.rz||0); _fm.compose(_fp.set(q.x,(q.y||0)+GROUND_Y,q.z),_fq.setFromEuler(_fe),_fs.set(q.sx||q.s,q.sy||q.s,q.sz||q.s)); im.setMatrixAt(n,_fm); if(q.c!=null||mat===decoMat) im.setColorAt(n,c.setHex(q.c==null?0xffffff:q.c)); n++; }   // közös anyagnál mindig kell példányszín (r128: egy anyag = egy shader-változat)
-  im.count=n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; scene.add(im); return im; }
+  im.count=n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; if(o.thin){ im.userData.full=n; THINNED.push(im); syncGrassCount(); } scene.add(im); return im; }
 
 // ---- FERNS (instanced, soften treeline + altar fringe) ----
 // 5-levelű páfrány-geometria a régi 1 kúp-"tüske" helyett: hajló, lapos frondok egy geometriában
@@ -157,17 +157,17 @@ const FERN_TINT={n:[0.72,0.98,1.3],e:[0.9,1.15,0.9],s:[1.5,1.05,0.6],w:[1.12,0.8
   const G=decoGeo([{geo:stem,c:0x3c6a34,sway:bend},{geo:leaf,c:0x3f7038,rz:0.75,y:0.04,sway:bend},{geo:leaf,c:0x3f7038,rz:-0.7,ry:1.2,y:0.02,sway:bend},{geo:petal,c:0xffffff,y:0.355,rx:0.22,tint:1,glow:0.10,sway:bend},{geo:new THREE.SphereGeometry(0.026,6,4),c:0xffce5a,y:0.375,glow:0.25,sway:bend}]);
   const PAL={n:[0xa8c4ff,0xdfe9ff,0x7fa0f0],e:[0xffffff,0xffe27a,0xfff3c0],s:[0xff6a3a,0xffa04a,0xe0402e],w:[0xb884ff,0xe09cff,0x8f6cf0],k:[0xfff0b8,0xffffff,0xffc86a]};
   const N=MOBILE_INPUT?150:420, beds=[]; for(let i=0;i<46;i++){ const [x,z]=growSpot(6,47,0.8,(x,z)=>zoneFree(x,z,0.2)||Math.random()<0.25), d=LEVEL.district(x,z); let k='k', b=0.35; for(const q of ['n','e','s','w']) if(d[q]*d.k>b){ b=d[q]*d.k; k=q; } beds.push([x,z,PAL[k],rand(0.8,2.4)]); }
-  scatter(G,decoMat,N,()=>{ const b=beds[(Math.random()*beds.length)|0], a=rand(0,6.283), r=b[3]*Math.sqrt(Math.random()), x=b[0]+Math.cos(a)*r, z=b[1]+Math.sin(a)*r; if(LEVEL.path(x,z)>0.4||LEVEL.wet(x,z)>0.85) return null; const s=rand(0.8,1.7); return {x,z,s,sy:s*rand(0.8,1.25),rx:rand(-0.12,0.12),rz:rand(-0.12,0.12),c:b[2][(Math.random()*3)|0]}; });
+  scatter(G,decoMat,N,()=>{ const b=beds[(Math.random()*beds.length)|0], a=rand(0,6.283), r=b[3]*Math.sqrt(Math.random()), x=b[0]+Math.cos(a)*r, z=b[1]+Math.sin(a)*r; if(LEVEL.path(x,z)>0.4||LEVEL.wet(x,z)>0.85) return null; const s=rand(0.8,1.7); return {x,z,s,sy:s*rand(0.8,1.25),rx:rand(-0.12,0.12),rz:rand(-0.12,0.12),c:b[2][(Math.random()*3)|0]}; },{thin:true});
 })();
 
 // ---- GOMBÁK: vörös kalapú csoportok a fák tövében, világító kék-ibolya gombák nyugaton és a víz mellett ----
 const GLOWSHROOMS=[];
 (function(){ const ST=MUSH_STEM.clone(); ST.translate(0,0.22,0); const CAP=MUSH_CAP, cc=CAP.attributes.color, capCol=(x,y,z,i)=>[cc.getX(i),cc.getY(i),cc.getZ(i)];
   const capN=CAP.toNonIndexed(), cn=capN.attributes.color, G=decoGeo([{geo:ST,c:0xe8dcc2},{geo:capN,c:(x,y,z,i)=>[cn.getX(i),cn.getY(i),cn.getZ(i)],x:0.03,y:0.42,sy:0.72}]);
-  const gills=new THREE.CircleGeometry(0.27,18); gills.rotateX(Math.PI/2);
+  const gills=new THREE.CircleGeometry(0.27,14); gills.rotateX(Math.PI/2);
   const GL=decoGeo([{geo:ST,c:0xa9dfe8,glow:0.18},{geo:CAP,c:(x,y,z)=>{ const k=clamp((y-0.4)/0.24,0,1); return [0.10+0.16*k,0.42+0.3*k,0.78+0.2*k]; },x:0.03,y:0.42,sy:0.8,glow:0.42,tint:1},{geo:gills,c:0x9fe8ff,x:0.03,y:0.41,glow:0.7,tint:1}]);
   const N=MOBILE_INPUT?50:120, spots=[]; for(let i=0;i<34;i++) spots.push(growSpot(5,50,0.9));
-  scatter(G,decoMat,N,i=>{ const b=spots[i%spots.length], a=rand(0,6.283), r=rand(0,0.8), x=b[0]+Math.cos(a)*r, z=b[1]+Math.sin(a)*r; if(LEVEL.path(x,z)>0.4||LEVEL.water(x,z)) return null; const s=rand(0.35,1.35)*(r<0.3?1.15:0.8); return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12)}; },{cast:!MOBILE_INPUT});
+  scatter(G,decoMat,N,i=>{ const b=spots[i%spots.length], a=rand(0,6.283), r=rand(0,0.8), x=b[0]+Math.cos(a)*r, z=b[1]+Math.sin(a)*r; if(LEVEL.path(x,z)>0.4||LEVEL.water(x,z)) return null; const s=rand(0.35,1.35)*(r<0.3?1.15:0.8); return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12)}; },{cast:!MOBILE_INPUT,thin:true});
   const M=MOBILE_INPUT?26:64, pos=[], cl=[]; let base=null;
   scatter(GL,decoMat,M,i=>{ if(i%4===0) base=growSpot(8,50,0.7,(x,z)=>{ const d=LEVEL.district(x,z); return d.w>0.45||LEVEL.wet(x,z)>0.15||Math.random()<0.06; }); const a=rand(0,6.283), r=i%4?rand(0.25,0.9):0, x=base[0]+Math.cos(a)*r, z=base[1]+Math.sin(a)*r, s=i%4?rand(0.5,1.0):rand(1.1,1.9), w=LEVEL.district(x,z), v=w.w*w.k>0.4;
     if(LEVEL.water(x,z)) return null; if(i%4===0) GLOWSHROOMS.push({x,z,y:0.5*s,v}); pos.push(x,GROUND_Y+0.5*s,z); cl.push(...(v?[0.62,0.36,1.0]:[0.32,0.78,1.0])); return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12),c:v?0xd09cff:0xffffff}; },{bloom:true});

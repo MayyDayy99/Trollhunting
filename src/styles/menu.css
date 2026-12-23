@@ -12,7 +12,8 @@
 #startBtn::after,#restartBtn::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:btnSheen 3.2s ease-in-out infinite;}
 @keyframes btnSheen{0%,55%{left:-60%;}100%{left:130%;}}
 .card button.gfxbtn,.card button.mtab{font-family:var(--f-body);}
-.mpage{min-height:286px;}
+.mpage{min-height:286px;max-height:max(286px,calc(100vh - 388px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(127,226,255,.35) transparent;   /* a JÁTÉK gomb alacsony ablakban is látszik */
+  padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent);}   /* az alul elhalványuló szöveg jelzi, hogy van tovább */
 .setgrid{display:flex;flex-direction:column;gap:11px;margin:6px 0 16px;text-align:left;}
 .setrow{display:grid;grid-template-columns:150px 1fr 46px;align-items:center;gap:12px;font:600 13px/1.2 var(--f-body);color:var(--ink-soft);}
 .setrow b{font:700 13px/1 var(--f-disp);color:var(--cyan);text-align:right;font-variant-numeric:tabular-nums;}

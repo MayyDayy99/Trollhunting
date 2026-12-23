@@ -231,7 +231,7 @@ function coopInterp(dt){
     if(m.gen) motionRig(m);
     const px = m.g.position.x, pz = m.g.position.z;
     if(coopSampleBuf(m.coopBuf, renderTime, _coopSample)){
-      m.g.position.set(_coopSample.x, _coopSample.y, _coopSample.z);
+      m.g.position.set(_coopSample.x, _coopSample.y+mobGround(_coopSample.x,_coopSample.z), _coopSample.z);   // a szerver sík pályát ismer: az emelvényre itt lép fel
       // face the direction we actually moved this frame (server owns motion; cosmetic)
       const dx = m.g.position.x - px, dz = m.g.position.z - pz;
       if(dx*dx+dz*dz > 1e-6){

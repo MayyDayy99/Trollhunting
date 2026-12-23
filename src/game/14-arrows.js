@@ -62,7 +62,7 @@ function orientArrow(a){
   _orientLook.copy(a.g.position).sub(a.vel);   // a modell hegye -Z felé áll, a lookAt viszont a +Z-t fordítja a célra: hátrafelé nézetjük (eddig tollal előre repült)
   a.g.lookAt(_orientLook);
 }
-/* a nyíl megtett szakaszán mi jön ELŐBB: troll, tömör test vagy a talaj (AH.kind: '' | 'troll' | 'solid' | 'ground'; AH.t: 0..1) */
+/* a nyíl megtett szakaszán mi jön ELŐBB: troll, csapda, tömör test vagy a talaj (AH.kind: '' | 'troll' | 'tac' | 'solid' | 'ground'; AH.t: 0..1) */
 const ARROW_TIP=0.54, AH={kind:'',t:1,m:null,s:null,head:false,mul:1};   // ARROW_TIP: a nyíl közepétől a hegyéig
 function arrowSweep(a){
   const P=a.prev, Q=a.g.position, dx=Q.x-P.x, dy=Q.y-P.y, dz=Q.z-P.z, gy=GROUND_Y+0.02;
@@ -74,6 +74,7 @@ function arrowSweep(a){
     else { t=segSphere(P,dx,dy,dz,p.x,p.y+m.bodyCY,p.z,m.bodyR);                                       // TÖRZS ×1
       if(t>1){ t=segSphere(P,dx,dy,dz,p.x,p.y+m.bodyCY*0.42,p.z,m.bodyR*0.72); mul=0.6; } }            // LÁB ×0.6
     if(t<=1 && t<=AH.t && !(AH.m && t===AH.t)){ AH.t=t; AH.kind='troll'; AH.m=m; AH.s=null; AH.head=head; AH.mul=mul; } }
+  if(typeof TAC_T!=='undefined') for(const q of TAC_T){ if(!q.on) continue; const t=segSphere(P,dx,dy,dz,q.x,q.y,q.z,q.r); if(t<=1 && t<=AH.t){ AH.t=t; AH.kind='tac'; AH.q=q; AH.m=null; AH.s=null; } }   // spóragömb, rönkcsapda csomója (17-level-tactics.js)
   return AH;
 }
 // a becsapódás pontjára tett nyíl: a hegye 'depth' mélyen a felületben, a szára és a tolla kint

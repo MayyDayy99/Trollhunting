@@ -115,6 +115,7 @@ function animateMonster(m,dt){
     if(m._preRaise>0 && !['shaman','spitter','wisp'].includes(m.typeId)){
       s.rig.genome.atk=s.style; A.raise(s.rig,Math.min(1,m._preRaise));   // a saját csapásának felhúzott pózába emel -> a lesújtás innen indul
     }
+    if(m._thr>0) LTAC.throwPose(m,s.rig);   // kőhajítás bal kézzel
     const cast=m.casting>0?1-Math.max(0,m.casting)/(m.type.castWind||1):0, recoil=m._castRecoil||0;
     if(m.typeId==='shaman'){
       const ch=Math.max(cast, m.beaming?0.75:0, (m.auraPulse||0)*0.85);
@@ -289,6 +290,7 @@ function tacticalHeading(m,dt,dx,dz,d){
     if(!a.clear){ vx=dx/d*0.22-dz/d*a.side; vz=dz/d*0.22+dx/d*a.side; }
     else if(d>=6 && d<=17){ vx=-dz/d*a.side; vz=dx/d*a.side; } // tiszta rálátásnál tisztán érintőirányú oldalazás (nem csúszik rá a bandMin határra!)
   }
+  if(typeof LTAC!=='undefined' && d>(ranged?18:13)){ const w=LTAC.wayPoint(m,d); if(w){ vx=w.x-p.x; vz=w.z-p.z; } }   // messziről az ösvényt követi (17-level-tactics.js)
   const len=Math.hypot(vx,vz)||1;a.x=vx/len;a.z=vz/len;
   detour(a,p,d,(m.bodyR||0.5)*0.9);
   return a;
@@ -343,7 +345,7 @@ function trollAI(m, dt, t){
   if(m.frozenSolid<=0 && m.rooted<=0) m.g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*12));
   { let ly=playerYaw-m.g.rotation.y; m._lookYaw=Math.atan2(Math.sin(ly),Math.cos(ly)); }
   if(m.eliteAura) m.eliteAura.material.opacity=0.42+0.25*Math.abs(Math.sin(t*3));
-  if(T.id==='wisp'){ m.hoverPh=(m.hoverPh||0)+dt*2.0; p.y=GROUND_Y+0.55+Math.sin(m.hoverPh)*0.18;   // LIDÉRC: lebeg a talaj fölött (nem jár) -> félreismerhetetlen szellem
+  if(T.id==='wisp'){ m.hoverPh=(m.hoverPh||0)+dt*2.0; p.y=GROUND_Y+(m.gy||0)+0.55+Math.sin(m.hoverPh)*0.18;   // LIDÉRC: lebeg a talaj fölött (nem jár) -> félreismerhetetlen szellem
     if(m.elAura) m.elAura.material.opacity=0.45+Math.abs(Math.sin(t*2.5))*0.25; }
   if(T.id==='shaman'){ const pulse=0.6+Math.abs(Math.sin(t*3))*0.6;
     if(m.staffCrystal) staffGlow(m,1.0+pulse);
@@ -371,7 +373,7 @@ function trollAI(m, dt, t){
   const raiseAmt=(reach)=>{ const startD=reach*1.9, fullD=reach*1.05;
     const r=Math.max(0,Math.min(1,(startD-d)/(startD-fullD)));
     return m._preRaise=Math.pow(r,0.85); };
-  const moveToward=(mult)=>{ const step=m.speed*mult*(m.slowMul||1)*dt; const ox=p.x, oz=p.z;
+  const moveToward=(mult)=>{ const step=m.speed*mult*(m.slowMul||1)*(m.terrMul||1)*dt; const ox=p.x, oz=p.z;
     const tac=mult>0&&(d>3||tactics.dodge), vx=tac?tactics.x:dx/d, vz=tac?tactics.z:dz/d;
     p.x+=vx*step; p.z+=vz*step; if(unstick(m,dt,step)) return; let _pm=pushMob(p.x,p.z,(m.bodyR||0.5)*0.9); p.x=_pm.x; p.z=_pm.z;   // ELEM: slowMul; + nem megy át fán/kövön (mob solids)
     // ANTI-BESZORULÁS (első lépés): ha az akadály miatt alig haladt, oldalazzon el mellette egy irányba, amíg ki nem szabadul
@@ -406,6 +408,7 @@ function trollAI(m, dt, t){
       if(player.pos.y-1.7 < p.y+1.9*m.scale){ onHit(); } else { m.atkCd=0.4; endAtk(); return; } }   // függőleges hatótáv-kapu megtartva
     if(u>=1) endAtk();
   };
+  if(!coop && LTAC.siege(m,dt,d)){ walkAnim(); return; }   // a magasban táborozót kővel dobálják
   switch(T.id){
     case 'scout': {
       m.dashCd-=dt;

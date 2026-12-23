@@ -109,6 +109,16 @@ const AUD=(function(){
       for(let i=0;i<3;i++) nz(t+0.05+Math.random()*0.16,0.05,0.07*k,'bandpass',500+Math.random()*900,5); if(k>0.7) nz(t+0.01,0.05,0.18*k,'highpass',1700,0.9); },
     multi(n){ if(!ok())return; const t=ctx.currentTime, f=110*Math.pow(1.122,Math.min(9,n)); tone(f,t,0.42,'sawtooth',0.13,f*0.98); tone(f*1.5,t,0.36,'sawtooth',0.09,f*1.48); tone(f*2,t+0.05,0.30,'triangle',0.12,f*2); nz(t,0.10,0.14,'lowpass',300,0.8); tone(58,t,0.30,'sine',0.30,34); },
     frenzy(){ if(!ok())return; const t=ctx.currentTime; tone(46,t,0.9,'sawtooth',0.30,92); nz(t,0.8,0.22,'bandpass',340,1.6); for(let i=0;i<4;i++){ tone(62,t+0.25+i*0.42,0.16,'sine',0.34,36); tone(54,t+0.39+i*0.42,0.14,'sine',0.24,32); } },
+    // PÁLYA-TAKTIKA (szintetizált): k = hangerő a távolság szerint
+    pod(k){ if(!ok())return; const t=ctx.currentTime; nz(t,0.34,0.34*k,'lowpass',520,1.2); tone(120,t,0.32,'sine',0.34*k,42); nz(t+0.03,0.30,0.16*k,'bandpass',1250,2.2); for(let i=0;i<4;i++) nz(t+0.08+i*0.07,0.06,0.09*k,'bandpass',500+Math.random()*700,6); },
+    logDrop(k){ if(!ok())return; const t=ctx.currentTime; tone(880,t,0.07,'square',0.10*k,320); nz(t,0.10,0.22*k,'bandpass',2400,1.4); tone(150,t+0.05,0.5,'triangle',0.10*k,92); nz(t+0.06,0.45,0.10*k,'bandpass',420,4); },   // elpattan a kötél, nyikordul a gerenda
+    logSwing(k){ if(!ok()||k<0.04)return; const t=ctx.currentTime; nz(t,0.42,0.34*k,'bandpass',260,0.9); tone(70,t,0.40,'sine',0.20*k,48); nz(t+0.12,0.30,0.05*k,'bandpass',700,6); },
+    ratchet(k){ if(!ok()||k<0.05)return; const t=ctx.currentTime; tone(310,t,0.03,'square',0.035*k,210); nz(t,0.03,0.05*k,'bandpass',1500,3); },
+    shrine(s){ if(!ok())return; const t=ctx.currentTime; if(!s){ tone(196,t,1.3,'sine',0.10,197); tone(294,t+0.15,1.2,'sine',0.08,295); tone(588,t+0.3,0.9,'sine',0.035,590); return; } [392,523,659,1046].forEach((f,i)=>tone(f,t+i*0.07,0.55,'sine',0.13,f*1.01)); nz(t,0.7,0.05,'highpass',4200,0.7); tone(98,t,0.6,'sine',0.22,60); },
+    boing(big){ if(!ok())return; const t=ctx.currentTime; tone(big?130:165,t,0.22,'sine',0.30,big?420:380); tone(big?260:330,t+0.02,0.20,'triangle',0.10,big?830:760); nz(t,0.10,0.10,'lowpass',700,1); },
+    zipOn(){ if(!ok())return; const t=ctx.currentTime; tone(1400,t,0.05,'square',0.06,900); nz(t,0.14,0.14,'bandpass',2600,2); },
+    zipRun(k){ if(!ok())return; const t=ctx.currentTime, f=700+900*k; nz(t,0.13,0.05+0.06*k,'bandpass',f*2.2,3.5); tone(f,t,0.11,'sawtooth',0.012+0.012*k,f*1.06); },
+    rock(k){ if(!ok())return; const t=ctx.currentTime; nz(t,0.12,0.30*k,'lowpass',620,1.1); tone(110,t,0.14,'sine',0.24*k,48); nz(t+0.04,0.14,0.10*k,'bandpass',1900,1.6); },
     hurt(){ if(!ok())return; if(play('hurt',0.5,{vary:true,max:2})) return; const t=ctx.currentTime; tone(120,t,0.3,'square',0.3,50); nz(t,0.18,0.2,'lowpass',400,0.7); },
     wave(){ if(!ok())return; if(play('wave',0.45,{max:1})) return; const t=ctx.currentTime; [392,523,659].forEach((f,i)=>tone(f,t+i*0.13,0.4,'triangle',0.28)); },
     over(){ if(!ok())return; stop('bowDraw'); if(play('over',0.5,{max:1})) return; const t=ctx.currentTime; [440,349,262].forEach((f,i)=>tone(f,t+i*0.22,0.6,'sawtooth',0.3,f*0.6)); },
