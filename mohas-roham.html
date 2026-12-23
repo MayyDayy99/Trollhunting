@@ -155,6 +155,7 @@
           <button class="gfxbtn setchip" data-tog="shake" data-i18n="ui.setShake">Képrázkódás</button>
           <button class="gfxbtn setchip" data-tog="gore" data-i18n="ui.setGore">Vér</button>
           <button class="gfxbtn setchip" data-tog="fps" data-i18n="ui.setFps">FPS-kijelző</button>
+          <button class="gfxbtn setchip" id="benchBtn" data-i18n="bench.btn">Teljesítménymérés · 20 mp</button>
         </div>
       </div>
             <div class="mtip dim" data-i18n="ui.setHint">A beállítások a böngészőben megmaradnak. Kontroller csatlakoztatva automatikusan működik.</div>
@@ -231,6 +232,24 @@
     <div id="overRec" class="rec hide"></div>
     <div class="statgrid" id="overGrid"></div>
     <button id="restartBtn">ÚJRA ▶</button>
+  </div>
+</div>
+
+<!-- teljesítménymérés (28-perf-test.js): futás közben a csík, utána az eredmény lapja -->
+<div id="benchbar" class="hide"><span></span><i><i></i></i><button id="benchStop" data-i18n="bench.stop">MÉGSE</button></div>
+<div id="bench" class="screen hide">
+  <div class="card benchcard">
+    <div class="eyebrow" data-i18n="bench.title">Teljesítménymérés</div>
+    <h1 id="benchHead"></h1>
+    <p id="benchText"></p>
+    <div class="benchgrid" id="benchGrid"></div>
+    <div class="benchinfo" id="benchInfo"></div>
+    <div class="setchips">
+      <button class="gfxbtn on" id="benchApply"></button>
+      <button class="gfxbtn" id="benchCopy" data-i18n="bench.copy">EREDMÉNY MÁSOLÁSA</button>
+      <button class="gfxbtn" id="benchAgain" data-i18n="bench.again">ÚJRA</button>
+    </div>
+    <button id="benchClose" data-i18n="bench.close">VISSZA A MENÜBE</button>
   </div>
 </div>
 

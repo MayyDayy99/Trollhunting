@@ -311,15 +311,7 @@ function coopInviteUrl(){
   return u.toString();
 }
 function coopCopyInvite(btn){
-  const url = coopInviteUrl();
-  const done = ()=>{ btn.textContent=tr('coop.copied'); setTimeout(()=>{ btn.textContent=tr('coop.copy'); },1400); };
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(done).catch(()=>coopCopyFallback(url, done));
-  } else coopCopyFallback(url, done);
-}
-function coopCopyFallback(url, done){
-  try{ const ta=document.createElement('textarea'); ta.value=url; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); }
-  catch{ toast(url, 6000); }
+  copyText(coopInviteUrl(), ()=>{ btn.textContent=tr('coop.copied'); setTimeout(()=>{ btn.textContent=tr('coop.copy'); },1400); });
 }
 function coopSetStatus(connected){
   coopConnected = !!connected;

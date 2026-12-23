@@ -4,7 +4,7 @@
      comboReset, DASH_SPEED, dashX, dashZ, dashFxK, tryDash, playerMotion, samplePlayerVelocity, bossHazards, _boulderGeo, _thornGeo, _boulderMat, _thornMat,
      clearBossHazards, updateBossHazards, chooseBossAttack, beginBossAttack, bossTick, updateTurboHud, padMX, padMY, padJump, padSprint, padOn, padDev, setPadOn,
      pollGamepad, fpsTick, applySettings, renderOverStats, setWaveHud, setTrollHud, elementName, shopUpgradeName, shopUpgradeEff, setLang, pauseInfo, applyI18n, cross,
-     setCross, updateMobileElementButtons
+     setCross, updateMobileElementButtons, copyText
    ÍRHATÓ: dashT, dashCd, moveInX, moveInZ, overT, slowT, fullT, perfectShot, waveDmgTaken, bossPending, bossRef, stormK, legendT, fovTarget, camRoll, landDip,
      lastShotCd, _waveShown */
 const hpfill=document.getElementById('hpfill'), hpghost=document.getElementById('hpghost'), hpbarEl=document.getElementById('hpbar'), dmgpop=document.getElementById('dmgpop'), waveN=document.querySelector('#wave .n'),
@@ -334,7 +334,7 @@ let padMX=0, padMY=0, padJump=false, padSprint=false, _padPrev=[], padOn=false, 
 function setPadOn(v){ if(v===padOn) return; padOn=v; dashLabel(); _lastUlt=-1; if(v) showLockHint(false); else padSelect(null); }   // kontroller <-> billentyűzet: a HUD gomb-feliratai követik
 /* a menükben: d-pad / bal kar a gombok közt lép (a térben legközelebbire), A megnyomja, csúszkán a bal-jobb állít, LB/RB a főmenü lapjai, Start = tovább */
 let _padSel=null, _padRep=0, _padDir='';
-const PAD_MAIN={start:'startBtn',pause:'resumeBtn',over:'restartBtn',shop:'shopGoBtn',coopWait:'coopStartBtn'};
+const PAD_MAIN={start:'startBtn',pause:'resumeBtn',over:'restartBtn',shop:'shopGoBtn',coopWait:'coopStartBtn',bench:'benchClose'};
 function padSelect(el){ if(_padSel) _padSel.classList.remove('padsel'); _padSel=el||null; if(el){ el.classList.add('padsel'); el.scrollIntoView({block:'nearest'}); } }
 function padItems(scr){ return [...scr.querySelectorAll('button,.upcard,input[type=range]')].filter(e=>{ if(e.disabled||!e.offsetParent) return false;
   const v=e.closest('.mviewport'); if(!v) return true; const r=e.getBoundingClientRect(), q=v.getBoundingClientRect(); return r.right>q.left+2 && r.left<q.right-2; }); }   // a lapozó épp nem látszó lapjai kimaradnak
@@ -367,7 +367,8 @@ function pollGamepad(dt){
   const dz=(v)=>{ v=v||0; return Math.abs(v)<0.17?0:(v-Math.sign(v)*0.17)/0.83; };
   const B=(i)=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>0.5)), E=(i)=>B(i)&&!_padPrev[i], R=(i)=>!B(i)&&_padPrev[i];
   let act=false; for(let i=0;i<g.buttons.length&&!act;i++) act=B(i); if(act || g.axes.some(v=>Math.abs(v)>0.35)) setPadOn(true);
-  if(!running){ padMX=padMY=0; padJump=false; padTurn=0; padMenu(g,dt,E);
+  if(benchOn){ if(E(1)||E(9)) BENCH.stop(); }   // mérés közben csak megszakítani lehet
+  else if(!running){ padMX=padMY=0; padJump=false; padTurn=0; padMenu(g,dt,E);
   } else {
     padMX=dz(g.axes[0]); padMY=-dz(g.axes[1]);
     const lx=dz(g.axes[2]), ly=dz(g.axes[3]), aim=MOBILE_INPUT?1:touchAimK; padTurn=Math.abs(lx)>0.9?Math.min(1,padTurn+dt*2.5):0;   // végig kitolt kar: gyorsuló fordulás; troll fölött lassabb, finomabb célzás
@@ -416,6 +417,9 @@ function renderOverStats(){
   if(rec){ rec.classList.toggle('hide',!isRec); rec.textContent=tr('ui.newRec'); }
   showBest();
 }
+// szöveg a vágólapra (meghívó-link, mérési eredmény); ahol a böngésző nem engedi, egy rejtett szövegmezőből, végső esetben a képernyőre írva
+function copyText(s, done){ const old=()=>{ const ta=document.createElement('textarea'); ta.value=s; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){ logErr('másolás',e); } ta.remove(); if(ok) done(); else toast(s.split('\n')[0],6000); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done).catch(old); else old(); }
 function setText(sel, txt){ const el=document.querySelector(sel); if(el) el.textContent=txt; }
 function setHtml(sel, html){ const el=document.querySelector(sel); if(el) el.innerHTML=html; }
 let _waveMax=0, _trollShown=null, _waveShown=-1;
@@ -462,6 +466,7 @@ function applyI18n(){
   if(pages[3]) pages[3].innerHTML=tr('lvl.page');
   if(pages[4]) pages[4].innerHTML=tr('wit.page');
   if(pages[5]) WOLF.page();
+  if(BENCH.open) BENCH.fill();
   { const g2=pages[0]&&pages[0].querySelector('.mgrid2'); if(g2) g2.insertAdjacentHTML('beforeend',tr('ui.extraKeys')); }
   document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent=tr(e.dataset.i18n); });
   dashLabel(); setText('#mobileDash', tr('ui.mobDash')); setText('#mobileMove .runhint', tr('ui.runHint')); setText('#bossbar .bn', tr('ui.boss'));

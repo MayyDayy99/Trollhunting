@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/animations.test.cjs tests/combat.test.cjs tests/physics.test.cjs tests/level.test.cjs tests/world-batch.test.cjs tests/render-cull.test.cjs tests/coop-server.test.cjs tests/coop-nav.test.mjs tests/coop-sim.test.mjs tests/coop-client.test.mjs tests/brain.test.mjs tests/pet.test.mjs tests/controls.test.cjs tests/dynres.test.cjs tests/build.test.mjs tests/source-lint.test.mjs tests/modules.test.mjs",
+    "test": "node --test tests/animations.test.cjs tests/combat.test.cjs tests/physics.test.cjs tests/level.test.cjs tests/world-batch.test.cjs tests/render-cull.test.cjs tests/coop-server.test.cjs tests/coop-nav.test.mjs tests/coop-sim.test.mjs tests/coop-client.test.mjs tests/brain.test.mjs tests/pet.test.mjs tests/controls.test.cjs tests/dynres.test.cjs tests/perf-test.test.cjs tests/build.test.mjs tests/source-lint.test.mjs tests/modules.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/smoke.test.mjs",
     "build:mp": "vite build && node -e \"require('fs').copyFileSync('dist/mohas-roham.html','mp-server/public/mohas-roham.html')\""
   },

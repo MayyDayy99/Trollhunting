@@ -1,6 +1,6 @@
 /* r128 bump: sík talajon, vízszintes nézésnél a gradiens nullvektor lehet -> normalize(0)=NaN -> az egész alsó képfél fekete. Őrzött normalizálás. */
 /* KIAD: GLOW, SKIN_N, MOSS_T, GROUND_T, WIND_U, SPLAT_U, applyWind, key, dynPr, PT_U, syncRenderSize, initPoints, dynResTick, FORWARD_FX_LIGHTS, syncHdrLights, gfxTier,
-     applyGraphics
+     applyGraphics, gfxBasePr, setDynScale, GPU_NAME, GPU_INTEGRATED
    ÍRHATÓ: dynScale */
 THREE.ShaderChunk.bumpmap_pars_fragment=THREE.ShaderChunk.bumpmap_pars_fragment.replace('return normalize( abs( fDet ) * surf_norm - vGrad );','vec3 pn_=abs( fDet ) * surf_norm - vGrad; float pl_=dot( pn_, pn_ ); return pl_ > 1e-30 ? pn_ * inversesqrt( pl_ ) : surf_norm;');
 /* ===================== Procedurális textúrák (a troll-fájlból) ===================== */

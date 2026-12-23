@@ -5,11 +5,11 @@ function frame(){
   const t=clock.getElapsedTime(), rawDt=t-prevT; let dt=Math.min(rawDt,0.05); prevT=t;
   if(slowT>0){ slowT-=dt; if(running && !coop) dt*=0.32; }   // TURBÓ: lassított felvétel (utolsó troll / VIHAR)
   if(CARN.hitStop>0){ CARN.hitStop-=rawDt; if(running && !coop) dt*=0.07; }   // találat-megállás a nagy kivégzéseknél (24-carnage.js)
-  const c0=performance.now();
+  const c0=performance.now(); if(benchOn) BENCH.before(rawDt);
   update(dt,t);
   if(window.__shotPose){ const p=window.__shotPose; camera.position.set(p[0],p[1],p[2]); camera.lookAt(p[3],p[4],p[5]); }
-  renderFrame();
-  dynResTick(rawDt, (performance.now()-c0)/1000);   // dinamikus felbontás (03-textures-lights-gfx.js): képkocka-idő + a fő szál munkaideje
+  renderFrame(); const work=performance.now()-c0; if(benchOn) BENCH.after(work);
+  dynResTick(rawDt, work/1000);   // dinamikus felbontás (03-textures-lights-gfx.js): képkocka-idő + a fő szál munkaideje
   if(SET.fps) fpsTick(rawDt);
   if(window.__shotPose){ window.__ri=renderer.info.render; window.__shotReady=true; }
 }

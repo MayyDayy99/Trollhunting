@@ -1,5 +1,5 @@
 /* ===================== Állapot-vezérlés ===================== */
-/* KIAD: beginPlay, pauseGame, overText, gameOver, fmtPts, renderShop, openShop */
+/* KIAD: beginPlay, pauseGame, overText, gameOver, fmtPts, renderShop, openShop, resetGame */
 function cancelDraw(){ drawing=false; charge=0; prevCharge=0; bowKick=0; bowKickRot=0; relTwang=0; shotCd=0; meleeCd=0; lmbHeld=false; powwrap.classList.remove('on','reload','ready'); if(powlabel) powlabel.textContent=''; powfill.style.width='0%'; powfill.style.background=''; nockArrow.visible=false; drawT=0; drawNockIn=1; nock.position.set(0.008,0.060,Z_TIP);
   // megszakított reload (halál/szünet) helyreállítása: nyíl nyugalmi pózba + jelzők nullára
   raspFired=swingFired=tapFired=seatFired=false; seatArrow(Z_TIP); BOWHANDS.reset(); nockArrow.scale.setScalar(1); if(nockArrow._glow) nockArrow._glow.material.opacity=0; }
@@ -137,7 +137,7 @@ document.querySelectorAll('.gfxbtn').forEach(b=> b.addEventListener('click', e=>
 document.getElementById('restartBtn').addEventListener('click',beginPlay);
 
 // --- fejlesztői/teszt-hook: csak #dev hash-sel aktív (Playwright-verifikációhoz; játékos-úton inert) ---
-if(location.hash.indexOf('dev')>=0) window.__MR={ RCULL, SHARED, WOLFKIT, WOLFANIM, WOLF, BOWHANDS, TROLL_LODS, trollLodBuild, LIFE, mobGround, monsters, RUN, RUNM, applyUpgrades, addScore, startWave, freezeEncase, freezeFull, killMonster, openShop, applyStatus, renderer, player, damagePlayer, camera, scene, THREE, CAVES,
+if(location.hash.indexOf('dev')>=0) window.__MR={ BENCH, ERRS, RCULL, SHARED, WOLFKIT, WOLFANIM, WOLF, BOWHANDS, TROLL_LODS, trollLodBuild, LIFE, mobGround, monsters, RUN, RUNM, applyUpgrades, addScore, startWave, freezeEncase, freezeFull, killMonster, openShop, applyStatus, renderer, player, damagePlayer, camera, scene, THREE, CAVES,
   BOW_DEFS, BOW_SKINS, VFX, buyBow, dressBow, buyUpgrade, castElementSpell, resolveSpell, spellEvents, updateSpells, spellTarget, hitWithSpell, sightBlocked, tacticalHeading,
   bossTick, beginBossAttack, chooseBossAttack, bossHazards, updateBossHazards, clearBossHazards, playerMotion, samplePlayerVelocity, resetGame, closeShop,
   get equippedBow(){return equippedBow}, get ownedBows(){return [...ownedBows]}, get spellCd(){return spellCd}, get coop(){return coop}, get running(){return running},

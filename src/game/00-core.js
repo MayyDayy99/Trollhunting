@@ -1,7 +1,7 @@
 
 /* ===================== Alap ===================== */
 /* KIAD: GROUND_Y, ARENA_R, SPAWN_R, clamp, lerp, rand, ERRS, ignore, errCount, logErr, stGet, stSet, worldSeed, remap, MOBILE_INPUT, LANG_KEY, I18N, tr
-   ÍRHATÓ: lang, booted */
+   ÍRHATÓ: lang, booted, benchOn */
 const GROUND_Y = 0;
 const ARENA_R = 56;       // bejárható holdkör-tisztás (GRANDIÓZUS: ~2.7x terület)
 const SPAWN_R = 58;       // a trollok a ködös fasor mögül jönnek (radar-hatókör is ebből)
@@ -18,7 +18,8 @@ addEventListener('error',e=>{ if(e.error && !/^\w+-extension:/.test(e.filename||
 addEventListener('unhandledrejection',e=>logErr('váratlan',e.reason));
 // a böngésző tárolója letiltva vagy tele is lehet (privát ablak): olyankor minden ugyanúgy megy, csak a játék nem emlékszik
 function stGet(k){ try{ return localStorage.getItem(k); }catch(_e){ return null; } }
-function stSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(_e){ return false; } }
+let benchOn=false;   // teljesítménymérés fut (28-perf-test.js): közben semmi nem mentődik, és a kontroller sem irányít
+function stSet(k,v){ if(benchOn) return false; try{ localStorage.setItem(k,v); return true; }catch(_e){ return false; } }
 // CO-OP: minden játékosnál UGYANAZ a pálya épül fel. A fák és sziklák helye véletlen, ezért meghívós játékban a világ-építés alatt kötött magú
 // véletlen fut (szakaszonként új maggal, mert a díszek száma telefonon más); a worldSeed(0) adja vissza az igazit. Egyjátékosban nem csinál semmit.
 const COOP_MAP=/[?&]room=[^&]/.test(location.search), realRandom=Math.random;

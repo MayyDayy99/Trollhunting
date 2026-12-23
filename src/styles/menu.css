@@ -65,3 +65,21 @@
 @media (max-width:560px){ .setrow{grid-template-columns:110px 1fr 40px;} .statgrid{grid-template-columns:repeat(2,1fr);} }
 @media (prefers-reduced-motion:reduce){ #startBtn::after,#restartBtn::after{animation:none;} #lowhp.on{animation:none;opacity:.5;} }
 .padsel,.screen :focus-visible{outline:3px solid var(--gold)!important;outline-offset:3px;}   /* kontrollerrel, illetve billentyűzettel kijelölt elem */
+/* ===== TELJESÍTMÉNYMÉRÉS (28-perf-test.js): gomb a Beállításokban, csík futás közben, utána az eredmény lapja ===== */
+body.coop #benchBtn{display:none;} body.bench #elhud{visibility:hidden;}
+#benchbar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:9px 10px 9px 16px;border-radius:12px;
+  background:rgba(6,11,22,.88);border:1px solid rgba(127,226,255,.38);box-shadow:0 8px 30px rgba(0,0,0,.45);font:600 13px/1.25 var(--f-body);color:var(--ink);} #benchbar.hide{display:none;}
+#benchbar>i{flex:0 0 clamp(70px,14vw,150px);height:6px;border-radius:4px;background:rgba(120,150,200,.24);overflow:hidden;} #benchbar>i>i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#5fe0ff,#ffd27a);}
+#benchbar button{font:800 12px/1 var(--f-body);letter-spacing:.06em;color:var(--ink);background:#1b2942;border:1px solid var(--line);border-radius:9px;padding:9px 13px;cursor:pointer;}
+.touch #benchbar button{padding:13px 16px;}
+.benchcard{max-width:720px;padding:28px 30px 26px;box-sizing:border-box;}
+.card #benchHead{font-size:clamp(26px,5vw,44px);line-height:1.08;margin:8px 0 6px;} .card #benchHead:is(.jerk,.gpu,.gpuMin,.cpu){background:linear-gradient(90deg,#ff9a5a,#ffd27a);-webkit-background-clip:text;background-clip:text;}
+.card #benchText{font-size:15px;line-height:1.5;margin:0 auto 14px;max-width:56ch;text-wrap:balance;} #benchApply.hide{display:none;}
+.benchgrid{margin:4px 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(22,34,58,.45);}
+.benchgrid .br{display:grid;grid-template-columns:minmax(118px,1.7fr) .7fr repeat(5,1fr);align-items:center;gap:0 8px;padding:9px 12px;font:600 13px/1.2 var(--f-body);color:var(--ink);font-variant-numeric:tabular-nums;} .benchgrid .br+.br{border-top:1px solid var(--line);}
+.benchgrid .br b{text-align:left;font-weight:700;color:var(--ink-soft);} .benchgrid .br span{text-align:right;} .benchgrid .br:not(.bh) span{white-space:nowrap;} .benchgrid .br span:nth-of-type(1){font:700 16px/1 var(--f-disp);color:var(--cyan);}
+.benchgrid .br.bh{padding:8px 12px;} .benchgrid .br.bh span{font:600 10px/1.2 var(--f-body);color:var(--ink-faint);letter-spacing:.02em;} .benchgrid .br.hard{background:rgba(255,210,122,.09);} .benchgrid .br.hard b{color:var(--gold);}
+.benchinfo{font:600 12px/1.45 var(--f-body);color:var(--ink-faint);margin:0 0 14px;overflow-wrap:anywhere;} .benchcard .setchips{margin:0 0 16px;}
+@media (max-width:640px){ .benchcard{padding:22px 16px 20px;} .benchgrid .br{grid-template-columns:.7fr repeat(5,1fr);gap:7px 5px;padding:9px 10px;font-size:11.5px;} .benchgrid .br b{grid-column:1/-1;} .benchgrid .br b:empty{display:none;} .benchgrid .br.bh span{font-size:9px;hyphens:auto;} .benchgrid .br span:nth-of-type(1){text-align:left;} }
+@media (max-height:520px){ .benchcard{max-width:min(860px,calc(100vw - 24px));padding:14px 18px;} .card #benchHead{font-size:24px;margin:4px 0;} .card #benchText{font-size:13px;margin-bottom:8px;} .benchgrid{margin:0 0 8px;} .benchgrid .br{padding:6px 12px;} .benchinfo{margin:0 0 8px;font-size:11px;}
+  .benchcard .setchips{display:inline-flex;margin:0 10px 0 0;vertical-align:middle;} .card #benchClose{font-size:15px;padding:12px 20px;vertical-align:middle;} }
