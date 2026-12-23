@@ -310,7 +310,7 @@ function castCataclysm(el, px, pz, fx, fz, arrowDmg){
     dmg:1.2*waveBaseHp(wave)*RUNM.elemPowerMul, arrowDmg, hit:new Set(), tick:0, k:0, t:0};
   callout(tr('tac.cataCast.'+el)+(wide?' ×2':''),true);
   slowT=Math.max(slowT,0.5); shake=Math.max(shake,0.6);
-  const col=EL[el].fx; EFX.flash(px+fx*6,GROUND_Y+2,pz+fz*6,col,0.6,9,0.4,0.35);   // a villanás előtted, nem a szemedbe if(EFX.light) EFX.light(px,GROUND_Y+3,pz,col,9,0.6);
+  const col=EL[el].fx; EFX.flash(px+fx*6,GROUND_Y+2,pz+fz*6,col,0.6,9,0.4,0.35); if(EFX.light) EFX.light(px,GROUND_Y+3,pz,col,9,0.6);   // a villanás előtted, nem a szemedbe
   if(AUD.spell) AUD.spell(el,3);
 }
 function cataHit(R, m){

@@ -83,7 +83,7 @@ function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közeleb
   out.sort((a,b)=>a[0]-b[0]); return {list:out.slice(0,max).map(e=>e[1]), fx, fz};
 }
 function gravHit(m, dmg, head, src){
-  dmg*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m);
+  dmg*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m)*WITS.block(m,{melee:true,head:!!head,el:currentElement,dmg:dmg/(m.maxHp||1),x:player.pos.x,z:player.pos.z});   // jégpajzs / fej elé kapott kar
   m.hp-=dmg; m.hurtFlash=0.22;
   if(currentElement!=='base' && m.el!==currentElement) applyStatus(m, currentElement, 0);   // a kiválasztott elem negyed erővel ráragad (zónába / reakcióhoz)
   if(m.hp<=0 && m.alive){ killMonster(m, !!head, src||'grav'); return true; }

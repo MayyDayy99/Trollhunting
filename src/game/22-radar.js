@@ -46,6 +46,8 @@ function drawRadar(t){
     else if(kind==='log'){ rctx.globalAlpha=0.9; rctx.lineWidth=2.2; rctx.beginPath(); rctx.moveTo(X-3.6,Y); rctx.lineTo(X+3.6,Y); rctx.stroke(); }
     else { rctx.globalAlpha=0.9; rctx.beginPath(); rctx.arc(X,Y,2.1,0,6.283); rctx.fill(); }
     rctx.globalAlpha=1; });
+  WOLF.icon((x,z,down)=>{ const dx=x-player.pos.x, dz=z-player.pos.z, sx=dx*cyaw-dz*syaw, sy=dx*syaw+dz*cyaw, wd=Math.hypot(sx,sy)||1e-4, rr=Math.min(R_RIM-4,wd/R_WORLDMAX*R_RIM), X=cx+sx/wd*rr, Y=cy+sy/wd*rr;   // a farkas: kis mancs
+    rctx.fillStyle=down?(Math.sin(t*8)>0?'#ff8a7a':'#7a3a34'):'#8ff0b4'; rctx.beginPath(); rctx.arc(X,Y+0.9,2.3,0,6.283); rctx.fill(); for(const [a,b] of [[-2.7,-1.5],[-0.9,-2.9],[0.9,-2.9],[2.7,-1.5]]){ rctx.beginPath(); rctx.arc(X+a,Y+b,0.95,0,6.283); rctx.fill(); } });
   // szörny-pontok
   for(const mo of monsters){ if(!mo.alive && !(mo.dying>0)) continue;
     const dx=mo.g.position.x-player.pos.x, dz=mo.g.position.z-player.pos.z;

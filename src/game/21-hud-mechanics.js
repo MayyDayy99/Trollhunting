@@ -369,6 +369,7 @@ function pollGamepad(dt){
     if(E(5)||E(2)||E(6)) meleeSwing();
     if(E(1)) tryDash();
     if(E(3)) fireVihar();
+    if(E(12)) WOLF.act(); if(E(13)) WOLF.call();   // a farkas: fel = küldés / simogatás, le = vissza
     if(E(4)||E(14)||E(15)){ const n=EL_ORDER.length, i=EL_ORDER.indexOf(currentElement), d=E(14)?-1:1; setElement(EL_ORDER[((i+d)%n+n)%n]); }
     if(E(9)) pauseGame();
   }
@@ -452,6 +453,7 @@ function applyI18n(){
   if(pages[2]) pages[2].innerHTML=tr('menu.tactics')+'<div class="mtip">'+tr('ui.tipPerfect')+'</div>';
   if(pages[3]) pages[3].innerHTML=tr('lvl.page');
   if(pages[4]) pages[4].innerHTML=tr('wit.page');
+  if(pages[5]) WOLF.page();
   { const g2=pages[0]&&pages[0].querySelector('.mgrid2'); if(g2) g2.insertAdjacentHTML('beforeend',tr('ui.extraKeys')); }
   document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent=tr(e.dataset.i18n); });
   dashLabel(); setText('#mobileDash', tr('ui.mobDash')); setText('#mobileMove .runhint', tr('ui.runHint')); setText('#bossbar .bn', tr('ui.boss'));
@@ -602,6 +604,7 @@ function initMobileControls(){
   bindMobileHold(document.getElementById('mobileSprint'),()=>{ mobileSprint=true; },()=>{ mobileSprint=false; });
   bindMobileHold(document.getElementById('mobileDash'),()=>tryDash());
   bindMobileHold(document.getElementById('mobileUlt'),()=>{ if(running) fireVihar(); });
+  bindMobileHold(document.getElementById('mobilePet'),()=>{ if(running) WOLF.act(); });
   bindMobileHold(document.getElementById('mobilePause'),()=>{ if(running) pauseGame(); });
   const fullBtn=document.getElementById('mobileFullscreen'), rotateBtn=document.getElementById('mobileRotate');
   if(fullBtn){ const el=document.documentElement; if(!(el.requestFullscreen||el.webkitRequestFullscreen)) fullBtn.style.display='none';   // iPhone: nincs ilyen, ne legyen halott gomb

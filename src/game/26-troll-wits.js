@@ -43,7 +43,7 @@ const WITS=(function(){
     z.g+=((q.guard>0.5&&on?1:0)-z.g)*k; z.p+=((q.panicT>0&&on?1:0)-z.p)*k; z.r+=((q.mode==='roar'&&q.act==='roar'&&on?1:0)-z.r)*(1-Math.exp(-dt*9)); z.s+=((q.shell&&on?1:0)-z.s)*k;
     if(z.tT>0) z.tT-=dt; z.t+=((z.tT>0&&on?1:0)-z.t)*k; if(z.lT>0) z.lT-=dt; z.l+=((z.lT>0?z.lS:0)-z.l)*(1-Math.exp(-dt*16));
     if(q.rage && on && m.gen){ const f=m._rf||(m._rf=[{},{}]), c=Math.cos(m.g.rotation.y), s=Math.sin(m.g.rotation.y), S=m.scale;   // lángoló vállak, szikraeső a nyomában
-      for(let i=0;i<2;i++){ const a=(i?-0.42:0.42)*S, b=-0.10*S; VFX.hold(f[i],p.x+a*c+b*s,p.y+1.78*S,p.z-a*s+b*c,0.26*S,0.95*S,VFX.PAL.fire,0.85); }
+      for(let i=0;i<2;i++){ const a=(i?-0.42:0.42)*S, b=-0.10*S; VFX.hold(f[i],p.x+a*c+b*s,p.y+1.78*S,p.z-a*s+b*c,0.34*S,1.25*S,VFX.PAL.fire,0.9); }
       const n=fxSteps(m,'_rx',dt,30); for(let i=0;i<n;i++) if(Math.random()<0.55) RP.spawn(p.x+rand(-0.4,0.4)*S,p.y+rand(0.3,1.9)*S,p.z+rand(-0.4,0.4)*S,rand(-0.3,0.3),rand(0.8,2.2),rand(-0.3,0.3),pick(RAGE),rand(0.10,0.2),0.02,rand(0.4,0.8),-1.2,1.1); } }
 
   /* ---- JÉGPAJZS: a jégtroll bal karján, a teste előtt; a fej fölötte szabadon marad. Az ép pajzs mélykék, a megrepedt fehéredik és kisebb ---- */
@@ -103,12 +103,12 @@ const WITS=(function(){
     W.left=toSpawn+CARN.packQ.length+SPLITQ.length; covers(dt); traps(); hot(); W.foes=player.alive?(FOES.length?[FOE,...FOES]:ME):NONE;
     B.step(dt,W,minds); for(const e of B.events) show(e.k,e.m&&e.m.m,e); B.events.length=0;
     for(const m of monsters) if(m.mind) dress(m,dt); tickPuffs(dt); }
-  const ME=[FOE], NONE=[], FOES=[];   // FOES: akik magukra vonják a trollokat (a társ, 18-pet.js)
+  const ME=[FOE], NONE=[], FOES=[];   // FOES: akik magukra vonják a trollokat (a farkas, 26-wolf.js)
 
   const died=(m,trap)=>{ const q=m.mind; if(q && !coop) B.died(q,trap||null); };
   // egy nyíl vagy ütés mennyire jut át a pajzson / a fej elé kapott karon; (x,z): ahonnan jön
   function block(m,o){ const q=m.mind; if(!q || coop || m.frozenSolid>0) return 1; const k=B.block(q,o); for(const e of B.events) show(e.k,e.m&&e.m.m,e); B.events.length=0; return k; }
   function reset(){ B.reset(); PUFF.length=0; for(const k in told) delete told[k]; toldT=0; SH.body.count=SH.rim.count=0; FOES.length=0; }
   const out={x:0,z:0,hit:false};
-  return { B, W, FOES, PUFF, update, draw, dress, show, puff, died, block, reset, pose, wave:n=>B.wave(n), struck(m,hit){ if(m.mind && !coop) B.struck(m.mind,hit); }, around(m,x,z){ if(m.mind) return B.around(m.mind,x,z); out.x=x; out.z=z; return out; } };
+  return { B, W, FOES, PUFF, minds, update, draw, dress, show, puff, died, block, reset, pose, wave:n=>B.wave(n), struck(m,hit){ if(m.mind && !coop) B.struck(m.mind,hit); }, around(m,x,z){ if(m.mind) return B.around(m.mind,x,z); out.x=x; out.z=z; return out; } };
 })();

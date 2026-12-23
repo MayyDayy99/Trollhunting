@@ -61,6 +61,7 @@ function update(dt,t){
     else slashArc.visible=false;
   }
   else if(slashArc.visible) slashArc.visible=false;
+  if(BOWHANDS.PAT.k>0.01){ const k=BOWHANDS.PAT.k; meleeY-=0.60*k; meleeX+=0.12*k; meleeRotZ-=0.5*k; }   // simogatás közben az íj leereszkedik
   // ÚJRATÖLTÉS present-póz delták (alapból 0; a reload-ág tölti) — a lenti bow-írásokhoz ADDITÍVAN adódnak
   let presentY=0, presentZ=0, presentRotX=0, presentRotZ=0;
   if(drawing && running){ charge=Math.min(RUNM.drawCap, charge+dt*1.5*RUNM.drawMul*(overT>0?1.9:1)*(CARN.frenzy>0?1.5:1));
@@ -214,7 +215,7 @@ function update(dt,t){
         const _heal=Math.min(dmg*0.20, (hit.maxHp||hit.hp)-hit.hp); if(_heal>0) hit.hp=Math.min(hit.maxHp||hit.hp, hit.hp+_heal);
         hit.hurtFlash=0; absorbTell(hit, a.el); }
       else { const wasStatus=hit.statusEl; const _rz=(hit.resist&&hit.resist[a.el])?hit.resist[a.el]:1; let _dmg=dmg*(hit.frozenSolid>0?1.5:1)*_rz*(hit.elite?RUNM.eliteMul:1)*bossDamageMultiplier(hit);
-        _blk=WITS.block(hit,{head,el:a.el,dmg:_dmg/(hit.maxHp||1),x:hit.g.position.x-a.vel.x,z:hit.g.position.z-a.vel.z}); _dmg*=_blk; hit.hp-=_dmg;   // jégpajzs / fej elé kapott kar hit.hurtFlash=(_rz>1.3?0.3:0.15);   // törékeny ×1.5 + per-troll resist
+        _blk=WITS.block(hit,{head,el:a.el,dmg:_dmg/(hit.maxHp||1),x:hit.g.position.x-a.vel.x,z:hit.g.position.z-a.vel.z}); _dmg*=_blk; hit.hp-=_dmg; hit.hurtFlash=(_rz>1.3?0.3:0.15);   // jégpajzs / fej elé kapott kar; törékeny ×1.5 + per-troll resist
         if(_rz<0.6){ const _q=a.g.position; for(let i=0;i<4;i++) RP.spawn(_q.x,_q.y,_q.z,rand(-1,1),rand(0,1.5),rand(-1,1),0x8a8f99,0.3,0.02,0.3,1,1); }   // ELLENÁLL: szürke sercegés (rossz elem)
         const _skip=_blk<0.4||elementMechanic(a.g.position, a.el, hit, dmg, head, wasStatus, a.charge, a.resonant); if(!_skip) applyStatus(hit, a.el, a.charge); if(head) gainUlt(2); }   // ELEM-REACT: reakció/alap + rezonancia; fejlövés tölti a VIHAR-t
       const hp=a.g.position;
@@ -249,6 +250,7 @@ function update(dt,t){
 
   /* --- szörnyek --- */
   if(running){ updateSpells(dt); updateBossHazards(dt); samplePlayerVelocity(dt); updateTactics(dt,t); }   // ELEM-TAKTIKA: jégfal, kataklizma, páncél, jelek, HUD
+  WOLF.update(dt);     // TÁRS: a farkas döntése és tettei, a trollok esze előtt (26-wolf.js)
   WITS.update(dt);     // TROLL-ÉSZ: ki kire megy, mikor üt, hová bújik (26-troll-wits.js)
   LTAC.update(dt,t);   // PÁLYA-TAKTIKA: spóragömb, rönkcsapda, szurok, rúnakő, ugrógomba, drótkötél, kőhajítás
   if(running) applyWispAuras();   // LIDÉRC-aura frissítése a monster-loop ELŐTT (hogy a trollAI friss buffot lásson)
@@ -363,6 +365,7 @@ function update(dt,t){
   if(running) updateGravHand(dt);   // GRAVITÁCIÓS KÉZ: lebegtetés / döngölés / ellökés a mozgás UTÁN (az AI ne írja felül a magasságot)
   for(const m of monsters) if(m.gen && m.gen.chain) tickFlail(m,dt);   // láncos buzogány: a golyó ingája a kész póz után
   WITS.draw(dt);   // jégpajzsok a kész pózhoz
+  WOLF.draw(dt);   // a farkas teste, a kijelzője és a szívecskék
 
   /* --- hullám-vezérlés --- */
   if(running && !coopShouldSuppressLocalSpawner()){
@@ -406,10 +409,12 @@ sGeo.attributes.position.needsUpdate=true;
   /* --- kamera --- */
   applyCamera(); camera.rotation.z=camRoll;
   if(running) GHOST.update(dt);   // szellemnyíl-koszorú: a kamera végleges állásához igazítva
+  BOWHANDS.place(dt);   // simogató kéz a farkas fején
   nockLoopFx(t);   // nyílhegy elem-loop: a kamera végleges állása után (különben gyors fordulásnál leszakad a hegyről)
   if(running){ camera.rotation.x+=(bowKick>0?bowKick*bowKick*0.013:0)+(spellKick>0?Math.sin(spellKick*Math.PI)*0.02:0); }   // elengedés / varázslat: apró, gyorsan lecsengő visszarúgás (a nyíl ekkor már úton van)
   const menuCam=!running && !startScreen.classList.contains('hide');   // TURBÓ: a főmenü mögött lassan keringő kamera mutatja a tisztást
   if(menuCam){ const a=t*0.045+0.6; camera.position.set(Math.cos(a)*27, 6.5+Math.sin(t*0.13)*1.2, Math.sin(a)*27); camera.lookAt(0,3.2,0); }
+  WOLF.portrait(dt,menuCam);   // a Társ lapon a kamera a farkashoz megy
   if(bow.visible===menuCam) bow.visible=!menuCam;
   if(shake>0.002){ const sk=SET.shake?shake:0, tt=idleT;
     // sima, zaj-szerű kamerarázás (5–10 Hz-es szinusz-keverék: nem képkockánként ugráló remegés) + enyhe oldalbillenés; a célzás irányát NEM téríti el

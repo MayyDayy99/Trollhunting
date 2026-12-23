@@ -6,7 +6,7 @@ I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'
   setHint:'A beállítások a böngészőben megmaradnak. A kontroller csatlakoztatva automatikusan működik.',
   statKills:'leterített troll', statHead:'fejlövés', statAcc:'pontosság', statCombo:'legjobb sorozat', statTime:'túlélt idő', statReact:'elemi reakció',
   newRec:'ÚJ REKORD!', bestLine:'Rekord: <b>{score}</b> pont · <b>{wave}</b>. hullám', mobDash:'KITÉR', vihar2:'VIHAR-TÚLTÖLTÉS!',
-  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> kitérés (rövid sérthetetlenség)</div><div class="mrow desktopctl"><span class="kbd">Jobb gomb</span>/<span class="kbd">F</span> közelharc</div><div class="mrow desktopctl"><span class="kbd">Görgő</span> elem-váltás</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar-jelmagyarázat</div>',
+  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> kitérés (rövid sérthetetlenség)</div><div class="mrow desktopctl"><span class="kbd">Jobb gomb</span>/<span class="kbd">F</span> közelharc</div><div class="mrow desktopctl"><span class="kbd">E</span> a farkasod: küldés, simogatás</div><div class="mrow mobilectl"><span class="kbd">Mancs</span> a farkasod: küldés, simogatás</div><div class="mrow desktopctl"><span class="kbd">Görgő</span> elem-váltás</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar-jelmagyarázat</div>',
   tipPerfect:'<b>Tökéletes lövés:</b> engedd el abban a pillanatban, amikor a célkereszt-gyűrű <b>aranyra</b> vált — +30% sebzés. <b>Sorozat:</b> a gyors egymás utáni ölések pont-szorzót építenek.' };
 I18N.en.ui={ runHint:'RUN', tabSet:'Settings', dash:'DASH', dashKey:'DASH · Q', combo:'streak', best:'best {n}', boss:'TROLL KING',
   bossWave:'WAVE {n} — ☠ THE TROLL KING!', bossDown:'☠ THE KING HAS FALLEN! +{n}', slam:'GROUND SLAM — JUMP!', perfect:'PERFECT!', flawless:'FLAWLESS WAVE +{n}',
@@ -15,7 +15,7 @@ I18N.en.ui={ runHint:'RUN', tabSet:'Settings', dash:'DASH', dashKey:'DASH · Q',
   setHint:'Settings are saved in your browser. A connected gamepad works automatically.',
   statKills:'trolls slain', statHead:'headshots', statAcc:'accuracy', statCombo:'best streak', statTime:'time survived', statReact:'reactions',
   newRec:'NEW RECORD!', bestLine:'Best: <b>{score}</b> pts · wave <b>{wave}</b>', mobDash:'DASH', vihar2:'STORM OVERCHARGE!',
-  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> dash (brief invulnerability)</div><div class="mrow desktopctl"><span class="kbd">Right click</span>/<span class="kbd">F</span> melee</div><div class="mrow desktopctl"><span class="kbd">Wheel</span> switch element</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar legend</div>',
+  extraKeys:'<div class="mrow desktopctl"><span class="kbd">Q</span> dash (brief invulnerability)</div><div class="mrow desktopctl"><span class="kbd">Right click</span>/<span class="kbd">F</span> melee</div><div class="mrow desktopctl"><span class="kbd">E</span> your wolf: attack, stroke</div><div class="mrow mobilectl"><span class="kbd">Paw</span> your wolf: attack, stroke</div><div class="mrow desktopctl"><span class="kbd">Wheel</span> switch element</div><div class="mrow desktopctl"><span class="kbd">Tab</span> radar legend</div>',
   tipPerfect:'<b>Perfect shot:</b> release the instant the crosshair ring turns <b>gold</b> — +30% damage. <b>Streak:</b> quick consecutive kills build a score multiplier.' };
 I18N.hu.combat={
   bow:'ÍJAK', equipped:'KÉZBEN', equip:'FELSZEREL', owned:'MEGVÉVE', rank:'MESTERSZINT {n}',

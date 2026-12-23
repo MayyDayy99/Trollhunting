@@ -89,7 +89,7 @@ function elementalImpact(pos, elKey, head){
     for(let i=0;i<4;i++) RP.spawn(x,y,z,rand(-1.5,1.5),rand(0,2),rand(-1.5,1.5),0xcfe0ff,rand(0.12,0.2),0.02,rand(0.25,0.45),5,1.5);
     return; }
   if(elKey==='fire'){
-    FIREBURST.spawn(x,y+0.25*big,z,3.4*big); VFX.flare(x,y,z,0xffa040,1.5*big,0.12);   // Blenderben renderelt robbanás-flipbook (15-fire-burst.js) EFX.light(x,y,z,0xff7a3d,3.0*big,0.24);
+    FIREBURST.spawn(x,y+0.25*big,z,3.4*big); VFX.flare(x,y,z,0xffa040,1.5*big,0.12); EFX.light(x,y,z,0xff7a3d,3.0*big,0.24);   // Blenderben renderelt robbanás-flipbook (15-fire-burst.js)
     VFX.spray(x,y,z,head?20:13,[0xffd27a,0xff8a3a,0xff5a2a],6.5*big,{up:-0.1,lift:1.2,life:0.55,grav:8,w:0.020,len:0.05});
     for(let i=0;i<6;i++) RP.spawn(x+rand(-0.3,0.3),y+rand(-0.2,0.3),z+rand(-0.3,0.3),rand(-0.8,0.8),rand(0.8,2.2),rand(-0.8,0.8),pick([0xff8a3a,0xffc24d]),rand(0.16,0.3),0.03,rand(0.5,0.9),-1.5,1.2);
     for(let i=0;i<3;i++) SMK.spawn(x+rand(-0.2,0.2),y+rand(0,0.3),z+rand(-0.2,0.2),rand(-0.5,0.5),rand(0.7,1.4),rand(-0.5,0.5),0x241710,0.5,1.7,rand(0.7,1.1),-1,1,0.4);
@@ -245,7 +245,7 @@ function elementalDeath(m){
     for(let i=0;i<3;i++) SMK.spawn(bx+rand(-0.4,0.4),by-0.4,bz+rand(-0.4,0.4),rand(-0.5,0.5),rand(0.1,0.5),rand(-0.5,0.5),0xcfe8f6,0.6,2.0,rand(0.8,1.2),-0.2,1,0.3);
     VFX.decal(bx,gy,bz,2.3*s,0,0xbfe2f4,0.55,10);
   } else if(k==='poison'){                                    // ELOLVAD: méreg-fröccs + tócsa + buborék + MARADÓ gázfelhő
-    poisonPool(bx,p.y,bz,ZONE_CFG.gas.rMax,1.15); VFX.flare(bx,by,bz,0xd8ff9a,1.2*s,0.12);   // a tócsa akkora, mint az ottmaradó gázfelhő EFX.light(bx,by,bz,0x9fdc4a,3.5,0.45); EFX.ring(bx,gy+0.06,bz,0x9fdc4a,0.5,3.6*s,0.65,0.7); spawnGasCloud(bx, p.y, bz);
+    poisonPool(bx,p.y,bz,ZONE_CFG.gas.rMax,1.15); VFX.flare(bx,by,bz,0xd8ff9a,1.2*s,0.12); EFX.light(bx,by,bz,0x9fdc4a,3.5,0.45); EFX.ring(bx,gy+0.06,bz,0x9fdc4a,0.5,3.6*s,0.65,0.7); spawnGasCloud(bx, p.y, bz);   // a tócsa akkora, mint az ottmaradó gázfelhő
     VFX.spray(bx,by,bz,18,[0xc8f26a,0x9fdc4a,0x6fae2a],7*s,{up:0,lift:1.5,life:0.7,grav:14,w:0.032,len:0.07});
     for(let i=0;i<18;i++){ const a=rand(0,6.28),v=rand(1.5,5); RP.spawn(bx,by,bz,Math.cos(a)*v,rand(-1,3),Math.sin(a)*v,pick([0x7e9a2e,0x9fdc4a,0xc8e26a]),rand(0.5,0.9),0.05,rand(0.5,0.9),6,1); }
     for(let i=0;i<8;i++) RP.spawn(bx+rand(-0.4,0.4),gy+0.05,bz+rand(-0.4,0.4),rand(-0.2,0.2),rand(0.5,1.2),rand(-0.2,0.2),0xc8e26a,0.5,0.7,0.7,-1,1,0.9);

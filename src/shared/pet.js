@@ -17,7 +17,7 @@ export const PET = {
   xp: [0, 6, 16, 32, 55, 85, 125, 175, 235, 310],         // experience for level 1, 2, ...
   gain: { kill: 2, help: 1, wave: 2, love: 1 },
   coop: 5,                                                // in co-op every wolf fights at this level, whatever it looks like
-  trot: 4.4, run: 9.8, heel: 2.9, side: 0.74,             // m/s; metres and angle from where its owner looks: beside them, in sight
+  trot: 4.4, run: 9.8, heel: 3.4, side: 0.56,             // m/s; metres and angle from where its owner looks: in front on the left, in sight (the bow is on the right)
   see: 10.5, sent: 36, lost: 28,                          // goes for trolls this close to its owner; for the one it is sent at; comes back by magic
   leap: { min: 1.5, max: 4.7, wind: 0.17, t: 0.40, up: 0.72, cd: 2.1, mul: 1.5 },
   bite: { reach: 0.42, at: 0.12, t: 0.32 },
@@ -165,9 +165,8 @@ export class Pet {
 
   /* ---- beside its owner ---- */
   follow(dt, W) {
-    const o = W.owner, l = Math.hypot(this.hx, this.hz) || 1, fx = this.hx / l, fz = this.hz / l, px = this.x - o.x, pz = this.z - o.z, d = Math.hypot(px, pz), cross = px * -fz + pz * fx;   // > 0: to the right
-    if (Math.abs(cross) > 1.1) this.side = Math.sign(cross);
-    const moving = this.ov > 0.8, a = PET.side * this.side, R = PET.heel + Math.min(1.6, this.ov * 0.16), c = Math.cos(a), s = Math.sin(a);
+    const o = W.owner, l = Math.hypot(this.hx, this.hz) || 1, fx = this.hx / l, fz = this.hz / l, px = this.x - o.x, pz = this.z - o.z, d = Math.hypot(px, pz);
+    const moving = this.ov > 0.8, a = -PET.side, R = PET.heel + Math.min(1.6, this.ov * 0.16), c = Math.cos(a), s = Math.sin(a);
     let gx = o.x + (fx * c - fz * s) * R, gz = o.z + (fz * c + fx * s) * R;
     if (W.free && !W.free(gx, gz, PET.r)) { gx = o.x + (fx * c + fz * s) * R; gz = o.z + (fz * c - fx * s) * R; if (!W.free(gx, gz, PET.r)) { gx = o.x - fx * 1.8; gz = o.z - fz * 1.8; } }
     const off = Math.hypot(gx - this.x, gz - this.z);
@@ -245,7 +244,7 @@ export class Pet {
     const o = W.owner, d = far(this, o), L = PET.love;
     if (!o.alive || (!this.lying && W.trolls.some(m => !m.dead && far(m, o) < L.quiet - 1.5)) || d > L.r + 3) { this.lying ? this.set('down', PET.down) : this.set('follow'); return; }
     if (this.mode === 'come') {
-      const gx = o.x + o.fx * 1.12, gz = o.z + o.fz * 1.12, q = this.go(dt, W.free(gx, gz, 0.3) ? gx : this.x, W.free(gx, gz, 0.3) ? gz : this.z, PET.trot, 0.08);
+      const gx = o.x + o.fx * 1.02, gz = o.z + o.fz * 1.02, q = this.go(dt, W.free(gx, gz, 0.3) ? gx : this.x, W.free(gx, gz, 0.3) ? gz : this.z, PET.trot, 0.08);
       if (q < 0.35 || this.t > 2.2) { this.set('love', L.t); this.vx = this.vz = 0; }
       return;
     }

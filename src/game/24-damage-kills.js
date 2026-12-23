@@ -105,6 +105,7 @@ function emitShard(px,pz,ang,baseSc,baseHp,baseSp){
 }
 function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage.js pickExecution); nyílnál m._kx hordozza az irányt/erőt
   WITS.died(m, src==='trap'?LTAC.killer:null);   // a társai látják: megfutnak vagy megtanulják a csapdát (26-troll-wits.js)
+  WOLF.killed(m, src==='bite');   // a farkas tapasztalatot kap érte (26-wolf.js)
   m.alive=false; m.dying=0.001; LIFE.died(m.g.position.x,m.g.position.z);   // két hullám közt ide szállnak a hollók (18-level-life.js)
   if(m.gen){
     m._deathPose=motionRig(m).nodes.map(n=>n.rotation.clone());
@@ -122,7 +123,7 @@ function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage
   let dx=p.x-player.pos.x, dz=p.z-player.pos.z; const dl=Math.hypot(dx,dz)||1; dx/=dl; dz/=dl;
   m.deathDir={x:dx,z:dz}; m.deathSpin=rand(-1,1);
   // halál-stílus: típus → fejlövés → véletlen
-  const kx=(m._kx && (src==null||src==='bowl'||src==='trap'))?m._kx:null; if(kx && src==null) src=kx.src; m._kx=null;
+  const kx=(m._kx && (src==null||src==='bowl'||src==='trap'||src==='bite'))?m._kx:null; if(kx && src==null) src=kx.src; m._kx=null;
   const exec=pickExecution(m, headshot, src, kx);
   let style;
   const big=(m.maxHp>=60);

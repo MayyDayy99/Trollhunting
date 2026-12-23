@@ -1,12 +1,13 @@
 /* ===================== KEZEK AZ ÍJON (első személy) =====================
    Ugyanabból a csontozott kéz-modellből készül, mint a gravitációs kéz (left_hand.glb): a JOBB kéz a markolatot fogja (az íj csoportja tükrözött,
    ezért ott a bal kéz modellje jobb kézként látszik), a BAL kéz hozza fel a nyilat, három ujjal a húrba akaszkodik, és azzal együtt húz hátra.
-   A két tartás állandó, ezért betöltéskor egyszer kiszámoljuk a csontozott háló alakját, és sima hálóként rajzoljuk: nincs új shader,
+   Ugyanez a bal kéz simogatja a farkast is (place): lapos, laza tenyérrel végigsimít a feje búbján, hátra a tarkójáig.
+   A tartások állandók, ezért betöltéskor egyszer kiszámoljuk a csontozott háló alakját, és sima hálóként rajzoljuk: nincs új shader,
    és nincs képkockánkénti csontszámítás. Kéz-tér: ujjak -z, hüvelyk +y, tenyér +x felé, az alkar +z irányban fut hátra. */
 const BOWHANDS=(function(){
   const url=window.GAME_ASSETS && window.GAME_ASSETS.leftHand, FINGERS=['Index','Middle','Ring','Pinky'];
   const mat=std({color:0xffffff, vertexColors:true, roughness:0.72});
-  const grip=new THREE.Group(), pull=new THREE.Group(); grip.visible=false; pull.visible=false; bow.add(grip); camera.add(pull);
+  const grip=new THREE.Group(), pull=new THREE.Group(), pat=new THREE.Group(); grip.visible=false; pull.visible=false; pat.visible=false; bow.add(grip); camera.add(pull,pat);
   const _q=new THREE.Quaternion(), _p=new THREE.Quaternion(), _y=new THREE.Vector3(), _d=new THREE.Vector3(), HOOK=new THREE.Vector3(0.022,0.0235,-0.150);   // HOOK: a húr helye a behajlított ujjak között (kéz-térben)
   function aim(rig, b, x, y, z){ rig.updateMatrixWorld(true); b.parent.getWorldQuaternion(_p); _d.set(x,y,z).normalize().applyQuaternion(_p.invert());   // a csont hossztengelye (+y) a megadott kéz-térbeli irányba áll
     _y.set(0,1,0).applyQuaternion(b.quaternion); b.quaternion.premultiply(_q.setFromUnitVectors(_y,_d)); }
@@ -20,7 +21,10 @@ const BOWHANDS=(function(){
       aim(rig,B.Thumb1,0.34,0.46,-0.82); aim(rig,B.Thumb2,0.36,-0.12,-0.92); aim(rig,B.Thumb3,0.24,-0.34,-0.91);
       rig.updateMatrixWorld(true); const a=new THREE.Vector3(), b=new THREE.Vector3(); HOOK.set(0,0,0);
       for(const f of ['Index','Middle','Ring']){ B[f+'2'].getWorldPosition(a); B[f+'3'].getWorldPosition(b); HOOK.add(a.add(b).multiplyScalar(0.5)); } HOOK.multiplyScalar(1/3); HOOK.x+=0.001; HOOK.z+=0.0115;   // ujjbegy-vastagság: a húr az ujjak belső oldalán fekszik
-      B.Index2.getWorldPosition(a); B.Middle2.getWorldPosition(b); HOOK.y=(a.y+b.y)/2; } };   // a nyíl vége a mutató- és a középső ujj között
+      B.Index2.getWorldPosition(a); B.Middle2.getWorldPosition(b); HOOK.y=(a.y+b.y)/2; },   // a nyíl vége a mutató- és a középső ujj között
+    // simogatás: lapos tenyér, az ujjak enyhén szétnyílva a fej ívére hajlanak
+    pat(rig,B){ FINGERS.forEach((f,i)=>{ const s=[0.13,0.03,-0.07,-0.19][i]; aim(rig,B[f+'1'],0.12,s,-0.98); aim(rig,B[f+'2'],0.36,s*0.7,-0.92); aim(rig,B[f+'3'],0.55,s*0.5,-0.83); });
+      aim(rig,B.Thumb1,0.22,0.70,-0.68); aim(rig,B.Thumb2,0.30,0.42,-0.86); aim(rig,B.Thumb3,0.38,0.24,-0.89); } };
   function bake(rig, pose){   // csontozott háló -> sima geometria az adott tartásban
     const B={}, keep=[]; let skin=null; rig.traverse(o=>{ if(o.isBone){ B[o.name]=o; keep.push([o,o.quaternion.clone()]); } if(o.isSkinnedMesh && !/rune/i.test(o.name)) skin=o; });
     POSES[pose](rig,B); rig.updateMatrixWorld(true); skin.skeleton.update();
@@ -39,15 +43,24 @@ const BOWHANDS=(function(){
   function add(host, geo){ for(const g of [geo, sleeve()]){ const m=new THREE.Mesh(g,mat); m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true; host.add(m); } }
   const S=1/0.9; grip.scale.setScalar(S); grip.position.set(-0.036*S,-0.018,0.080*S);   // a tenyér a markolathoz simul
   const _t=new THREE.Vector3(), _x=new THREE.Vector3(), _z=new THREE.Vector3(), _m=new THREE.Matrix4(), ELBOW0=new THREE.Vector3(-0.12,-0.44,-0.14), ELBOW1=new THREE.Vector3(0.02,-0.36,0.24); let rel=1;
-  const ready=(!url || !THREE.GLTFLoader) ? Promise.resolve() : new Promise(res=>{ new THREE.GLTFLoader().load(url, gltf=>{ try{ add(grip,bake(gltf.scene,'grip')); add(pull,bake(gltf.scene,'hook')); grip.visible=true; }catch(e){ console.error('[íj-kezek]',e); } res(); }, undefined, ()=>res()); });
+  const ready=(!url || !THREE.GLTFLoader) ? Promise.resolve() : new Promise(res=>{ new THREE.GLTFLoader().load(url, gltf=>{ try{ add(grip,bake(gltf.scene,'grip')); add(pull,bake(gltf.scene,'hook')); add(pat,bake(gltf.scene,'pat')); pat.children[1].scale.set(0.86,0.86,1.9); pat.children[1].position.z=-0.153; grip.visible=true; }catch(e){ console.error('[íj-kezek]',e); } res(); }, undefined, ()=>res()); });
   /* a húzó kéz: a nyíl végével együtt jön fel, a húrral hátramegy; elengedéskor továbblendül hátra és kicsúszik a képből. Az íj végleges állása UTÁN hívandó. */
   function update(dt, holding, k, busy){
     if(holding){ rel=0; bow.updateMatrix(); if(drawNockIn<1) _t.set(0,0,0.775).applyEuler(nockArrow.rotation).add(nockArrow.position); else _t.copy(nock.position); _t.applyMatrix4(bow.matrix); }
     else rel=Math.min(1,rel+dt*5.5);
-    pull.visible=grip.visible && rel<1 && !busy; if(!pull.visible) return;
+    pull.visible=grip.visible && rel<1 && !busy && !PAT.at; if(!pull.visible) return;
     _z.copy(ELBOW0).lerp(ELBOW1,k).sub(_t).normalize(); _y.setFromMatrixColumn(bow.matrix,1); _x.crossVectors(_y,_z).normalize(); _y.crossVectors(_z,_x);   // az alkar a könyök felé néz, a hüvelyk a húr mentén felfelé
     pull.quaternion.setFromRotationMatrix(_m.makeBasis(_x,_y,_z));
     pull.position.copy(HOOK).applyQuaternion(pull.quaternion).negate().add(_t); pull.position.x+=rel*0.05; pull.position.y-=rel*rel*0.42; pull.position.z+=rel*0.20;
   }
-  return { ready, update, grip, pull, warm(){ pull.visible=true; }, reset(){ rel=1; pull.visible=false; } };
+  /* a simogató kéz: balról, a fej fölött keresztben fekszik fel (a pofa látszik), és a homloktól a tarkóig simít; visszafelé kissé megemelkedik.
+     PAT.at: a fej búbja a világban (null: nincs simogatás). A kamera végleges állása UTÁN hívandó. */
+  const PAT={at:null,k:0,t:0}, _P=new THREE.Vector3(), _F=new THREE.Vector3(), PALM=new THREE.Vector3(0.030,0,-0.070), ELBOW=new THREE.Vector3(-0.52,-0.42,-0.50), ease=x=>{ x=clamp(x,0,1); return x*x*(3-2*x); };
+  function place(dt){ const on=!!PAT.at; PAT.k+=((on?1:0)-PAT.k)*(1-Math.exp(-dt*(on?6:9))); pat.visible=grip.visible && PAT.k>0.02; if(!pat.visible){ if(!on) PAT.k=PAT.t=0; return; }
+    PAT.t+=dt; if(on) _P.copy(PAT.at); camera.updateMatrixWorld(true); const c=(PAT.t*0.80)%1, down=c<0.64, u=down?ease(c/0.64):1-ease((c-0.64)/0.36), s=-0.045+0.145*u, up=(down?0:0.045*Math.sin(Math.PI*(c-0.64)/0.36))-1.6*s*s+(1-PAT.k)*0.22;
+    _F.set(_P.x-camera.position.x,0,_P.z-camera.position.z).normalize(); _t.set(_P.x+_F.x*s,_P.y+up,_P.z+_F.z*s); camera.worldToLocal(_t);   // a tenyér közepe kamera-térben
+    _y.set(0,1,0).transformDirection(camera.matrixWorldInverse); _z.copy(ELBOW).sub(_t).normalize(); _z.addScaledVector(_y,clamp(_z.dot(_y),-0.12,0.16)-_z.dot(_y)).normalize();   // az alkar közel vízszintes, és balra lent fut ki a képből
+    _x.copy(_y).negate().addScaledVector(_z,_y.dot(_z)).normalize(); _d.crossVectors(_z,_x);   // a tenyér (+x) lefelé néz
+    pat.quaternion.setFromRotationMatrix(_m.makeBasis(_x,_d,_z)); pat.position.copy(PALM).applyQuaternion(pat.quaternion).negate().add(_t); pat.position.x-=(1-PAT.k)*0.30; }
+  return { ready, update, place, grip, pull, pat, PAT, warm(){ pull.visible=pat.visible=true; }, reset(){ rel=1; pull.visible=pat.visible=false; PAT.at=null; PAT.k=0; } };
 })();

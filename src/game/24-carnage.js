@@ -95,7 +95,7 @@ const CARN={ blasts:[], corpses:[], recent:[], multi:0, multiT:0, bestMulti:0, b
 const _cv=new THREE.Vector3(), _cv2=new THREE.Vector3(), _cq=new THREE.Quaternion(), _up=new THREE.Vector3(0,1,0), _ca=new THREE.Vector3();
 const corpseMax=()=>gfxTier==='low'?5:(gfxTier==='medium'?9:14);
 
-// melyik kivégzés jár ennek a halálnak? src: 'arrow' | 'dot' | 'grav' | 'slam' | 'push' | 'storm' | 'nova' | 'chain' | 'bowl' | 'trap' | 'spell' | …
+// melyik kivégzés jár ennek a halálnak? src: 'arrow' | 'bite' (a farkas) | 'dot' | 'grav' | 'slam' | 'push' | 'storm' | 'nova' | 'chain' | 'bowl' | 'trap' | 'spell' | …
 function pickExecution(m, head, src, kx){
   if(!m.gen || m.typeId==='wisp') return null;   // a lidérc szellem: marad a szertefoszlás
   const el=(kx && kx.el && kx.el!=='base')?kx.el:m.statusEl, over=Math.max(0,-m.hp)/(m.maxHp||1), pow=kx?kx.pow:0.6;
@@ -106,6 +106,7 @@ function pickExecution(m, head, src, kx){
   if(m.typeId==='brute' && !m.noSplit) return 'gib';   // a Kőbunkó szétrobban, a szilánkjai élve hullanak ki belőle
   if(kx && kx.log) return Math.random()<0.7?'launch':'gib';   // rönkcsapda: elsodorja, és a repülő test a többit is ledönti
   if(m.frozenSolid>0 || src==='nova' || el==='ice') return 'shatter';
+  if(src==='bite' && (!el || Math.random()<0.5)){ const r=Math.random(); return r<0.30?'legs':r<0.52?'decap':r<0.70?'bisect':'ragdoll'; }   // a farkas letépi, amit ér
   if(CARN.frenzy>0 && Math.random()<0.6) return 'gib';
   if(head) return (over>0.45 || (kx && kx.perfect) || pow>1.05)?'headpop':'decap';
   if(el==='fire') return Math.random()<0.7?'inferno':'gib';

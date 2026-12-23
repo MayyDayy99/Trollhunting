@@ -64,6 +64,12 @@ const AUD=(function(){
   function rough(f,t0,dur,g,bp,am){ const o=ctx.createOscillator(), l=ctx.createOscillator(), lg=ctx.createGain(), a=ctx.createGain(), b=ctx.createBiquadFilter(), e=ctx.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(f*0.92,t0); o.frequency.linearRampToValueAtTime(f*1.06,t0+dur*0.3); o.frequency.exponentialRampToValueAtTime(f*0.78,t0+dur);
     l.type='square'; l.frequency.value=am; lg.gain.value=0.42; a.gain.value=0.58; l.connect(lg).connect(a.gain); b.type='bandpass'; b.frequency.value=bp; b.Q.value=1.3; e.gain.setValueAtTime(0.0001,t0); e.gain.exponentialRampToValueAtTime(g,t0+0.02); e.gain.setValueAtTime(g,t0+dur*0.55); e.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
     o.connect(a).connect(b).connect(e).connect(master); o.start(t0); l.start(t0); o.stop(t0+dur+0.02); l.stop(t0+dur+0.02); }
+  // farkastorok: fűrészfog, a hangmagasság a megadott pontokon halad [idő, Hz], sávszűrő és halk alaphang; vib: hanglebegés (Hz)
+  function wolf(t0,dur,g,P,bp,q,vib){ const o=ctx.createOscillator(), s=ctx.createOscillator(), sg=ctx.createGain(), b=ctx.createBiquadFilter(), e=ctx.createGain(); o.type='sawtooth'; s.type='sine'; sg.gain.value=0.7; b.type='bandpass'; b.frequency.value=bp; b.Q.value=q||1;
+    for(const x of [o,s]){ x.frequency.setValueAtTime(P[0][1],t0); for(let i=1;i<P.length;i++) x.frequency.exponentialRampToValueAtTime(P[i][1],t0+P[i][0]); }
+    if(vib){ const l=ctx.createOscillator(), lg=ctx.createGain(); l.frequency.value=vib; lg.gain.value=P[0][1]*0.018; l.connect(lg); lg.connect(o.frequency); lg.connect(s.frequency); l.start(t0+0.4); l.stop(t0+dur+0.02); }
+    e.gain.setValueAtTime(0.0001,t0); e.gain.exponentialRampToValueAtTime(g,t0+Math.min(0.12,dur*0.18)); e.gain.setValueAtTime(g,t0+dur*0.62); e.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(b); s.connect(sg).connect(b); b.connect(e).connect(master); o.start(t0); s.start(t0); o.stop(t0+dur+0.02); s.stop(t0+dur+0.02); }
   // FOLYAMATOS RÉTEG (patak, tűz): egyszer generált, varrat nélkül ismételt zaj, a hangerejét a távolság állítja (18-level-life.js)
   const LAY={};
   function layer(name,g){ if(!ctx) return; let L=LAY[name]; if(!L){ if(g<0.003) return; const sr=ctx.sampleRate, n=(sr*3.2)|0, m=(sr*0.2)|0, b=ctx.createBuffer(1,n,sr), d=b.getChannelData(0); let a=0;
@@ -125,6 +131,14 @@ const AUD=(function(){
     hiss(v){ if(!ok()||v<0.05)return; const t=ctx.currentTime; nz(t,0.42,0.13*v,'bandpass',5200,1.4); nz(t+0.03,0.34,0.07*v,'highpass',7000,0.8); },
     squeal(v){ if(!ok()||v<0.08)return; if(play('growl',0.30*v,{rate:1.65+Math.random()*0.3,max:3,cd:0.12})) return; tone(420,ctx.currentTime,0.35,'sawtooth',0.06*v,760); },
     roar(v,rate){ if(!ok()||v<0.05)return; const t=ctx.currentTime; if(!play('growl',0.75*v,{rate:0.62*(rate||1),max:3})) tone(70,t,0.8,'sawtooth',0.2*v,46); rough(96*(rate||1),t,0.8,0.10*v,420,23); nz(t,0.7,0.10*v,'lowpass',340,0.8); },
+    // A FARKAS hangjai (26-wolf.js), szintetizálva: fűrészfog-torok sávszűrőn át, zihálással
+    bark(v){ if(!ok()||v<0.04)return; const t=ctx.currentTime, f=0.92+Math.random()*0.16; for(let i=0,n=Math.random()<0.45?2:1;i<n;i++){ const q=t+i*0.19; wolf(q,0.13,0.55*v,[[0,250*f],[0.035,430*f],[0.13,190*f]],780,1.1); nz(q,0.07,0.22*v,'bandpass',1500,1.2); } },
+    snarl(v){ if(!ok()||v<0.04)return; const t=ctx.currentTime; rough(118+Math.random()*16,t,0.42,0.20*v,640,31); nz(t,0.34,0.10*v,'bandpass',900,0.9); },
+    snap(v,hard){ if(!ok()||v<0.04)return; const t=ctx.currentTime; nz(t,0.028,0.5*v,'highpass',2300,0.8); nz(t+0.012,0.06,0.42*v,'bandpass',900,2.2); tone(170,t,0.07,'triangle',0.24*v,70); if(hard){ rough(132,t,0.30,0.22*v,560,34); nz(t+0.02,0.16,0.30*v,'lowpass',460,1.4); } },
+    yelp(v){ if(!ok()||v<0.04)return; const t=ctx.currentTime; if(lastT._ye!=null && t-lastT._ye<0.35) return; lastT._ye=t; wolf(t,0.24,0.34*v,[[0,520],[0.05,1050],[0.24,430]],1500,1.4); },
+    whine(v){ if(!ok()||v<0.04)return; const t=ctx.currentTime; wolf(t,0.55,0.13*v,[[0,560],[0.18,790],[0.36,700],[0.55,470]],1300,2.2); wolf(t+0.62,0.34,0.09*v,[[0,620],[0.12,760],[0.34,500]],1300,2.2); },
+    howl(v){ if(!ok()||v<0.03)return; const t=ctx.currentTime; for(const [d,g,f] of [[0,0.34,1],[0.10,0.12,1.5],[0.30,0.07,1.01]]) wolf(t+d,2.1,g*v,[[0,235*f],[0.32,415*f],[0.70,470*f],[1.35,452*f],[1.75,380*f],[2.1,250*f]],620*f,1.6,5.2); nz(t+0.25,1.5,0.030*v,'bandpass',900,0.8); },
+    call(){ if(!ok())return; const t=ctx.currentTime; tone(1500,t,0.10,'sine',0.10,2250); tone(2250,t+0.13,0.16,'sine',0.10,1700); },   // füttyentés: gyere vissza
     squelch(k){ if(!ok())return; const t=ctx.currentTime; if(lastT._sq!=null && t-lastT._sq<0.045) return; lastT._sq=t; k=Math.min(1.2,k||0.5); nz(t,0.16+0.12*k,0.20*k,'lowpass',420+Math.random()*260,3.2); nz(t+0.03,0.10,0.13*k,'bandpass',900+Math.random()*500,2.4); tone(92,t,0.20,'sine',0.26*k,38);
       for(let i=0;i<3;i++) nz(t+0.05+Math.random()*0.16,0.05,0.07*k,'bandpass',500+Math.random()*900,5); if(k>0.7) nz(t+0.01,0.05,0.18*k,'highpass',1700,0.9); },
     multi(n){ if(!ok())return; const t=ctx.currentTime, f=110*Math.pow(1.122,Math.min(9,n)); tone(f,t,0.42,'sawtooth',0.13,f*0.98); tone(f*1.5,t,0.36,'sawtooth',0.09,f*1.48); tone(f*2,t+0.05,0.30,'triangle',0.12,f*2); nz(t,0.10,0.14,'lowpass',300,0.8); tone(58,t,0.30,'sine',0.30,34); },
@@ -200,6 +214,7 @@ addEventListener('keydown',e=>{ if(e.ctrlKey||e.metaKey||e.altKey) return;   // 
   else if(k==='b' && /dev/.test(location.hash)){ bowTune=!bowTune; bowTuneEl.style.display=bowTune?'block':'none'; if(bowTune) applyBowAdj(); }
   else if(k==='r'){ if(running) fireVihar(); }   // VIHAR ultimate
   else if(k==='q'){ tryDash(); }                    // TURBÓ: kitérés
+  else if(k==='e'){ if(running) WOLF.act(); }       // a farkas: küldés, vissza, simogatás, felsegítés (26-wolf.js)
   else if(k==='tab'){ if(running){ if(radarKeyEl) radarKeyEl.classList.toggle('dim'); legendT=99; } }
   else if(bowTune){ const A=bowAdj;
     if(k==='j') A.ry-=0.05; else if(k==='l') A.ry+=0.05;

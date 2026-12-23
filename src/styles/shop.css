@@ -30,7 +30,7 @@
 .forge-label{grid-column:1/-1;color:#d6b879;font:700 11px/1 var(--f-body);letter-spacing:.16em;}
 #arsenalHud{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#e6dec4;font:700 10px/1.4 var(--f-body);letter-spacing:.10em;text-shadow:0 1px 3px #000;padding:3px 11px;border-radius:999px;background:rgba(8,14,28,.52);border:1px solid rgba(214,184,121,.24);max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #arsenalHud[hidden]{display:none;}
-html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom));font-size:9px;padding:2px 9px;}
+html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom));font-size:8.5px;letter-spacing:.03em;padding:2px 9px;box-sizing:border-box;max-width:calc(100vw - 472px*var(--u) - 2*env(safe-area-inset-right));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* a mancs gombig ér */
 .upcard{border-radius:12px;padding:8px 10px;cursor:pointer;background:rgba(18,28,48,.7);border:1px solid rgba(180,200,240,.16);transition:transform .1s, filter .12s;}
 .upcard:hover{transform:translateY(-3px);filter:brightness(1.1);}
 .upcard .uc-top{display:flex;align-items:center;gap:8px;}
@@ -125,7 +125,7 @@ html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom)
 @keyframes rotHint{0%{opacity:0;}5%,72%{opacity:1;}100%{opacity:0;visibility:hidden;}}
 
 /* ELEM-TAKTIKA: kataklizma-töltés az arzenál-sor fölött */
-#cataHud{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#cfe6ff;font:700 10px/1.4 var(--f-body);letter-spacing:.14em;text-shadow:var(--ts-hud);}
+#cataHud{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;color:#cfe6ff;font:700 10px/1.4 var(--f-body);letter-spacing:.14em;text-shadow:var(--ts-hud);}
 #cataHud[hidden]{display:none;}
 #cataHud .bar{display:block;width:200px;height:5px;margin:3px auto 0;border-radius:3px;background:var(--glass-deep);border:1px solid var(--line);overflow:hidden;}
 #cataHud .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6fb4e4,#c9a8ff,#ffd27a);}
@@ -134,4 +134,4 @@ html.touch #arsenalHud{bottom:calc(68px * var(--u) + env(safe-area-inset-bottom)
 #cataHud.full .bar i{animation:cataGlow .9s ease-in-out infinite alternate;}
 @keyframes cataGlow{from{filter:brightness(1);}to{filter:brightness(1.6);}}
 html.touch #cataHud{bottom:calc(90px * var(--u) + env(safe-area-inset-bottom));font-size:9px;}
-@media (max-width:1240px){ html:not(.touch) #cataHud{bottom:256px;} }
+@media (max-width:1240px){ html:not(.touch) #cataHud{bottom:200px;} }   /* a fegyver sora itt két-háromsoros is lehet */
