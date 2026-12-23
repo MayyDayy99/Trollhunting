@@ -173,6 +173,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
     // net-client.js (co-op) only exists when mp-server serves the game; favicon.ico does not exist at all
     page.on('response', r => { if (r.status() >= 400 && !/\/(favicon\.ico|net-client\.js)$/.test(new URL(r.url()).pathname)) failed.push(`http ${r.status()} ${r.url()}`); });
     page.on('console', msg => {
+      if (/GL_INVALID|WebGL: (INVALID|CONTEXT)/.test(msg.text())) { errors.push('webgl: ' + msg.text()); return; }   // the browser reports a refused draw only as a warning
       if (msg.type() !== 'error') return;
       if (/^Failed to load resource/.test(msg.text())) return;   // real failures are collected from responses above
       errors.push('console: ' + msg.text());

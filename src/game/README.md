@@ -39,6 +39,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 00-core | alap konstansok, hibanapló (`logErr`), mentett értékek (`stGet` / `stSet`), eszköz-felismerés, feliratok (HU/EN) |
 | 01-settings-stats | mentett beállítások, futam-statisztika |
 | 02-render-hdr | renderer, HDR képlánc (1 fölötti érték = ragyogás), éles felnagyító pass csökkentett belső felbontáshoz, `renderFrame`; az alacsony fokozat közvetlenül a képernyőre rajzol |
+| 03-light-shader | a fénnyel rajzolt anyagok közös képpont-számítása olcsóbban, ugyanazzal a képpel: az árnyékot a videókártya mintavevője szűri (4 olvasás a 16-17 helyett), rövidebb csillogás-képlet |
 | 03-textures-lights-gfx | procedurális textúrák, fények, grafikai fokozatok, dinamikus felbontás (60 FPS-re szabályoz: `dynResTick`, `syncRenderSize`) |
 | 04-materials, 05-model-kit | anyagok, modell-készlet (sziklák, fák, menhirek) |
 | 06–11 | aréna, látványelemek, erdő, növényzet, égbolt, környezet |

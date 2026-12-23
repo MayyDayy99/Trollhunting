@@ -83,9 +83,11 @@ test('the CPU never drops a grass tuft that the grass shader would draw', () => 
 const shadowKit = () => {
   const sun = new THREE.OrthographicCamera(-64, 64, 64, -64, 1, 160); sun.position.set(34, 60, 26); sun.lookAt(0, 0, 0); sun.updateMatrixWorld(); sun.matrixWorldInverse.copy(sun.matrixWorld).invert();
   const matrix = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sun.projectionMatrix).multiply(sun.matrixWorldInverse), rects = [], drawn = [], camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 400);
-  const c = vm.createContext({ THREE, Math, Float32Array, Uint32Array, GROUND_Y: 0, on: false, camera, key: { shadow: { matrix, map: {} } }, keep: { width: 2048 }, gl: { blitFramebuffer: (...a) => rects.push(a.slice(0, 4)) },
-    renderer: { properties: { get: () => ({}) }, state: { bindFramebuffer() {} }, renderBufferDirect: (cam, sc, g, mat, o) => drawn.push(o) } });
-  vm.runInContext(between('const sets=[], PL=', '  function add(im,pad)') + between('const TN=16', '  // az árnyék-menetnek nem kell') + '\nObject.assign(globalThis,{draw3:o=>tracked(null,null,o.geometry,null,o,null),restore:fromKeep,planes,used});', c);
+  // the restoring draw: the tiles whose bit is set, as the vertex shader places them (the others are thrown out of the picture)
+  const put = (g, bits) => { const p = g.attributes.position, t = g.attributes.tile; for (let q = 0; q < p.count; q += 4) { const i = t.getX(q), j = t.getY(q); if (!((bits[j] >> i) & 1)) continue; const at = f => [0, 1, 2, 3].map(k => (p[f](q + k) + 1) * 1024); rects.push([Math.min(...at('getX')), Math.min(...at('getY')), Math.max(...at('getX')), Math.max(...at('getY'))]); } };
+  const c = vm.createContext({ THREE, Math, Float32Array, Int32Array, GROUND_Y: 0, HW_SHADOW: true, on: false, camera, key: { shadow: { matrix } }, keep: { depthTexture: {} },
+    renderer: { renderBufferDirect: (cam, sc, g, mat, o) => (g.attributes.tile ? put(g, mat.uniforms.uUsed.value) : drawn.push(o)) } });
+  vm.runInContext(between('const sets=[], PL=', '  function add(im,pad)') + between('const TN=16', '  // az árnyék-menetnek nem kell') + '\nObject.assign(globalThis,{draw3:o=>tracked(null,null,o.geometry,{},o,null),restore:()=>tracked(null,null,tiles.geometry,tiles.customDepthMaterial,tiles,null),planes,used,tiles});', c);
   const texel = v => { const p = v.clone().applyMatrix4(matrix); return [p.x * 2048, p.y * 2048]; };
   return { c, rects, drawn, camera, matrix, texel, covered: v => { const [x, y] = texel(v); return x < 0 || y < 0 || x > 2048 || y > 2048 || rects.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]); } };
 };
@@ -102,7 +104,8 @@ test('the still shadow map is put back exactly under what moved: nothing is left
     k.rects.forEach((a, i) => k.rects.forEach((b, j) => assert.ok(i === j || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], 'rectangles do not overlap')));
     k.rects.length = 0; k.c.restore(); assert.equal(k.rects.length, 0, 'nothing moved: nothing to copy');
   }
-  const k = shadowKit(); for (let i = 0; i < 64; i++) { k.rects.length = 0; k.c.restore(); } assert.deepEqual(k.rects, [[0, 0, 2048, 2048]], 'the whole map once in 64 passes');
+  const k = shadowKit(); for (let i = 0; i < 64; i++) { k.rects.length = 0; k.c.restore(); } assert.equal(k.rects.reduce((a, q) => a + (q[2] - q[0]) * (q[3] - q[1]), 0), 2048 * 2048, 'the whole map once in 64 passes');
+  assert.match(k.c.tiles.customDepthMaterial.vertexShader, /uniform int uUsed\[16\];.*\(uUsed\[int\(tile\.y\)\]>>int\(tile\.x\)\)&1\)==1/, 'the test places the tiles the way the shader does');
 });
 
 test('a torn-off arm takes its shadow with it, wherever it lands', () => {

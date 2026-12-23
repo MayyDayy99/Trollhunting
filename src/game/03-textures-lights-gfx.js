@@ -154,11 +154,11 @@ function applyGraphics(tier, save){
   if(HDR) HDR.setQuality(tier==='high');       // MAGAS: 4x MSAA + AO + 6 lépéses köd; KÖZEPES: MSAA és AO nélkül
   setHdr(T.bloom);                             // ALACSONY (v. HDR-képtelen GPU): közvetlen renderelés; a méreteket is ez állítja be (syncRenderSize)
   SKY_U.uQ.value=(tier==='low')?0:1; syncGrassCount(); syncTreeShadows(); syncHdrLights();
-  const wantType=T.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
-  if(renderer.shadowMap.type!==wantType || key.shadow.mapSize.x!==T.sm){
-    renderer.shadowMap.type=wantType;
-    key.shadow.mapSize.set(T.sm,T.sm);
-    if(key.shadow.map){ key.shadow.map.dispose(); key.shadow.map=null; } renderer.shadowMap.needsUpdate=true;   // új méretű árnyéktextúra kikényszerítése
+  const wantType=T.soft && !HW_SHADOW?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;   // a kártya árnyék-mintavevőjével minden fokozat ugyanazt a lágy szűrőt kapja (03-light-shader.js)
+  key.shadow.bias=-1.024/T.sm; key.shadow.normalBias=61.44/T.sm;   // a durvább térkép egy pontja nagyobb folt a földön, ahhoz nagyobb eltolás kell, különben a sík talaj halvány csíkokban önmagára vet árnyékot
+  if(key.shadow.mapSize.x!==T.sm){ key.shadow.mapSize.set(T.sm,T.sm);
+    if(key.shadow.map){ key.shadow.map.dispose(); key.shadow.map=null; } renderer.shadowMap.needsUpdate=true; }   // új méretű árnyéktextúra kikényszerítése
+  if(renderer.shadowMap.type!==wantType){ renderer.shadowMap.type=wantType;
     scene.traverse(o=>{ const mm=o.material; if(!mm) return; (Array.isArray(mm)?mm:[mm]).forEach(x=>x.needsUpdate=true); });   // shader-újrafordítás az új árnyéktípushoz
   }
   if(save) stSet(GFX_KEY,tier);
