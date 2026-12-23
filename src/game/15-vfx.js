@@ -20,11 +20,11 @@ function makeRichPool(max, blending, fade, atlas){
   const aage=book?new Float32Array(max):null, avar=book?new Float32Array(max):null;
   if(book){ g.setAttribute('aage',new THREE.BufferAttribute(aage,1)); g.setAttribute('avar',new THREE.BufferAttribute(avar,1)); }
   const mat=book ? new THREE.ShaderMaterial({
-    uniforms:{ map:{value:atlas.tex} },
-    vertexShader:'attribute float size; attribute float alpha; attribute vec3 acolor; attribute float aage; attribute float avar;'+
+    uniforms:{ map:{value:atlas.tex}, uPS:PT_U },
+    vertexShader:'uniform float uPS; attribute float size; attribute float alpha; attribute vec3 acolor; attribute float aage; attribute float avar;'+
       'varying vec3 vC; varying float vA; varying float vAge; varying float vVar;'+
       'void main(){ vC=acolor; vA=alpha; vAge=aage; vVar=avar; vec4 mv=modelViewMatrix*vec4(position,1.0);'+
-      'gl_PointSize=clamp(size*1.1*(300.0/-mv.z),1.0,260.0); gl_Position=projectionMatrix*mv; }',   // 1.1: a pamacs nem tölti ki teljesen a kockát, mint a puha GLOW-folt
+      'float s=uPS*projectionMatrix[1][1]/-mv.z; gl_PointSize=clamp(size*1.1*s,1.0,uPS*1.2); gl_Position=projectionMatrix*mv; }',   // 1.1: a pamacs nem tölti ki teljesen a kockát, mint a puha GLOW-folt
     fragmentShader:'uniform sampler2D map; varying vec3 vC; varying float vA; varying float vAge; varying float vVar;'+
       'vec4 cell(float f, vec2 pc){ float col=mod(f,8.0), row=floor(f/8.0); return texture2D(map, vec2((col+pc.x)*0.125,(3.0-row+pc.y)*0.25)); }'+
       'void main(){ vec2 pc=vec2(gl_PointCoord.x, 1.0-gl_PointCoord.y); if(vVar>=2.0) pc.x=1.0-pc.x;'+   // tükrözés a koordinátán
@@ -35,10 +35,10 @@ function makeRichPool(max, blending, fade, atlas){
       ' c+=vec3(0.045,0.035,0.02)*step(0.89,h);'+   // tus-kontúr / hűvös árnyék / közép / fény / meleg csúcsfény
       ' gl_FragColor=vec4(c, a); }',
     transparent:true, blending:blending, depthWrite:false, depthTest:true }) : new THREE.ShaderMaterial({
-    uniforms:{ map:{value:GLOW} },
-    vertexShader:'attribute float size; attribute float alpha; attribute vec3 acolor; varying vec3 vC; varying float vA;'+
+    uniforms:{ map:{value:GLOW}, uPS:PT_U },
+    vertexShader:'uniform float uPS; attribute float size; attribute float alpha; attribute vec3 acolor; varying vec3 vC; varying float vA;'+
       'void main(){ vC=acolor; vA=alpha; vec4 mv=modelViewMatrix*vec4(position,1.0);'+
-      'gl_PointSize=clamp(size*(300.0/-mv.z),1.0,260.0); gl_Position=projectionMatrix*mv; }',
+      'float s=uPS*projectionMatrix[1][1]/-mv.z; gl_PointSize=clamp(size*s,1.0,uPS*1.2); gl_Position=projectionMatrix*mv; }',
     fragmentShader:'uniform sampler2D map; varying vec3 vC; varying float vA;'+
       'void main(){ vec4 t=texture2D(map,gl_PointCoord); if(t.a<0.02)discard; gl_FragColor=vec4(vC, t.a*vA); }',
     transparent:true, blending:blending, depthWrite:false, depthTest:true });

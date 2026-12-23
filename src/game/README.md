@@ -22,8 +22,8 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | --- | --- |
 | 00-core | alap konstansok, eszköz-felismerés, feliratok (HU/EN) |
 | 01-settings-stats | mentett beállítások, futam-statisztika |
-| 02-render-hdr | renderer, HDR képlánc (1 fölötti érték = ragyogás), `renderFrame`; az alacsony fokozat közvetlenül a képernyőre rajzol |
-| 03-textures-lights-gfx | procedurális textúrák, fények, grafikai fokozatok |
+| 02-render-hdr | renderer, HDR képlánc (1 fölötti érték = ragyogás), éles felnagyító pass csökkentett belső felbontáshoz, `renderFrame`; az alacsony fokozat közvetlenül a képernyőre rajzol |
+| 03-textures-lights-gfx | procedurális textúrák, fények, grafikai fokozatok, dinamikus felbontás (60 FPS-re szabályoz: `dynResTick`, `syncRenderSize`) |
 | 04-materials, 05-model-kit | anyagok, modell-készlet (sziklák, fák, menhirek) |
 | 06–11 | aréna, látványelemek, erdő, növényzet, égbolt, környezet |
 | 07-level-plan | pályaterv (`LEVEL`): ösvények, patak, tájegységek, csapdák helye — a talaj, a fű, a díszlet és a troll-MI közös forrása |

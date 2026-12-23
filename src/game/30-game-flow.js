@@ -142,7 +142,7 @@ if(location.hash.indexOf('dev')>=0) window.__MR={ RCULL, TROLL_LODS, trollLodBui
   fireVihar, gainUlt, tryDash, setElement, spawnMonster, STATS, SET, get combo(){return combo}, get slowT(){return slowT}, set bossPending(v){bossPending=v}, releaseDraw, startDraw, get charge(){return charge}, get USE_TROLLGEN(){return USE_TROLLGEN}, set USE_TROLLGEN(v){USE_TROLLGEN=v},
   SHOTS, shotR, sweepSolids, SWEEP, sightBlocked, slidePlayer, movePlayerY, ceilingAt, keys, groundAt, resolveMove, clampToBoundary, pushMob, fireArrow, ebombs, wbolts, abolts, spitterFire, shamanCast, coopMakePeer, coopRemovePeer, AVATAR, HDR, HDR_K, CARN, BLOOD, GIBS, startFrenzy, startExecution, EXEC_IDS, LIT, FXD, AUD,
   setBloomOn:(v)=>{ setHdr(v); syncHdrLights(); },
-  get bloomOn(){return bloomOn}, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
+  get bloomOn(){return bloomOn}, get dynScale(){return dynScale}, set dynScale(v){ dynScale=v; syncRenderSize(); }, renderFrame, get toSpawn(){return toSpawn}, set toSpawn(v){toSpawn=v}, spawnZone, zones, elementalDeath, FIREBURST, POISONPOOL, DUSTPOOF, ZAPBURST, poisonPool, trollSpawnFx, chainLightning, skyStrike, meleeSwing, set currentElement(v){currentElement=v},
   ICEWALL, GHOST, GHAND, GRAVHAND, gravStrike, CHAIN, CATA, OMEN, castCataclysm, giveArmor, breakArmor, tacticReaction, cataAdd, startOmen, SOLIDS, LEVEL, TPROPS, LTAC, TAC_T,
   get wave(){return wave}, get score(){return score}, get worldBatch(){return worldBatchInfo} };
 

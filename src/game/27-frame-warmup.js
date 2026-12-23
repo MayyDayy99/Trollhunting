@@ -24,6 +24,7 @@ function warmup(done){
   const rehearse=()=>{ camera.position.set(wx+9,GROUND_Y+4.5,wz+17); camera.lookAt(wx+9,GROUND_Y+1.2,wz); camera.updateMatrixWorld(true); };
   // VALÓDI, fázisokra bontott előtöltés — a csík MINDEN lépése tényleges munkát jelez, lépések közt kirajzolódik:
   // 7× troll-építés -> FX-előmelegítés -> shader-fordítás (a legnehezebb lépés) -> főpróba-renderek.
+  initPoints();
   try{ RCULL.init(); }catch(e){ console.warn('[render cull] kimarad:', e && e.message); }   // csúcs-összevonás, álló árnyékok (12-render-cull.js)
   const steps=[], warmEls=['fire','ice','poison','lightning',null,'fire','ice'];
   ['grunt','scout','brute','shaman','spitter','wisp','shard'].forEach((ty,idx)=>

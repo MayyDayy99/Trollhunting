@@ -20,6 +20,9 @@
 .setrow input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:4px;background:rgba(120,150,200,.22);outline:none;cursor:pointer;width:100%;}
 .setrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#bff0ff,#36c5ff);box-shadow:0 0 10px rgba(54,197,255,.7);border:none;cursor:pointer;}
 .setrow input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#7fe2ff;border:none;cursor:pointer;}
+/* ujjal: magasabb érinthető sáv és nagyobb gomb, a látható csík ugyanolyan vékony marad */
+.touch .setrow input[type=range]{height:32px;border-radius:0;background:linear-gradient(rgba(120,150,200,.26),rgba(120,150,200,.26)) center/100% 6px no-repeat;}
+.touch .setrow input[type=range]::-webkit-slider-thumb{width:26px;height:26px;} .touch .setrow input[type=range]::-moz-range-thumb{width:26px;height:26px;}
 .setchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:2px;}
 #over .stat{font:700 20px/1.5 var(--f-disp);color:var(--gold);margin:8px 0 4px;letter-spacing:.04em;}
 #over .rec{font:700 13px/1 var(--f-body);letter-spacing:.28em;color:#061018;background:linear-gradient(90deg,var(--gold),#fff);display:inline-block;padding:7px 14px;border-radius:999px;margin:6px 0 4px;box-shadow:0 0 24px rgba(255,210,122,.6);animation:gdPulse 1.1s ease-in-out infinite;}

@@ -90,38 +90,52 @@ const moonFill=new THREE.PointLight(0x88aaff,0.4,120,2); moonFill.position.set(-
 /* ---- DINAMIKUS FELBONTÁS: gyenge (főleg integrált) GPU-n a kép a pixelek kitöltésén fullad meg. Mérve 1080p-ben, magas fokozaton:
    Intel UHD 55–70 ms/képkocka (fél felbontáson 23 ms), RTX 4050 12 ms. A cél a folyamatos 60 FPS (50 Hz-es kijelzőn 50): ha a képkocka-idő tartósan e fölé nő, a render-felbontást
    lépcsőzetesen lejjebb vesszük (a HUD DOM, az éles marad); ha a gép bírja, óvatosan vissza a fokozat maximumáig. A tanult szorzót
-   megjegyezzük, így a következő indításnál nem a lassú képpel kezd. ---- */
+   megjegyezzük, így a következő indításnál nem a lassú képpel kezd.
+   HDR-lánccal a vászon mindig a fokozat teljes felbontásán marad, csak a belső célok kisebbek: a kész képet a felnagyító pass (02-render-hdr.js) viszi fel élesen. ---- */
 const DYN_KEY='mr_dynres', DYN_MIN=0.5;
 let gfxBasePr=1, dynScale=1;
 try{ const v=parseFloat(localStorage.getItem(DYN_KEY)); if(v>=DYN_MIN && v<=1) dynScale=v; }catch(_e){}
 function dynPr(){ return Math.max(0.5, gfxBasePr*dynScale); }
+const GFX_PR=MOBILE_INPUT?{low:1.0,medium:1.15,high:1.25}:{low:1.0,medium:1.5,high:1.5};   // a fokozat legnagyobb képpont-sűrűsége
+// PONT-RÉSZECSKÉK mérete a kép magasságához kötve: 2K-n, 4K-n és telefonon is ugyanakkorák a világhoz képest (eddig fix képpontban, így nagy kijelzőn fele akkorák voltak)
+const PT_U={value:218}; let ptMats=null;
+function syncRenderSize(){ const hdr=!!HDR && bloomOn, pr=dynPr(), cpr=hdr?Math.max(pr,gfxBasePr):pr, cv=renderer.domElement;
+  if(renderer.getPixelRatio()!==cpr) renderer.setPixelRatio(cpr); if(cv.width!==Math.floor(innerWidth*cpr) || cv.height!==Math.floor(innerHeight*cpr) || parseFloat(cv.style.width)!==innerWidth) renderer.setSize(innerWidth, innerHeight);
+  if(hdr) HDR.setSize(innerWidth*pr, innerHeight*pr); PT_U.value=0.303*innerHeight*pr;
+  if(ptMats) for(const m of ptMats) m.size=m.userData.sz*pr/cpr; }   // a three.js saját pontjai a vászonhoz mérnek, nem a belső képhez
+function initPoints(){ ptMats=[]; scene.traverse(o=>{ const m=o.material; if(o.isPoints && m.isPointsMaterial && !ptMats.includes(m)){ m.userData.sz=m.size; ptMats.push(m); } }); syncRenderSize(); }
 // a böngésző által használt GPU neve (integrált kártyán egyszer szólunk, hogy van-e erősebb)
 const GPU_NAME=(function(){ try{ const gl=renderer.getContext(); let s=String(gl.getParameter(gl.RENDERER)||'');
   if(/^WebKit/i.test(s)){ const e=gl.getExtension('WEBGL_debug_renderer_info'); if(e) s=String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)||s); } return s; }catch(_e){ return ''; } })();
 const GPU_INTEGRATED=/Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d+ Graphics|Microsoft Basic/i.test(GPU_NAME) && !/\bArc\b/i.test(GPU_NAME);
-const DYN={ fast:1/60, lo:1, acc:0, cpu:0, n:0, cool:0, upT:0, upWait:8, sinceUp:99, hinted:false };
+const DYN={ q:[], sum:0, cpu:0, late:0, lateW:0, lateK:0, lateHold:0, hz:0, probe:0, cool:0, upT:0, upWait:8, sinceUp:99, prev:1, hinted:false };
 // raw: két képkocka közti idő; cpu: ebből a fő szál munkája (update + renderFrame). Ha a fő szál a lassú (processzor-korlát,
 // pl. sok troll vagy akkus, visszafogott gép), a felbontás csökkentése nem segítene, csak elmosná a képet -> ilyenkor nem nyúlunk hozzá.
 function dynResTick(raw, cpu){
-  if(!running || document.hidden || !(raw>0)){ DYN.acc=0; DYN.cpu=0; DYN.n=0; return; }
-  DYN.cool-=raw; DYN.upT-=raw; DYN.sinceUp+=raw;
+  const q=DYN.q, zero=()=>{ q.length=0; DYN.sum=DYN.cpu=DYN.late=0; };
+  if(!running || document.hidden || !(raw>0)){ zero(); return; }
+  DYN.cool-=raw; DYN.upT-=raw; DYN.sinceUp+=raw; DYN.lateHold-=raw;
   if(DYN.cool>0) return;                                   // átméretezés után pár képkockát nem mérünk
-  if(raw>0.004) DYN.lo=Math.min(DYN.lo,raw);
-  DYN.acc+=Math.min(raw,0.1); DYN.cpu+=Math.min(cpu||0,0.1); DYN.n++;
-  if(DYN.acc<1.5) return;                                  // ~1,5 másodperces átlag
-  const avg=DYN.acc/DYN.n, avgCpu=DYN.cpu/DYN.n; DYN.acc=0; DYN.cpu=0; DYN.n=0;
-  DYN.fast=clamp(DYN.lo,1/60,1/50); DYN.lo=1;   // a kijelző üteme a leggyorsabb képkockából (60 Hz fölött is 60 a cél)
+  cpu=Math.min(cpu||0,0.1); const goal=DYN.hz===50?1/50:1/60;   // 60 Hz fölötti kijelzőn is 60 FPS a cél, ott inkább a kép legyen élesebb
+  q.push(Math.min(raw,0.1)); DYN.sum+=Math.min(raw,0.1); DYN.cpu+=cpu; if(raw>goal*1.4 && cpu<raw*0.6) DYN.late++;   // kihagyott képfrissítés, amit nem a fő szál okozott
+  const trial=DYN.sinceUp<4, tooFar=trial && DYN.late>2 && DYN.lateHold<=0; if(DYN.sum<1.5 && !tooFar) return;   // ~1,5 másodperces ablak; emelés után viszont pár kimaradt kép is elég a visszalépéshez
+  const n=q.length, avg=DYN.sum/n, gpu=DYN.cpu/n<avg*0.7, late=DYN.late/n; q.sort((a,b)=>a-b); const quick=q[n*0.1|0], slow=q[n*0.9|0]; zero();
+  // A KIJELZŐ ÜTEME: ha egyenletesen ~20 ms-onként jön kép, az lehet 50 Hz-es kijelző, de 144 Hz-es is, amin a GPU épp 48 FPS-t bír -> egy rövid próba-csökkentés dönti el
+  if(quick<0.0182){ DYN.hz=60; DYN.probe=0; }
+  else if(DYN.hz!==50 && !trial && gpu && quick>0.0192 && slow<0.0215){ if(!DYN.probe && dynScale>DYN_MIN){ DYN.probe=dynScale; setDynScale(Math.max(DYN_MIN,dynScale*0.85)); } else { DYN.hz=50; if(DYN.probe) setDynScale(DYN.probe); DYN.probe=0; } return; }
   let next=dynScale;
-  if(avg>DYN.fast*1.1 && avgCpu<avg*0.7) next=Math.max(DYN_MIN, dynScale*(avg>1/25?0.8:avg>1/45?0.88:0.94));   // a cél alatt, és a GPU a szűk keresztmetszet: le
-  else if(avg<DYN.fast*1.04 && dynScale<1 && DYN.upT<=0) next=Math.min(1, dynScale*1.08); // a képfrissítés ütemét tartja: óvatosan fel
-  if(Math.abs(next-dynScale)<0.005) return;
-  if(next<dynScale){ if(DYN.sinceUp<5) DYN.upWait=Math.min(120, DYN.upWait*2); DYN.upT=DYN.upWait; }   // fel-le pattogás ellen: egyre ritkábban próbál feljebb
-  else DYN.sinceUp=0;
-  dynScale=next; DYN.cool=0.4;
-  renderer.setPixelRatio(dynPr()); renderer.setSize(innerWidth, innerHeight); bloomSize();
-  try{ localStorage.setItem(DYN_KEY, dynScale.toFixed(2)); }catch(_e){}
+  if(tooFar) next=DYN.prev;   // az emelés sok volt: vissza az utolsó jó értékre
+  else if(gpu && (late>0.1 || quick>goal*1.1)){ next=dynScale*(avg>1/25?0.8:avg>1/45?0.88:0.94); DYN.lateW=0; }   // a cél alatt, és a GPU a szűk keresztmetszet: le
+  else if(gpu && late>0.015 && DYN.lateHold<=0){   // az átlag jó, de rendszeresen kimarad egy-egy kép (apró, ismétlődő akadás): két ablak után egy kis lépés le
+    if(++DYN.lateW>1){ DYN.lateW=0; if(DYN.lateK && late>DYN.lateK*0.7){ DYN.lateK=0; DYN.lateHold=120; DYN.upT=0; next=dynScale/0.95; } else { DYN.lateK=late; next=dynScale*0.95; } } }   // ha nem segített, nem a felbontás az oka: vissza, és két percig nem próbáljuk
+  else { DYN.lateW=0; if(!late || DYN.lateHold>0){ if(!late) DYN.lateK=0; if(quick<goal*1.04 && avg<goal*1.1 && dynScale<1 && DYN.upT<=0) next=dynScale*1.06; } }   // tartja az ütemet: óvatosan fel
+  next=clamp(next,DYN_MIN,1); if(Math.abs(next-dynScale)<0.005) return;
+  if(next<dynScale){ if(DYN.sinceUp<6) DYN.upWait=Math.min(120, DYN.upWait*2); DYN.upT=DYN.upWait; DYN.sinceUp=99; }   // fel-le pattogás ellen: egyre ritkábban próbál feljebb
+  else { DYN.prev=dynScale; DYN.sinceUp=0; DYN.upT=4; }
+  setDynScale(next); if(!DYN.sinceUp) DYN.cool=0.15;
   if(GPU_INTEGRATED && dynScale<0.8 && !DYN.hinted){ DYN.hinted=true; toast(tr('toast.gpuHint'), 8000); }
 }
+function setDynScale(v){ dynScale=v; DYN.cool=0.4; syncRenderSize(); try{ localStorage.setItem(DYN_KEY, v.toFixed(2)); }catch(_e){} }
 // a HDR-láncban az effekt-fényeket az összerakó pass számolja (LIT), ezért a megfelelő three.js pontfényeket ott kikapcsoljuk:
 // eggyel-kettővel kevesebb fény MINDEN anyag shaderében. A fény-szám csak fokozat-váltáskor változik (akkor úgyis újrafordul minden).
 const FORWARD_FX_LIGHTS=[];
@@ -129,17 +143,13 @@ function syncHdrLights(){ for(const l of FORWARD_FX_LIGHTS) l.visible=!bloomOn; 
 const GFX_KEY='mr_gfx';
 let gfxTier=(function(){ try{ return localStorage.getItem(GFX_KEY)||(MOBILE_INPUT?'low':'high'); }catch(_e){ return MOBILE_INPUT?'low':'high'; } })();
 function applyGraphics(tier, save){
-  const T={ low:   {pr:1.0,  soft:false, sm:1024, bloom:false},
-            medium:{pr:1.5,  soft:false, sm:1024, bloom:true },
-            high:  {pr:1.5,  soft:true,  sm:2048, bloom:true } }[tier];
+  const T={ low:   {soft:false, sm:1024, bloom:false},
+            medium:{soft:false, sm:1024, bloom:true },
+            high:  {soft:true,  sm:2048, bloom:true } }[tier];
   if(!T) return;
-  const mobilePr={low:1.0, medium:1.15, high:1.25}[tier];
-  gfxTier=tier;
-  gfxBasePr=Math.min(devicePixelRatio, MOBILE_INPUT ? mobilePr : T.pr);
-  renderer.setPixelRatio(dynPr());   // a dinamikus felbontás szorzójával (lent)
-  renderer.setSize(innerWidth, innerHeight);
+  gfxTier=tier; gfxBasePr=Math.min(devicePixelRatio||1, GFX_PR[tier]);
   if(HDR) HDR.setQuality(tier==='high');       // MAGAS: 4x MSAA + AO + 6 lépéses köd; KÖZEPES: MSAA és AO nélkül
-  setHdr(T.bloom);                             // ALACSONY (v. HDR-képtelen GPU): közvetlen renderelés
+  setHdr(T.bloom);                             // ALACSONY (v. HDR-képtelen GPU): közvetlen renderelés; a méreteket is ez állítja be (syncRenderSize)
   SKY_U.uQ.value=(tier==='low')?0:1; syncGrassCount(); syncTreeShadows(); syncHdrLights();
   const wantType=T.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
   if(renderer.shadowMap.type!==wantType || key.shadow.mapSize.x!==T.sm){
@@ -155,7 +165,6 @@ applyGraphics(gfxTier,false);
 // resize-kezelő (eddig hiányzott: átméretezéskor torzult a kép)
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  bloomSize();
+  gfxBasePr=Math.min(devicePixelRatio||1, GFX_PR[gfxTier]); syncRenderSize();   // a képpont-sűrűség is változhat: böngésző-nagyítás, átvitel másik kijelzőre
 });
 

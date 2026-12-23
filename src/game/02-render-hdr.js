@@ -198,16 +198,24 @@ const HDR=bloomAvail ? (function(){
     '  col+=(gh(vUv*vec2(1920.0,1080.0)+fract(uTime)*71.0)-0.5)*0.018;',                   // filmzaj (a sávosodást is feltöri)
     '  gl_FragColor=vec4(col,1.0); }'].join('\n');
   const compMat=mk(compFS,cu,{LIT_MAX,SHOCK_MAX,HEAT_MAX,FOG_STEPS:6},{extensions:{derivatives:true}});
+  // 5) FELNAGYÍTÓ: ha a dinamikus felbontás miatt a kép kisebb a vászonnál, éles köbös szűrő viszi fel (a böngésző saját nagyítása elmosná). 9 olvasás + a 4 legközelebbi képpont közé szorítás: nincs fénykör az élek körül
+  const finMat=mk(['uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv; vec3 T(float x,float y){ return texture2D(tSrc,vec2(x,y)).rgb; }',
+    'void main(){ vec2 p=vUv/uTexel-0.5, i=floor(p), f=p-i, f2=f*f, f3=f2*f, w0=2.0*f2-f-f3, w3=f3-f2, w=1.0+f-f2;',
+    '  vec2 b=(i+0.5)*uTexel, n=b+uTexel, a=b-uTexel, d=n+uTexel, m=b+uTexel*(f+f2-f3)/w;',
+    '  vec3 c=(T(a.x,a.y)*w0.x+T(m.x,a.y)*w.x+T(d.x,a.y)*w3.x)*w0.y+(T(a.x,m.y)*w0.x+T(m.x,m.y)*w.x+T(d.x,m.y)*w3.x)*w.y+(T(a.x,d.y)*w0.x+T(m.x,d.y)*w.x+T(d.x,d.y)*w3.x)*w3.y;',
+    '  vec3 q0=T(b.x,b.y), q1=T(n.x,b.y), q2=T(b.x,n.y), q3=T(n.x,n.y), lo=min(min(q0,q1),min(q2,q3)), hi=max(max(q0,q1),max(q2,q3)), r=(hi-lo)*0.1;',
+    '  gl_FragColor=vec4(clamp(c,lo-r,hi+r),1.0); }'].join('\n'),{ tSrc:{value:null}, uTexel:{value:new THREE.Vector2()} });
 
   // --- célok ---
   const LEVELS=6, mips=[]; let sceneRT=null, aoRT=null, raysRT=null, hq=true, W=0, H=0;
   for(let i=0;i<LEVELS;i++) mips.push(new THREE.WebGLRenderTarget(4,4,rtOpt));
   raysRT=new THREE.WebGLRenderTarget(4,4,rtOpt); aoRT=new THREE.WebGLRenderTarget(4,4,rtOpt); const aoRT2=new THREE.WebGLRenderTarget(4,4,rtOpt);
+  const outRT=new THREE.WebGLRenderTarget(4,4,Object.assign({},rtOpt,{type:THREE.UnsignedByteType})); outRT.texture.encoding=renderer.outputEncoding; let up=false, upWarm=false;   // azonos kimeneti kódolás a vászonnal: az összerakó pass ugyanazzal a shaderrel rajzol ide is
   function buildScene(){ if(sceneRT) sceneRT.dispose(); const o=Object.assign({},rtOpt,{depthBuffer:true});
     sceneRT=(hq && THREE.WebGLMultisampleRenderTarget) ? new THREE.WebGLMultisampleRenderTarget(W,H,o) : new THREE.WebGLRenderTarget(W,H,o); if(hq) sceneRT.samples=4;
     sceneRT.depthTexture=new THREE.DepthTexture(W,H,THREE.UnsignedIntType); }
   function setQuality(high){ if(hq===high && sceneRT) return; hq=high; compMat.defines.FOG_STEPS=high?6:4; if(high) compMat.defines.USE_AO_PASS=1; else delete compMat.defines.USE_AO_PASS; compMat.needsUpdate=true; if(W) buildScene(); }
-  function setSize(w,h){ w=Math.max(8,w|0); h=Math.max(8,h|0); if(w===W && h===H && sceneRT) return; W=w; H=h; buildScene();
+  function setSize(w,h){ w=Math.max(8,w|0); h=Math.max(8,h|0); up=w<renderer.domElement.width-1; outRT.setSize(up?w:4,up?h:4); if(w===W && h===H && sceneRT) return; W=w; H=h; buildScene();
     aoRT.setSize(W>>1,H>>1); aoRT2.setSize(W>>1,H>>1); raysRT.setSize(W>>2,H>>2); for(let i=0;i<LEVELS;i++) mips[i].setSize(Math.max(2,W>>(i+1)),Math.max(2,H>>(i+1))); }
   function pass(mat,rt){ quad.material=mat; renderer.setRenderTarget(rt); quad.render(renderer); }
   const mv=new THREE.Vector3();
@@ -226,15 +234,16 @@ const HDR=bloomAvail ? (function(){
     cu.uTime.value=FXS.t%600; cu.uRays.value=rk*HDR_K.rays; cu.uBloom.value=HDR_K.bloom; cu.uFog.value=HDR_K.fog; cu.uAspect.value=camera.aspect;
     cu.uHurt.value=FXS.hurt; cu.uFocus.value=FXS.focus; cu.uTintK.value=FXS.tintK; cu.uLowHp.value=FXS.lowHp;
     cu.uLitN.value=LIT.upload(hq?LIT_MAX:7); FXD.upload(cu);
-    pass(compMat,null); renderer.autoClear=auto;
+    const fu=finMat.uniforms; if(!upWarm){ upWarm=true; fu.tSrc.value=mips[0].texture; fu.uTexel.value.set(1/mips[0].width,1/mips[0].height); pass(finMat,null); }   // a bemelegítés alatt fordul le, ne az első felbontás-váltáskor
+    pass(compMat,up?outRT:null); if(up){ fu.tSrc.value=outRT.texture; fu.uTexel.value.set(1/W,1/H); pass(finMat,null); }
+    renderer.autoClear=auto;
   }
   return { render, setSize, setQuality, get target(){ return sceneRT; }, thr:dnMat.uniforms.uThr };
 })() : null;
 const HDR_K={ bloom:0.16, rays:0.34, fog:1 };   // hangoló-értékek (#dev: __MR.HDR_K)
 
-function bloomSize(){ if(HDR && bloomOn){ const pr=renderer.getPixelRatio(); HDR.setSize(innerWidth*pr, innerHeight*pr); } }
 // a HDR-lánc be-/kikapcsolása: a tónusgörbe helye (anyagonként <-> a lánc végén) is ezzel vált
-function setHdr(on){ bloomOn=!!on && bloomAvail; HDR_U.value=bloomOn?1:0; renderer.toneMapping=bloomOn?THREE.NoToneMapping:THREE.CustomToneMapping; syncFogColor(); bloomSize(); }
+function setHdr(on){ bloomOn=!!on && bloomAvail; HDR_U.value=bloomOn?1:0; renderer.toneMapping=bloomOn?THREE.NoToneMapping:THREE.CustomToneMapping; syncFogColor(); syncRenderSize(); }
 
 // egyetlen belépési pont: a frame() és a warmup is ezt hívja
 let _shadowTick=0;
