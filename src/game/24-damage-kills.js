@@ -104,7 +104,7 @@ function emitShard(px,pz,ang,baseSc,baseHp,baseSp){
     monsters.push(s); aliveCount++;   // a manuális aliveCount++ kell: így egy utolsó brute DoT-halála nem vált ki idő előtti "hullám teljesítve"-t
 }
 function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage.js pickExecution); nyílnál m._kx hordozza az irányt/erőt
-  m.alive=false; m.dying=0.001;
+  m.alive=false; m.dying=0.001; LIFE.died(m.g.position.x,m.g.position.z);   // két hullám közt ide szállnak a hollók (18-level-life.js)
   if(m.gen){
     m._deathPose=motionRig(m).nodes.map(n=>n.rotation.clone());
     m._deathPelvis=m.pelvis.position.clone();

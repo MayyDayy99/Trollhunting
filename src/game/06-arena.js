@@ -110,7 +110,7 @@ function rock(x,z,r){
   return m; }
 const swayers=[];
 const MUSH_STEM=(function(){ const g=new THREE.CylinderGeometry(0.075,0.12,0.44,8,2,true), p=g.attributes.position; for(let i=0;i<p.count;i++){ const y=p.getY(i), t=(y+0.22)/0.44; p.setX(i,p.getX(i)*(1+0.18*Math.sin(t*3.1))+0.03*t*t); p.setZ(i,p.getZ(i)*(1+0.18*Math.sin(t*3.1))); } p.needsUpdate=true; g.translate(0,0.22,0); g.computeVertexNormals(); return g; })();
-const MUSH_CAP=(function(){ const g=new THREE.SphereGeometry(0.3,16,7,0,6.2832,0,Math.PI/2), p=g.attributes.position;   // perem enyhén lekunkorodik
+const MUSH_CAP=(function(){ const g=new THREE.SphereGeometry(0.3,20,9,0,6.2832,0,Math.PI/2), p=g.attributes.position;   // perem enyhén lekunkorodik
   for(let i=0;i<p.count;i++){ const y=p.getY(i); if(y<0.06){ const k=1-y/0.06; p.setY(i,y-0.035*k); } } g.computeVertexNormals();
   vcolAttr(g,(x,y,z)=>{ const spot=vnoise3(x*11+3,y*11,z*11)>0.66 && y>0.05; return spot?[1.0,0.97,0.9]:[0.77,0.27,0.24]; }); return g; })();
 

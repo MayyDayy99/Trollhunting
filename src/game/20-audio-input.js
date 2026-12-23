@@ -60,6 +60,18 @@ const AUD=(function(){
     bi.type=ftype; bi.frequency.value=f; bi.Q.value=q||1; const ga=ctx.createGain();
     ga.gain.setValueAtTime(0.0001,t0); ga.gain.exponentialRampToValueAtTime(g,t0+0.005); ga.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
     s.connect(bi).connect(ga).connect(master); s.start(t0); s.stop(t0+dur+0.02); }
+  // érdes állathang (károgás, kuruttyolás): fűrészfog, am Hz-cel megszaggatva, sávszűrőn át
+  function rough(f,t0,dur,g,bp,am){ const o=ctx.createOscillator(), l=ctx.createOscillator(), lg=ctx.createGain(), a=ctx.createGain(), b=ctx.createBiquadFilter(), e=ctx.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(f*0.92,t0); o.frequency.linearRampToValueAtTime(f*1.06,t0+dur*0.3); o.frequency.exponentialRampToValueAtTime(f*0.78,t0+dur);
+    l.type='square'; l.frequency.value=am; lg.gain.value=0.42; a.gain.value=0.58; l.connect(lg).connect(a.gain); b.type='bandpass'; b.frequency.value=bp; b.Q.value=1.3; e.gain.setValueAtTime(0.0001,t0); e.gain.exponentialRampToValueAtTime(g,t0+0.02); e.gain.setValueAtTime(g,t0+dur*0.55); e.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(a).connect(b).connect(e).connect(master); o.start(t0); l.start(t0); o.stop(t0+dur+0.02); l.stop(t0+dur+0.02); }
+  // FOLYAMATOS RÉTEG (patak, tűz): egyszer generált, varrat nélkül ismételt zaj, a hangerejét a távolság állítja (18-level-life.js)
+  const LAY={};
+  function layer(name,g){ if(!ctx) return; let L=LAY[name]; if(!L){ if(g<0.003) return; const sr=ctx.sampleRate, n=(sr*3.2)|0, m=(sr*0.2)|0, b=ctx.createBuffer(1,n,sr), d=b.getChannelData(0); let a=0;
+      if(name==='water') for(let i=0;i<n;i++){ a+=((Math.random()*2-1)-a)*0.30; d[i]=a*(0.72+0.18*Math.sin(i/sr*9.1)+0.10*Math.sin(i/sr*23)); }
+      else { let c=0, k=0; for(let i=0;i<n;i++){ a+=((Math.random()*2-1)-a)*0.05; if(Math.random()<15/sr){ c=0.35+Math.random()*0.65; k=1-1/(sr*(0.0015+Math.random()*0.006)); } c*=k; d[i]=a*1.6+(Math.random()*2-1)*c; } }
+      for(let i=0;i<m;i++){ const k=i/m; d[i]=d[i]*k+d[n-m+i]*(1-k); }   // a hurok eleje a végéből úszik át
+      const s=ctx.createBufferSource(), f=ctx.createBiquadFilter(), h=ctx.createBiquadFilter(), ga=ctx.createGain(); s.buffer=b; s.loop=true; s.loopEnd=(n-m)/sr; f.type='lowpass'; f.frequency.value=name==='water'?1700:3800; h.type='highpass'; h.frequency.value=name==='water'?260:90; ga.gain.value=0.0001; s.connect(f).connect(h).connect(ga).connect(master); s.start(); L=LAY[name]={g:ga,v:0}; }
+    if(Math.abs(L.v-g)>0.002){ L.v=g; L.g.gain.setTargetAtTime(Math.max(0.0001,g),ctx.currentTime,0.25); } }
   const ok=()=>ctx;
   return {
     unlock,
@@ -119,6 +131,13 @@ const AUD=(function(){
     zipOn(){ if(!ok())return; const t=ctx.currentTime; tone(1400,t,0.05,'square',0.06,900); nz(t,0.14,0.14,'bandpass',2600,2); },
     zipRun(k){ if(!ok())return; const t=ctx.currentTime, f=700+900*k; nz(t,0.13,0.05+0.06*k,'bandpass',f*2.2,3.5); tone(f,t,0.11,'sawtooth',0.012+0.012*k,f*1.06); },
     rock(k){ if(!ok())return; const t=ctx.currentTime; nz(t,0.12,0.30*k,'lowpass',620,1.1); tone(110,t,0.14,'sine',0.24*k,48); nz(t+0.04,0.14,0.10*k,'bandpass',1900,1.6); },
+    // ÉLŐVILÁG (18-level-life.js): k = hangerő a távolság szerint
+    layer,
+    caw(k){ if(!ok()||k<0.04)return; const t=ctx.currentTime, n=2+((Math.random()*2)|0), f=440+Math.random()*110; for(let i=0;i<n;i++) rough(f*(1-i*0.035),t+i*0.31+Math.random()*0.03,0.22,0.20*k,1300,74); },
+    croak(k){ if(!ok()||k<0.04)return; const t=ctx.currentTime, f=150+Math.random()*70; rough(f,t,0.17,0.16*k,760,31); rough(f*1.08,t+0.22,0.20,0.15*k,820,34); },
+    flap(k){ if(!ok()||k<0.04)return; const t=ctx.currentTime; for(let i=0;i<5;i++) nz(t+i*0.085+Math.random()*0.02,0.07,0.13*k*(1-i*0.13),'bandpass',420+Math.random()*260,1.1); },
+    plop(k){ if(!ok()||k<0.04)return; const t=ctx.currentTime; tone(300,t,0.09,'sine',0.16*k,620); nz(t+0.02,0.20,0.09*k,'bandpass',1600,1.1); },
+    creak(k){ if(!ok()||k<0.06)return; const t=ctx.currentTime, f=95+Math.random()*40; rough(f,t,0.42,0.045*k,640,23); },
     hurt(){ if(!ok())return; if(play('hurt',0.5,{vary:true,max:2})) return; const t=ctx.currentTime; tone(120,t,0.3,'square',0.3,50); nz(t,0.18,0.2,'lowpass',400,0.7); },
     wave(){ if(!ok())return; if(play('wave',0.45,{max:1})) return; const t=ctx.currentTime; [392,523,659].forEach((f,i)=>tone(f,t+i*0.13,0.4,'triangle',0.28)); },
     over(){ if(!ok())return; stop('bowDraw'); if(play('over',0.5,{max:1})) return; const t=ctx.currentTime; [440,349,262].forEach((f,i)=>tone(f,t+i*0.22,0.6,'sawtooth',0.3,f*0.6)); },

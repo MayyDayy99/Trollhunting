@@ -192,7 +192,7 @@ function update(dt,t){
     if(H.kind==='tac'){ H.q.hit(a); a.active=false; a.g.visible=false; if(!a._counted){ a._counted=true; STATS.hits++; } hitMarker(''); continue; }   // PÁLYA-CSAPDA ellőve
     // TALAJ vagy TÖMÖR TEST (fa/kő/építmény): a nyíl beleáll, nem fúr át
     if(H.kind==='ground' || H.kind==='solid'){ const x=a.g.position.x, z=a.g.position.z, y=H.kind==='ground'?GROUND_Y+0.1:a.g.position.y, s=H.s;
-      arrowThud(x,y,z,a.vel.x,a.vel.z); plantArrow(a, s?0.13:0.17);
+      arrowThud(x,y,z,a.vel.x,a.vel.z); plantArrow(a, s?0.13:0.17); LIFE.startle(x,z,a.el==='base'?6:11);
       if(s && s.iceWall){ if(a.el==='fire' && !coop) ICEWALL.burst(s.iceWall, s.slot, a.dmg);   // JÉGFAL: tűz-nyíl -> végigfutó gőzrobbanás
         else VFX.spray(x,y,z,6,[0xffffff,0xbfe9ff],5,{up:-0.2,life:0.35,grav:10,w:0.02,len:0.03}); }
       if(a.el==='poison') poisonPool(x,y,z,splashR('poison')*0.5*RUNM.elemRadiusMul);   // méregtócsa = a fél sugarú sebző terület
