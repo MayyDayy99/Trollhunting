@@ -59,3 +59,25 @@ test('what is always zero in this game is gone, and WebGL1 keeps the old shadow 
   assert.match(C.lights_physical_pars_fragment, /#ifdef USE_ENVMAP\n#define RE_IndirectSpecular RE_IndirectSpecular_Physical\n#endif/);
   assert.equal(old.shadowmap_pars_fragment, THREE.ShaderChunk.shadowmap_pars_fragment); assert.equal(old.bsdfs, C.bsdfs);
 });
+
+// ---- the glow lights of the final pass: which of them get one of the few places ----
+const litKit = () => {
+  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.05, 400); camera.position.set(0, 1.7, 0); camera.rotation.order = 'YXZ';
+  const c = vm.createContext({ THREE, Math, Float32Array, camera, on: true });
+  vm.runInContext('const LIT_MAX=12;' + between('const sets=[], PL=', '  function add(im,pad)') + ';const RCULL={inside};' + between('const LIT=(function(){', 'const FXD=(function(){') + ';globalThis.LIT=LIT; globalThis.planes=planes; globalThis.inside=inside;', c);
+  return { LIT: c.LIT, inside: c.inside, turn(yaw) { camera.rotation.y = yaw; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); c.planes(); } };
+};
+const lamps = n => { const r = rng(17); return Array.from({ length: n }, (_, i) => { const a = i * 2.4, d = 6 + r() * 44; return { x: Math.cos(a) * d, y: 1 + r() * 3, z: Math.sin(a) * d, i: 0.6 + r() * 2, rad: 6 + r() * 8 }; }); };
+const glow = (k, L, max) => { k.LIT.begin(0); for (const l of L) k.LIT.frame(l.x, l.y, l.z, 0xffffff, l.i, l.rad); const n = k.LIT.upload(max), out = new Map(); for (let i = 0; i < n; i++) { const p = k.LIT.pos[i]; out.set(L.find(l => l.x === p.x && l.z === p.z), k.LIT.col[i].x); } return out; };
+
+test('a lamp behind the player never takes the place of one that can be seen', () => {
+  const k = litKit(), L = lamps(13); let views = 0, full = 0;
+  for (let y = 0; y < 6.28; y += 0.1) { k.turn(y); const g = glow(k, L, 7), seen = L.filter(l => k.inside(l.x, l.y, l.z) > -l.rad); views++; for (const l of g.keys()) assert.ok(seen.includes(l), 'only what can touch the picture'); assert.equal(g.size, Math.min(7, seen.length)); if (seen.length <= 7) { full++; for (const [l, v] of g) assert.ok(Math.abs(v - l.i) < 1e-6, 'with room for all of them each one has its full light'); } }
+  assert.ok(full > 5 && full < views, `${full} of ${views} views had room for every lamp`);
+});
+
+test('turning the head never makes the light of a lamp jump', () => {
+  const k = litKit(), L = lamps(40), step = 0.25 * Math.PI / 180; let last = null, worst = 0;
+  for (let y = 0; y < 6.3; y += step) { k.turn(y); const g = glow(k, L, 7), now = L.map(l => (g.get(l) || 0) / l.i * Math.min(1, Math.max(0, 1 + k.inside(l.x, l.y, l.z) / l.rad))); if (last) now.forEach((v, i) => { worst = Math.max(worst, Math.abs(v - last[i])); }); last = now; }
+  assert.ok(worst < 0.12, `largest change in a quarter of a degree: ${(worst * 100).toFixed(0)}%`);
+});

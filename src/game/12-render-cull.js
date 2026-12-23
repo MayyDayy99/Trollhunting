@@ -138,6 +138,7 @@ RCULL=(function(){
   function planes(){ PM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); const e=PM.elements; for(let i=0;i<5;i++){ const s=i&1?1:-1, r=i<2?0:i<4?1:2; let a,b,c,d; if(i<4){ a=e[3]+s*e[r]; b=e[7]+s*e[4+r]; c=e[11]+s*e[8+r]; d=e[15]+s*e[12+r]; } else { a=e[3]+e[2]; b=e[7]+e[6]; c=e[11]+e[10]; d=e[15]+e[14]; } const l=1/Math.hypot(a,b,c); PL[i*4]=a*l; PL[i*4+1]=b*l; PL[i*4+2]=c*l; PL[i*4+3]=d*l; }
     tk=Math.tan(camera.fov*Math.PI/360)/0.7265; }
   const inView=(x,y,z,r)=>{ for(let i=0;i<20;i+=4) if(PL[i]*x+PL[i+1]*y+PL[i+2]*z+PL[i+3]<-r) return false; return true; };
+  const inside=(x,y,z)=>{ let d=1e9; if(on) for(let i=0;i<20;i+=4) d=Math.min(d,PL[i]*x+PL[i+1]*y+PL[i+2]*z+PL[i+3]); return d; };   // méterben: milyen mélyen van a pont a képmezőben (negatív: ennyivel kívül)
   function add(im,pad){ const n=im.userData.full||im.count, g=im.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); const c=g.boundingSphere.center, r=g.boundingSphere.radius, src=im.instanceMatrix.array.slice(0,n*16), col=im.instanceColor?im.instanceColor.array.slice(0,n*3):null, S=new Float32Array(n*4);
     for(let i=0;i<n;i++){ const o=i*16, m=src; S[i*4]=m[o]*c.x+m[o+4]*c.y+m[o+8]*c.z+m[o+12]; S[i*4+1]=m[o+1]*c.x+m[o+5]*c.y+m[o+9]*c.z+m[o+13]; S[i*4+2]=m[o+2]*c.x+m[o+6]*c.y+m[o+10]*c.z+m[o+14];
       S[i*4+3]=r*Math.max(Math.hypot(m[o],m[o+1],m[o+2]),Math.hypot(m[o+4],m[o+5],m[o+6]),Math.hypot(m[o+8],m[o+9],m[o+10])); }
@@ -180,6 +181,6 @@ RCULL=(function(){
   function resume(){ sync(); ready=true; on=true; }
   // renderFrame hívja, a kamera végleges mátrixa után, minden képkockán
   function update(){ if(!on) return; planes(); cullSets(); cullGrass(); trollLods(); if(ready && renderer.shadowMap.needsUpdate) watch(); }
-  const api={ init, start, update, sync, limit, restore, resume, inView:(x,y,z,r)=>!on||inView(x,y,z,r), sets, grass, all, moved, saved:0, get ready(){ return ready; } };
+  const api={ init, start, update, sync, limit, restore, resume, inView:(x,y,z,r)=>!on||inView(x,y,z,r), inside, sets, grass, all, moved, saved:0, get ready(){ return ready; } };
   return api;
 })();

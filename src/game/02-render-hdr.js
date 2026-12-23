@@ -66,13 +66,14 @@ const LIT=(function(){
   function frame(x,y,z,color,inten,rad){ if(fn>=F.length) return; const l=F[fn++]; C.set(color).convertSRGBToLinear(); l.x=x; l.y=y; l.z=z; l.r=C.r; l.g=C.g; l.b=C.b; l.cur=inten; l.rad=rad; }
   function begin(dt){ fn=0; for(const l of P) if(l.life>0) l.life-=dt; }   // update() elején
   function reset(){ fn=0; for(const l of P) l.life=0; }
-  // a legfontosabb fények kiválasztása és feltöltése
+  // a legfontosabb fények kiválasztása és feltöltése. Ami a képet nem érheti el (a játékos mögött van), nem foglal helyet; ami épp csak belóg, keveset számít.
+  // Ha így is több van, mint hely, a leggyengébbek az utolsó kimaradóhoz közeledve elhalványulnak: se fordulás, se séta közben nem ugrik ki-be egyetlen lámpa fénye sem
   function upload(max){ order.length=0; const cx=camera.position.x, cy=camera.position.y, cz=camera.position.z;
-    const add=(l)=>{ const d=Math.hypot(l.x-cx,l.y-cy,l.z-cz); if(d-l.rad>70 || l.cur<=0.002) return; l.s=l.cur*l.rad/(6+d); order.push(l); };
+    const add=(l)=>{ const d=Math.hypot(l.x-cx,l.y-cy,l.z-cz); if(d-l.rad>70 || l.cur<=0.002) return; const v=RCULL?1+RCULL.inside(l.x,l.y,l.z)/l.rad:1; if(v<=0) return; l.s=l.cur*l.rad/(6+d)*Math.min(1,v); order.push(l); };
     for(const l of P) if(l.life>0){ const k=l.life/l.max; l.cur=l.i*k*k*(3-2*k); add(l); }
     for(let i=0;i<fn;i++) add(F[i]);
     if(order.length>max) order.sort((a,b)=>b.s-a.s);
-    const n=Math.min(max,order.length); for(let i=0;i<n;i++){ const l=order[i]; pos[i].set(l.x,l.y,l.z,l.rad); col[i].set(l.r*l.cur,l.g*l.cur,l.b*l.cur); } return n; }
+    const n=Math.min(max,order.length), cut=order.length>max?order[max].s:0; for(let i=0;i<n;i++){ const l=order[i], k=l.cur*(cut?Math.min(1,(l.s/cut-1)*1.6):1); pos[i].set(l.x,l.y,l.z,l.rad); col[i].set(l.r*k,l.g*k,l.b*k); } return n; }
   return { pulse, frame, begin, reset, upload, pos, col };
 })();
 const FXD=(function(){
