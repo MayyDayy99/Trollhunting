@@ -248,14 +248,14 @@ const HDR_K={ bloom:0.16, rays:0.34, fog:1 };   // hangoló-értékek (#dev: __M
 function setHdr(on){ bloomOn=!!on && bloomAvail; HDR_U.value=bloomOn?1:0; renderer.toneMapping=bloomOn?THREE.NoToneMapping:THREE.CustomToneMapping; syncFogColor(); syncRenderSize(); }
 
 // egyetlen belépési pont: a frame() és a warmup is ezt hívja
-let _shadowTick=0;
+let _shadowT=0;
 // TELJESÍTMÉNY: a világ-mátrixokat képkockánként EGYSZER frissítjük (renderFrame elején), nem minden render-passban újra
 scene.autoUpdate=false;
 function renderFrame(){
   if(skyGroup) skyGroup.position.copy(camera.position);   // az ég a kamerával utazik (nincs parallaxis)
   scene.updateMatrixWorld();
-  // árnyéktérkép: minden 2. képkockán (a fény iránya fix, így nincs "úszás"; a mozgó trollok árnyéka 1 képkockát késhet)
-  renderer.shadowMap.needsUpdate=((_shadowTick++)&1)===0;
+  // a mozgók árnyéka minden képkockán frissül, 100 Hz fölötti kijelzőn elég minden másodikon (12-render-cull.js)
+  const now=performance.now(); if(now-_shadowT>=9){ _shadowT=now; renderer.shadowMap.needsUpdate=true; }
   camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); if(RCULL) RCULL.update();   // csak az megy a GPU-ra, ami a képen van (12-render-cull.js)
   if(!bloomOn){ renderer.render(scene, camera); return; }
   HDR.render();

@@ -47,7 +47,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 07-troll-idol | generált glTF tereptárgy (kőtroll-bálvány) betöltése, `PROPS_READY` |
 | 12-camera-collision | kamera, ütközés, hidak, fakunyhó, barlangok |
 | 12-sweep | sepert (folytonos) ütközés nyílhoz, ellenséges lövedékhez, rálátáshoz: `flyShot`, `sightBlocked`; a testek itt a látható alakjukkal szerepelnek |
-| 12-render-cull | kevesebb rajzolás, ugyanaz a kép (`RCULL`): csúcs-összevonás, egyszer elkészített álló árnyékok, a növényzet kiválogatása, a trollok távoli indexlistái |
+| 12-render-cull | kevesebb rajzolás, ugyanaz a kép (`RCULL`): csúcs-összevonás, egyszer elkészített álló árnyékok, a mozgók árnyéka képkockánként (csak ami látszik, és csak a nyomuk áll vissza), a növényzet kiválogatása, a trollok távoli indexlistái |
 | 12-world-batch | a kész statikus világ összevonása anyagonként + 24 m-es cellánként (draw-call) — utolsó világ-építő lépés, ezért fut a 12-camera-collision után |
 | 13-bow, 13-hands, 14-arrows | íj nézet-modell, a két kéz az íjon (a bal simogatja a farkast is), nyíl-pool |
 | 15-fire-burst | Blender adat-atlasz betöltő (`loadDataAtlas`), flipbook-gyár (`makeFlipbook`: egy instanced háló + egy közös shader) és a négy Blender flipbook: tűz-robbanás (`FIREBURST`), talajon fekvő méregtócsa (`POISONPOOL`, talaj-mód), porfelhő (`DUSTPOOF`), villám-csillag (`ZAPBURST`) |
