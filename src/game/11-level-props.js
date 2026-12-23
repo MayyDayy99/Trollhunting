@@ -25,8 +25,8 @@ const PROPS={ wheel:null, fires:[], crystals:[], windows:[], lampIM:null };
   /* ---- lépőkövek az ösvényeken ---- */
   { const spots=[]; for(const P of LEVEL.lanePts){ let acc=0, sd=1; for(let i=0;i<P.length-1;i++){ const a=P[i], b=P[i+1], l=Math.hypot(b[0]-a[0],b[1]-a[1]); for(let s=0;s<l;s+=0.25){ acc+=0.25; if(acc<1.7) continue; const t=s/l, x=lerp(a[0],b[0],t), z=lerp(a[1],b[1],t), r=Math.hypot(x,z); acc=rnd(-0.6,0.3); sd=-sd; if(r<9.5||r>46||LEVEL.water(x,z)||rnd()<0.2) continue; const o=sd*rnd(0.15,0.55); spots.push([x+(b[1]-a[1])/l*o,z-(b[0]-a[0])/l*o]); } } }
     const g=new THREE.CylinderGeometry(1,1.12,1,13,2).toNonIndexed(), p=g.attributes.position; g.deleteAttribute('uv'); for(let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i), z=p.getZ(i), a=Math.atan2(z,x), r=Math.hypot(x,z), k=1+0.24*(vnoise3(Math.cos(a)*1.7+4,1,Math.sin(a)*1.7)-0.5)*2*Math.min(1,r), t=y>0.4?1:0; p.setXYZ(i,x*k*(t&&r>0.9?0.90:1),y+(t?0.16*(vnoise3(x*2.2,3,z*2.2)-0.5)-(r>0.9?0.16:0):0),z*k*0.86*(t&&r>0.9?0.90:1)); }
-    vcolAttr(g,(x,y,z)=>{ const r=Math.hypot(x,z), k=(0.62+0.38*clamp((1.02-r)*2.4,0,1))*(0.8+0.4*vnoise3(x*3,1,z*3)), m=vnoise3(x*2.1+7,2,z*2.1)>0.62?1:0; return [k*(m?0.62:1),k*(m?1.0:1),k*(m?0.55:1.04)]; });
-    scatter(smoothNormals(g,46),stoneP,spots.length,i=>({x:spots[i][0],z:spots[i][1],y:0.0,s:rnd(0.27,0.44),sy:rnd(0.07,0.11),ry:rnd(6.28)}),{recv:true}); }
+    vcolAttr(g,(x,y,z)=>{ const r=Math.hypot(x,z), k=(0.62+0.38*clamp((1.02-r)*2.4,0,1))*(0.8+0.4*vnoise3(x*3,1,z*3)), q=k*0.92; return [q,q,q*1.03]; });
+    scatter(smoothNormals(g,46),envRock,spots.length,i=>({x:spots[i][0],z:spots[i][1],y:0.0,s:rnd(0.27,0.44),sy:rnd(0.07,0.11),ry:rnd(6.28)}),{recv:true}); }
 
   /* ---- ÉSZAK: holdromok ---- */
   { const {x,z}=LEVEL.ruins, column=(H,broken)=>{ const L=[{geo:block(1.02,0.26,1.02),y:0.13},{geo:block(0.86,0.18,0.86),y:0.34}]; const g=new THREE.CylinderGeometry(0.33,0.39,H-0.45,16,8).toNonIndexed(), p=g.attributes.position;

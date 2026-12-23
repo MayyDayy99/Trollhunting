@@ -433,7 +433,7 @@ function applyI18n(){
   const overStat=document.getElementById('overStat'); if(overStat) overStat.innerHTML=tr('over.stat',{wave:wave||0,score:score||0});
   setText('#coopWait .eyebrow', tr('coop.waitEyebrow'));
   setText('#coopWait h1', tr('coop.waitTitle'));
-  const coopP=document.querySelector('#coopWait p'); if(coopP){ coopP.innerHTML=tr('coop.room')+' <b id="coopWaitCode" style="color:#7fe2ff;letter-spacing:.18em">'+(((coop&&coop.room)||_coopRoom)||'----')+'</b>'; coopWaitCodeEl=document.getElementById('coopWaitCode'); }
+  { const c=document.getElementById('coopWaitCode'); if(c){ c.previousSibling.textContent=tr('coop.room')+' '; c.textContent=(coop&&coop.room)||_coopRoom||'----'; } }
   setText('#coopWait .keys', tr('coop.startTogether'));
   const team=document.querySelector('#coopWait .brief-h'); if(team){ team.innerHTML=tr('coop.team')+' (<span id="coopWaitCount">'+(coopWaitRoster.length||1)+'</span>)'; coopWaitCountEl=document.getElementById('coopWaitCount'); }
   setText('#coopStartBtn', tr('coop.start'));
@@ -455,10 +455,10 @@ function applyI18n(){
   document.querySelectorAll('.mobile-el').forEach(b=>{ b.textContent=short[b.dataset.el]||elementName(b.dataset.el); b.setAttribute('aria-label',elementName(b.dataset.el)); });
   if(_elHud) _elHud.querySelectorAll('[data-el]').forEach(chip=>{ const lab=chip.querySelector('.nm'); if(lab) lab.textContent=elementName(chip.dataset.el); });
   if(lockHint) lockHint.textContent=lang==='hu'?'Kattints az egér rögzítéséhez · vagy húzd a jobb egérgombot a nézéshez':'Click to lock the mouse · or drag with right mouse button to look';
-  if(_ultLab){ _lastUlt=-1; updateUltHud(); }
+  buildRadarKey(); if(_ultLab){ _lastUlt=-1; updateUltHud(); }
   if(shopOpen) renderShop(); else { const sub=document.getElementById('shopSub'); if(sub) sub.textContent=tr('shop.waveDone',{wave:wave||5}); const go=document.getElementById('shopGoBtn'); if(go) go.textContent=tr('shop.next',{wave:(wave||5)+1}); }
   if(coopInWaitRoom) coopRenderWait();
-  if(coopHudEl){ if(coopHudCopyEl) coopHudCopyEl.textContent=tr('coop.copy'); const lbl=coopHudEl.querySelector('.lbl'); if(lbl) lbl.textContent=tr('coop.players'); coopUpdateHudPlayers(); coopSetStatus(coopConnected); }
+  document.querySelectorAll('.coopInvite').forEach(b=>{ b.textContent=tr('coop.copy'); }); if(coopHudEl){ coopHudKey=''; coopSetStatus(coopConnected); coopUpdateHudPlayers(); }
 }
 // célkereszt vonalak
 const cross=document.getElementById('cross');

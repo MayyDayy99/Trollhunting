@@ -42,7 +42,7 @@ function coopShowWait(){ coopWireWait(); coopInWaitRoom=true; coopRenderWait();
   if(document.pointerLockElement) document.exitPointerLock(); }
 function coopHideWait(){ coopInWaitRoom=false; if(coopWaitEl) coopWaitEl.classList.add('hide'); }
 const _coopParams = new URLSearchParams(location.search);
-const _coopRoom   = _coopParams.get('room');      // null => single-player
+const _coopRoom   = (_coopParams.get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8) || null;   // ugyanaz a szűrés, mint a szerveren (a kód a lapra is kikerül); null => egyjátékos
 { const b=document.getElementById('langBtn'); if(b) b.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); setLang(lang==='hu'?'en':'hu', true, true); }); applyI18n(); }
 
 function coopActive(){ return !!coop; }
@@ -55,27 +55,25 @@ const COOP_INTERP_DELAY_MS = 110;   // render ~2 ticks in the past (20Hz => 50ms
 const COOP_BUF_MAX = 24;            // ~1.2s of history @20Hz; plenty for trimming
 function coopNow(){ return performance.now(); }
 /* push a timestamped snapshot onto an entity buffer (monotonic, trimmed) */
-function coopPushSnap(buf, x, y, z, yaw){
+function coopPushSnap(buf, x, y, z, yaw, pitch){
   const t = coopNow();
   const last = buf.length ? buf[buf.length-1] : null;
   if(last && t - last.t < 1) return;            // ignore duplicate same-frame stamps
-  buf.push({ t, x, y, z, yaw });
+  buf.push({ t, x, y, z, yaw, pitch:pitch||0 });
   // trim by count and by age (keep a little past the render delay)
   while(buf.length > COOP_BUF_MAX) buf.shift();
   const cutoff = t - (COOP_INTERP_DELAY_MS + 400);
   while(buf.length > 2 && buf[0].t < cutoff) buf.shift();
 }
-/* sample a buffer at renderTime; writes into out {x,y,z,yaw}. returns false if empty.
+/* sample a buffer at renderTime; writes into out {x,y,z,yaw,pitch}. returns false if empty.
    yaw is lerped along the shortest arc. Falls back to newest when the buffer is short
    or the render time is outside the buffered window. */
 function coopSampleBuf(buf, renderTime, out){
   const n = buf.length;
   if(n === 0) return false;
-  if(n === 1){ const s=buf[0]; out.x=s.x; out.y=s.y; out.z=s.z; out.yaw=s.yaw; return true; }
   const newest = buf[n-1];
-  if(renderTime >= newest.t){ out.x=newest.x; out.y=newest.y; out.z=newest.z; out.yaw=newest.yaw; return true; }
-  const oldest = buf[0];
-  if(renderTime <= oldest.t){ out.x=oldest.x; out.y=oldest.y; out.z=oldest.z; out.yaw=oldest.yaw; return true; }
+  const oldest = buf[0], end = n===1||renderTime>=newest.t ? newest : (renderTime<=oldest.t ? oldest : null);
+  if(end){ out.x=end.x; out.y=end.y; out.z=end.z; out.yaw=end.yaw; out.pitch=end.pitch; return true; }
   // find bracketing pair a (<=renderTime) and b (>renderTime)
   let a = buf[0], b = buf[1];
   for(let i=1;i<n;i++){ if(buf[i].t >= renderTime){ b=buf[i]; a=buf[i-1]; break; } }
@@ -86,20 +84,22 @@ function coopSampleBuf(buf, renderTime, out){
   out.z = a.z + (b.z-a.z)*f;
   let dy = b.yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   out.yaw = a.yaw + dy*f;
+  out.pitch = a.pitch + (b.pitch-a.pitch)*f;
   return true;
 }
-const _coopSample = { x:0, y:0, z:0, yaw:0 };   // scratch, reused each sample
+const _coopSample = { x:0, y:0, z:0, yaw:0, pitch:0 };   // scratch, reused each sample
 
-/* ---- in-game co-op HUD state (room code, copy-link, players, status dot) ---- */
-var coopHudEl = null, coopHudRoomEl = null, coopHudPlayersEl = null, coopHudDotEl = null, coopHudCopyEl = null;
-var coopConnected = false;                        // drives the status dot (open/close)
+/* ---- csapatpanel állapota ---- */
+var coopHudEl = null, coopHudPlayersEl = null;
+var coopConnected = false;                        // megszakadt kapcsolatnál a panel fejlécében kiírjuk
 
 /* ---- társ létrehozása (a figura: 29-coop-avatar.js) ---- */
 function coopMakePeer(id, name){
   if(coopPeers.has(id)) return coopPeers.get(id);
   const PCOL=[0x36c5ff,0xffd27a,0x9f6aff,0x5fd08a], colHex=PCOL[coopPeers.size % PCOL.length], av=AVATAR.build(colHex);   // minden játékos kap egy megkülönböztető színt (csatlakozási sorrend szerint)
   scene.add(av.g);
-  const peer={ g:av.g, av, name:name||'Archer', color:colHex, buf:[], has:false };
+  const base=name||'Archer'; let same=1; for(const p of coopPeers.values()) if(p.base===base) same++;
+  const peer={ g:av.g, av, base, name:same>1?base+' '+same:base, color:colHex, buf:[], has:false, hp:100, alive:true };
   coopPeers.set(id, peer);
   if(coopHudEl) coopUpdateHudPlayers();
   return peer;
@@ -221,6 +221,8 @@ function coopInterp(dt){
     if(coopSampleBuf(p.buf, renderTime, _coopSample)){
       p.g.position.set(_coopSample.x, _coopSample.y, _coopSample.z);
       p.g.rotation.y = _coopSample.yaw;   // yaw already interpolated along shortest arc
+      p.av.pitch = _coopSample.pitch;
+      p.g.visible = Math.hypot(_coopSample.x-player.pos.x, _coopSample.z-player.pos.z)>0.62 || Math.abs(_coopSample.y-player.pos.y+1.7)>1.9;   // ha épp egymásban álltok, ne a társ köpenyét lásd belülről
     }
     { const c=Math.cos(p.g.rotation.y), s=Math.sin(p.g.rotation.y), k=1/Math.max(dt,1e-3), vx=(p.g.position.x-ox)*k, vz=(p.g.position.z-oz)*k, j=Math.hypot(vx,vz)>30?0:1;   // világ -> saját tér (teleportnál nincs lépés)
       AVATAR.pose(p.av, dt, (vx*c-vz*s)*j, (vx*s+vz*c)*j); }
@@ -255,24 +257,29 @@ function coopApplyHud(s){
   if(typeof s.wave==='number' && s.wave!==coopWaveNum){ coopWaveNum = s.wave; wave = s.wave; setWaveHud(s.wave); }
 }
 
-/* peer arrow tracer (reuse a tiny pool, brief lifetime) */
+/* a társak nyilai: ugyanaz a háló, sebesség és ív, mint a saját nyílé; fába, kőbe, földbe beleállnak, a trollban megállnak (a sebzést a szerver számolja, ez csak látvány) */
+const PEER_TIP=new THREE.ConeGeometry(0.052,0.16,4);
 function coopShowPeerArrow(a){
   if(!a || !a.from || !a.dir) return;
-  let tr = coopPeerArrows.find(x=>!x.active);
-  if(!tr){ const g = mesh(new THREE.CylinderGeometry(0.012,0.012,0.7,5), tuskMat, 0,0,0); g.rotation.x=Math.PI/2; const wrap=new THREE.Group(); wrap.add(g); scene.add(wrap); tr={wrap, active:false, life:0}; coopPeerArrows.push(tr); }
-  tr.wrap.position.set(a.from.x, a.from.y, a.from.z);
-  tr.wrap.lookAt(a.from.x+a.dir.x, a.from.y+a.dir.y, a.from.z+a.dir.z);
-  tr.wrap.visible=true; tr.active=true; tr.life=0; tr.el=a.el;
-  tr.vx=a.dir.x; tr.vy=a.dir.y; tr.vz=a.dir.z; tr.sp=(22+ (a.power||0)*30);
-  sparks.burst(a.from.x,a.from.y,a.from.z,4, (a.el&&a.el!=='base'&&EL[a.el])?EL[a.el].glow:0xffd27a, 4, 0.25);
+  let q = coopPeerArrows.find(x=>!x.active) || (coopPeerArrows.length>=24 ? coopPeerArrows.reduce((o,x)=>x.life>o.life?x:o) : null);
+  if(!q){ const g=new THREE.Group(), tip=mesh(PEER_TIP,metalMat,0,0,-0.46,1,1,0.30); tip.rotation.x=-Math.PI/2; g.add(new THREE.Mesh(ARROW_GEO,arrowBodyMat)); g.add(tip); g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(g);
+    q={ g, vel:new THREE.Vector3(), prev:new THREE.Vector3(), hitSet:new Set(), active:false, stuck:false, life:0, el:'base' }; coopPeerArrows.push(q); }
+  const el = (a.el && EL[a.el]) ? a.el : 'base', pw = clamp(a.power||0,0,1);
+  q.g.position.set(a.from.x, a.from.y, a.from.z); q.vel.set(a.dir.x, a.dir.y, a.dir.z).normalize().multiplyScalar(22+pw*30);
+  q.active=true; q.stuck=false; q.life=0; q.el=el; q.g.visible=true; orientArrow(q);
+  sparks.burst(a.from.x,a.from.y,a.from.z,4, el!=='base'?EL[el].glow:0xffd27a, 4, 0.25);
+  AUD.peerShot(Math.hypot(a.from.x-player.pos.x, a.from.z-player.pos.z));
   const _pr = (a.id!=null) ? coopPeers.get(a.id) : null; if(_pr) _pr.av.shot = 0;   // a lövő társon indul a kihúz -> elenged -> új nyíl mozdulat
 }
 function coopUpdatePeerArrows(dt){
-  for(const tr of coopPeerArrows){ if(!tr.active) continue;
-    tr.life+=dt; const s=tr.sp*dt;
-    tr.wrap.position.x+=tr.vx*s; tr.wrap.position.y+=tr.vy*s; tr.wrap.position.z+=tr.vz*s;
-    if(tr.el && tr.el!=='base' && EL[tr.el]){ const p=tr.wrap.position; RP.spawn(p.x,p.y,p.z, rand(-0.3,0.3),rand(-0.3,0.3),rand(-0.3,0.3), EL[tr.el].trail, 0.3,0.02,0.25, 0,1.5); }   // ELEM: társ-nyíl elemi nyoma
-    if(tr.life>0.9){ tr.active=false; tr.wrap.visible=false; }
+  for(const q of coopPeerArrows){ if(!q.active) continue; q.life+=dt; const p=q.g.position;
+    if(q.stuck ? q.life>4 : q.life>6){ q.active=false; q.g.visible=false; continue; } if(q.stuck) continue;
+    q.prev.copy(p); p.addScaledVector(q.vel,dt); p.y-=0.5*GRAV*dt*dt; q.vel.y-=GRAV*dt;
+    const H=arrowSweep(q); if(H.kind) p.lerpVectors(q.prev,p,H.t); orientArrow(q);
+    if(q.el!=='base') RP.spawn(p.x,p.y,p.z, rand(-0.3,0.3),rand(-0.3,0.3),rand(-0.3,0.3), EL[q.el].trail, 0.3,0.02,0.25, 0,1.5);   // ELEM: társ-nyíl elemi nyoma
+    if(H.kind==='solid' || H.kind==='ground'){ arrowThud(p.x,Math.max(p.y,GROUND_Y+0.1),p.z,q.vel.x,q.vel.z); plantArrow(q, H.kind==='solid'?0.13:0.17); }
+    else if(H.kind){ if(H.m){ if(H.m.gen && window.TrollGen && (H.m.gen.stuckArrows||[]).length<8) TrollGen.stickArrow(H.m.gen, p, q.vel, q.el); if(q.el==='base') elementalImpact(p,'base',H.head); }   // elemi nyíl becsapódását a szerver találat-üzenete hozza
+      q.active=false; q.g.visible=false; }
   }
 }
 
@@ -302,39 +309,14 @@ function coopOnReset(){
   coop.send({ t:'respawn' });
 }
 
-/* ---- in-game co-op HUD: room code, copy-invite, players list, status dot ---- */
+/* ---- csapatpanel játék közben: a társak neve, színe és élete (stílus: hud.css, #coopHud). A szobakód és a meghívó a várószobában és a szünet-menüben van. ---- */
 function coopBuildHud(){
-  if(coopHudEl) return;                          // built once
-  const css = document.createElement('style');
-  css.textContent =
-    '#coopHud{position:fixed;top:14px;left:14px;z-index:50;min-width:184px;padding:10px 12px;border-radius:12px;'+
-    'background:rgba(10,16,30,.74);border:1px solid rgba(180,200,240,.22);box-shadow:0 8px 26px rgba(0,0,0,.45);'+
-    'font:600 12px/1.4 -apple-system,"Segoe UI",sans-serif;color:#e9f1ff;backdrop-filter:blur(6px);pointer-events:auto;}'+
-    '#coopHud .ch{display:flex;align-items:center;gap:7px;margin-bottom:7px;}'+
-    '#coopHud .dot{width:9px;height:9px;border-radius:50%;background:#ffce5a;box-shadow:0 0 8px rgba(255,206,90,.8);flex:none;}'+
-    '#coopHud .dot.on{background:#4be08a;box-shadow:0 0 8px rgba(75,224,138,.9);}'+
-    '#coopHud .code{font:900 16px/1 inherit;letter-spacing:.18em;color:#7fe2ff;}'+
-    '#coopHud .lbl{color:#8fa6c9;text-transform:uppercase;letter-spacing:.12em;font-size:10px;}'+
-    '#coopHud button{margin:2px 0 8px;width:100%;padding:7px 8px;border:none;border-radius:8px;cursor:pointer;'+
-    'font:800 11px/1 inherit;color:#061018;background:linear-gradient(90deg,#5fe0ff,#36c5ff);}'+
-    '#coopHud button:active{transform:scale(.97);}'+
-    '#coopHud ul{list-style:none;margin:0;padding:0;}'+
-    '#coopHud li{display:flex;align-items:center;gap:6px;padding:2px 0;color:#c3d4f0;}'+
-    '#coopHud li .pd{width:6px;height:6px;border-radius:50%;background:#5fe0ff;flex:none;}'+
-    '#coopHud li.me .pd{background:#ffd27a;} #coopHud li.me{color:#ffe9c0;}';
-  document.head.appendChild(css);
+  if(coopHudEl) return;
   const el = document.createElement('div'); el.id='coopHud';
-  el.innerHTML =
-    '<div class="ch"><span class="dot" id="coopDot"></span><span class="code" id="coopCode">----</span></div>'+
-    '<button id="coopCopy">'+tr('coop.copy')+'</button>'+
-    '<div class="lbl">'+tr('coop.players')+'</div><ul id="coopPlayers"></ul>';
-  document.body.appendChild(el);
-  coopHudEl = el;
-  coopHudDotEl = el.querySelector('#coopDot');
-  coopHudRoomEl = el.querySelector('#coopCode');
-  coopHudCopyEl = el.querySelector('#coopCopy');
-  coopHudPlayersEl = el.querySelector('#coopPlayers');
-  coopHudCopyEl.addEventListener('click', coopCopyInvite);
+  el.innerHTML = '<div class="ch"></div><ul></ul>';
+  document.body.appendChild(el); document.body.classList.add('coop');
+  coopHudEl = el; coopHudPlayersEl = el.querySelector('ul');
+  document.querySelectorAll('.coopInvite').forEach(b=>{ b.classList.remove('hide'); b.addEventListener('click', ()=>coopCopyInvite(b)); });
 }
 function coopInviteUrl(){
   const code = (coop && coop.room) || _coopRoom || '';
@@ -344,36 +326,32 @@ function coopInviteUrl(){
   u.searchParams.set('lang', lang);
   return u.toString();
 }
-function coopCopyInvite(){
+function coopCopyInvite(btn){
   const url = coopInviteUrl();
-  const done = ()=>{ if(coopHudCopyEl){ const t=coopHudCopyEl.textContent; coopHudCopyEl.textContent=tr('coop.copied'); setTimeout(()=>{ if(coopHudCopyEl) coopHudCopyEl.textContent=t; },1200); } };
+  const done = ()=>{ btn.textContent=tr('coop.copied'); setTimeout(()=>{ btn.textContent=tr('coop.copy'); },1400); };
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(url).then(done).catch(()=>coopCopyFallback(url, done));
   } else coopCopyFallback(url, done);
 }
 function coopCopyFallback(url, done){
   try{ const ta=document.createElement('textarea'); ta.value=url; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); }
-  catch{ toast('Invite: '+url); }
+  catch{ toast(url, 6000); }
 }
 function coopSetStatus(connected){
   coopConnected = !!connected;
-  if(coopHudDotEl){ coopHudDotEl.classList.toggle('on', coopConnected); coopHudDotEl.title = coopConnected ? tr('coop.connected') : tr('coop.reconnecting'); }
+  if(coopHudEl){ coopHudEl.classList.toggle('off', !coopConnected); coopHudEl.firstChild.textContent = coopConnected ? '' : tr('coop.reconnecting'); }
 }
-function coopUpdateHudRoom(){
-  if(coopHudRoomEl) coopHudRoomEl.textContent = ((coop && coop.room) || _coopRoom || '----');
-}
+var coopHudKey = '';                              // a kirajzolt névsor: a sorokat csak változáskor építjük újra, az élet-csík külön frissül
 function coopUpdateHudPlayers(){
   if(!coopHudPlayersEl) return;
-  const frag = document.createDocumentFragment();
-  const me = document.createElement('li'); me.className='me';
-  me.innerHTML = '<span class="pd"></span>'; me.appendChild(document.createTextNode(tr('coop.you')));
-  frag.appendChild(me);
-  for(const p of coopPeers.values()){
-    const li = document.createElement('li');
-    li.innerHTML = '<span class="pd"></span>'; li.appendChild(document.createTextNode(p.name||'Archer'));
-    frag.appendChild(li);
-  }
-  coopHudPlayersEl.replaceChildren(frag);
+  const key = [...coopPeers].map(([id,p])=>id+p.name).join('|');
+  if(key!==coopHudKey || !coopHudPlayersEl.childNodes.length){ coopHudKey = key; const frag = document.createDocumentFragment();
+    for(const p of coopPeers.values()){ const li=document.createElement('li'), dot=document.createElement('span'), nm=document.createElement('span'), bar=document.createElement('span'); p.fill=document.createElement('i'); p.row=li; p.hpShown=-1;
+      dot.className='pd'; dot.style.background='#'+p.color.toString(16).padStart(6,'0'); nm.className='nm'; nm.textContent=p.name; bar.className='ph'; bar.appendChild(p.fill); li.append(dot,nm,bar); frag.appendChild(li); }
+    if(!coopPeers.size){ const li=document.createElement('li'); li.className='none'; li.textContent=tr('coop.alone'); frag.appendChild(li); }
+    coopHudPlayersEl.replaceChildren(frag); document.body.style.setProperty('--coopn', Math.max(1,coopPeers.size)); }
+  for(const p of coopPeers.values()){ const hp = p.alive===false?0:(p.hp==null?100:p.hp); if(hp===p.hpShown) continue; p.hpShown=hp;
+    p.fill.style.transform='scaleX('+clamp(hp/100,0,1)+')'; p.row.classList.toggle('low', hp>0&&hp<35); p.row.classList.toggle('down', hp<=0); }
 }
 /* ---- reconnect resync: rebuild peer/monster bookkeeping from a fresh welcome ----
    Clears any avatar/monster the new snapshot doesn't mention so reconnects can't
@@ -391,10 +369,15 @@ function coopResync(info){
   coopRemoteById.clear();
   // (re)create avatars for everyone still here (coopMakePeer is idempotent)
   if(Array.isArray(info.players)) for(const p of info.players){ if(p.id!==coopMyId) coopMakePeer(p.id, p.name); }
-  coopUpdateHudRoom();
   coopUpdateHudPlayers();
 }
 
+/* hívónév: gépenként egyszer sorsolt, megmarad — így a csapattársak megkülönböztethetők (eddig mindenki "Archer" volt) */
+function coopMyName(){
+  const N=['Sólyom','Hiúz','Farkas','Bagoly','Medve','Róka','Karvaly','Borz','Szarvas','Holló','Vidra','Nyest']; let n=null;
+  try{ n=localStorage.getItem('mr_name'); if(!n){ n=N[Math.floor(Math.random()*N.length)]; localStorage.setItem('mr_name',n); } }catch(_e){}
+  return (n||N[0]).slice(0,24);
+}
 /* --- connect (only if ?room present) --- */
 function coopConnect(){
   if(!_coopRoom || coop) return;
@@ -403,7 +386,7 @@ function coopConnect(){
   startScreen.classList.add('hide');   // FEJLESZTÉS: co-opban a várószoba veszi át a #start helyét (a welcome-ig se villanjon a sima Start)
   coop = connectCoop({
     room: _coopRoom==='NEW' ? undefined : _coopRoom,
-    name: 'Archer',
+    name: coopMyName(),
     onWelcome: (info)=>{ const reconnected = coopWelcomed; coopWelcomed=true; coopMyId=info.id; coopHost=info.host||coopHost; coopResync(info); if(typeof info.wave==='number') coopWaveNum=info.wave; coopSetStatus(true); toast((reconnected?tr('coop.reconnect'):'CO-OP: ')+info.room);
       if(Array.isArray(info.players)) coopWaitRoster=info.players.map(p=>({id:p.id,name:p.name,playing:!!p.playing}));
       if(!coopStarted && !running){ if(info.phase==='playing'){ coopHideWait(); beginPlay(); } else { coopShowWait(); } }   // FÁZIS-KAPU: 'lobby'->várószoba; 'playing'->late-join EGYBŐL beginPlay (különben üres aréna/láthatatlan troll)
@@ -420,9 +403,10 @@ function coopConnect(){
         const peer = coopMakePeer(pv.id, pv.name);
         if(pv.pos){
           const yaw = (typeof pv.yaw==='number') ? pv.yaw + Math.PI : (peer.buf.length?peer.buf[peer.buf.length-1].yaw:0); // server yaw -> face roughly correct
-          coopPushSnap(peer.buf, pv.pos.x, (pv.pos.y!=null?pv.pos.y:1.7)-1.7, pv.pos.z, yaw);   // FIX: az avatar origója a LÁBÁNÁL van -> a kamera-magasságot (1.7) kell levonni, hogy a földön álljon (nem lebeg)
+          coopPushSnap(peer.buf, pv.pos.x, (pv.pos.y!=null?pv.pos.y:1.7)-1.7, pv.pos.z, yaw, +pv.pitch||0);   // FIX: az avatar origója a LÁBÁNÁL van -> a kamera-magasságot (1.7) kell levonni, hogy a földön álljon (nem lebeg)
           peer.has=true;
         }
+        if(typeof pv.hp==='number') peer.hp=pv.hp; peer.alive=pv.alive!==false;
       }
       coopReconcileMonsters(s.monsters);
       if(coopHudEl) coopUpdateHudPlayers();
@@ -443,8 +427,8 @@ function coopConnect(){
     onOpen:       ()=>{ /* socket up; "connected" is confirmed on welcome (re-join in flight) */ },
     onClose:      ()=>{ coopSetStatus(false); /* net-client auto-reconnects; welcome re-greens the dot */ },
   });
-  // Build the in-game co-op HUD once (room code + copy-invite + players + status dot).
-  coopBuildHud(); coopUpdateHudRoom(); coopUpdateHudPlayers(); coopSetStatus(false);
+  // csapatpanel + meghívó-gombok (egyszer)
+  coopBuildHud(); coopUpdateHudPlayers(); coopSetStatus(false);
   // In co-op the server owns spawns/waves; clear any local spawn intent so nothing local fires.
   toSpawn = 0; spawnAngles = [];
 }

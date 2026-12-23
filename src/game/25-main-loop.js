@@ -413,6 +413,7 @@ sGeo.attributes.position.needsUpdate=true;
     const n1=Math.sin(tt*31.7)+Math.sin(tt*52.3+1.3)*0.6, n2=Math.sin(tt*27.1+2.1)+Math.sin(tt*61.9)*0.6, n3=Math.sin(tt*36.4+0.7)+Math.sin(tt*44.8+4.2)*0.6;
     camera.position.x+=n1*sk*0.20; camera.position.y+=n2*sk*0.20; camera.position.z+=n3*sk*0.12; camera.rotation.z+=n1*sk*0.022;
     shake*=Math.pow(0.0015,dt); }
+  placeDmgNums();
 }
 
 /* szakasz(a,b) – pont(p) távolság */

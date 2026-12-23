@@ -82,7 +82,7 @@ const runeSeal=(function(){
   for(let i=0;i<16;i++){ x.save(); x.rotate(i*6.283/16); x.translate(0,-182); x.lineWidth=4; x.beginPath();
     let px=(R()-0.5)*14, py=-14; x.moveTo(px,py); for(let k=0;k<3+((R()*3)|0);k++){ px=(R()-0.5)*26; py+=6+R()*9; x.lineTo(px,Math.min(15,py)); } x.stroke(); x.restore(); }
   const tex=new THREE.CanvasTexture(c);
-  const m=new THREE.Mesh(new THREE.CircleGeometry(3.25,48), new THREE.MeshBasicMaterial({map:tex,color:0x36c5ff,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  const m=new THREE.Mesh(flatDisc(3.25,48), new THREE.MeshBasicMaterial({map:tex,color:0x36c5ff,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2}));
   m.rotation.x=-Math.PI/2; m.position.y=0.17; scene.add(m); enableBloom(m); return m;
 })();
 

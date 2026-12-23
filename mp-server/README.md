@@ -48,6 +48,17 @@ node --input-type=module -e "import('ws').then(({WebSocket:W})=>{const s=new W('
 
 You should see `hello`, then `welcome`, then periodic `state` frames.
 
+### Limits (environment variables)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MSG_RATE` | `80` | Messages per second one socket may send on average (an honest client needs well under 50). |
+| `MSG_BURST` | `400` | Messages it may send at once, e.g. the backlog after a short network stall. |
+| `MAX_CLIENTS` | `400` | Open sockets on this server; more are refused with `503`. |
+
+Messages above the limit are dropped, and a socket that keeps flooding is closed. A socket that does not join a
+room within 15 seconds is closed too. `tests/coop-server.test.cjs` checks this against the running server.
+
 ---
 
 ## Run via Docker

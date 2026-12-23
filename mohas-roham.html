@@ -191,6 +191,7 @@
           <button class="gfxbtn setchip" data-tog="gore" data-i18n="ui.setGore">Vér</button>
         </div>
       </div>
+    <button class="gfxbtn coopInvite hide">MEGHÍVÓ LINK MÁSOLÁSA</button>
     <button id="resumeBtn">FOLYTATÁS ▶</button>
   </div>
 </div>
@@ -228,12 +229,13 @@
   <div class="card">
     <div class="eyebrow">CO-OP · VÁRÓTEREM</div>
     <h1>VÁRÓTEREM</h1>
-    <p>Szoba: <b id="coopWaitCode" style="color:#7fe2ff;letter-spacing:.18em">----</b></p>
+    <p>Szoba: <b id="coopWaitCode">----</b></p>
+    <button class="gfxbtn coopInvite">MEGHÍVÓ LINK MÁSOLÁSA</button>
     <div class="keys">A csapat együtt indul. Bárki megnyomhatja a STARTOT.</div>
-    <div class="brief-h" style="text-align:left">Csapat (<span id="coopWaitCount">1</span>)</div>
-    <ul id="coopWaitList" style="list-style:none;margin:6px 0 18px;padding:0;text-align:left;display:inline-block;"></ul>
+    <div class="brief-h">Csapat (<span id="coopWaitCount">1</span>)</div>
+    <ul id="coopWaitList"></ul>
     <button id="coopStartBtn">START ▶</button>
-    <div class="brief-hint" style="margin-top:14px">mindenki egyszerre indul</div>
+    <div class="brief-hint">mindenki egyszerre indul</div>
   </div>
 </div>
 <script type="module" src="./src/main.js"></script>

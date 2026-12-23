@@ -160,7 +160,8 @@ const STY_FRAG={
     '  diffuseColor.rgb*=(1.0-smoothstep(0.020,0.0,cr)*0.42*cm)*(1.0+0.10*smoothstep(0.05,0.022,cr)*cm);',          // megszakadó, függőleges repedések világos éllel
     '  diffuseColor.rgb*=0.93+0.14*sn3(vec3(vWP.x*0.5,vWP.y*3.1+n1*2.0,vWP.z*0.5));',          // rétegzettség
     '  float moss=smoothstep(0.50,0.74,vWN.y+(n2-0.5)*0.6+(n1-0.5)*0.35);',
-    '  diffuseColor.rgb=mix(diffuseColor.rgb, vec3(0.15,0.30,0.11)*(0.7+0.6*n3), moss*0.9);',          // moha a felfelé néző felületeken
+    '  if(moss>0.01){ float h=sn3(vWP*5.4+50.0)*0.5+mix(0.5,sn3(vWP*24.0),smoothstep(18.0,6.0,length(vViewPosition)))*0.5;',          // moha a felfelé néző felületeken: párnák, közelről szálak is
+    '    moss*=smoothstep(0.06,0.30,moss+h*0.7-0.40); diffuseColor.rgb=mix(diffuseColor.rgb, mix(vec3(0.045,0.095,0.026),vec3(0.205,0.330,0.082),h*h*1.25+0.06)*(0.78+0.44*n2), moss*0.94); }',
     '  diffuseColor.rgb*=mix(0.5,1.0,smoothstep(-0.1,0.8,vWP.y)); }' ].join('\n'),                       // talaj-közeli sötétedés
   bark:[ '{ float a=sn3(vec3(vWP.x*4.2,vWP.y*0.55,vWP.z*4.2)), b=sn3(vec3(vWP.x*12.0,vWP.y*1.7,vWP.z*12.0));',
     '  float groove=smoothstep(0.40,0.5,a)*(1.0-smoothstep(0.5,0.60,a));',

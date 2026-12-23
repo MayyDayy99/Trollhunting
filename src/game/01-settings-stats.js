@@ -1,7 +1,7 @@
 /* ===================== TURBÓ: új feliratok (HU/EN) + mentett beállítások + futam-statisztika ===================== */
 I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'KITÉRÉS · Q', combo:'sorozat', best:'rekord {n}', boss:'TROLL KIRÁLY',
   bossWave:'HULLÁM {n} — ☠ A TROLL KIRÁLY!', bossDown:'☠ A KIRÁLY ELESETT! +{n}', slam:'FÖLDRENGÉS — UGORJ!', perfect:'TÖKÉLETES!', flawless:'SÉRTETLEN HULLÁM +{n}',
-  over:'TÚLTÖLTÉS {n}', inv:'SÉRTHETETLEN {n}', next:'következő hullám: {n}', streaks:['DUPLA','TRIPLA','ÖLDÖKLÉS','MEGÁLLÍTHATATLAN','LEGENDA'],
+  over:'TÚLTÖLTÉS {n}', inv:'SÉRTHETETLEN {n}', next:'új hullám {n} mp múlva', streaks:['DUPLA','TRIPLA','ÖLDÖKLÉS','MEGÁLLÍTHATATLAN','LEGENDA'],
   setSens:'Egér-érzékenység', setFov:'Látószög', setVol:'Hangerő', setInv:'Fordított Y', setNums:'Sebzés-számok', setShake:'Képrázkódás',
   setHint:'A beállítások a böngészőben megmaradnak. A kontroller csatlakoztatva automatikusan működik.',
   statKills:'leterített troll', statHead:'fejlövés', statAcc:'pontosság', statCombo:'legjobb sorozat', statTime:'túlélt idő', statReact:'elemi reakció',
@@ -10,7 +10,7 @@ I18N.hu.ui={ runHint:'FUT', tabSet:'Beállítások', dash:'KITÉRÉS', dashKey:'
   tipPerfect:'<b>Tökéletes lövés:</b> engedd el abban a pillanatban, amikor a célkereszt-gyűrű <b>aranyra</b> vált — +30% sebzés. <b>Sorozat:</b> a gyors egymás utáni ölések pont-szorzót építenek.' };
 I18N.en.ui={ runHint:'RUN', tabSet:'Settings', dash:'DASH', dashKey:'DASH · Q', combo:'streak', best:'best {n}', boss:'TROLL KING',
   bossWave:'WAVE {n} — ☠ THE TROLL KING!', bossDown:'☠ THE KING HAS FALLEN! +{n}', slam:'GROUND SLAM — JUMP!', perfect:'PERFECT!', flawless:'FLAWLESS WAVE +{n}',
-  over:'OVERCHARGE {n}', inv:'INVULNERABLE {n}', next:'next wave: {n}', streaks:['DOUBLE','TRIPLE','RAMPAGE','UNSTOPPABLE','LEGENDARY'],
+  over:'OVERCHARGE {n}', inv:'INVULNERABLE {n}', next:'next wave in {n} s', streaks:['DOUBLE','TRIPLE','RAMPAGE','UNSTOPPABLE','LEGENDARY'],
   setSens:'Mouse sensitivity', setFov:'Field of view', setVol:'Volume', setInv:'Invert Y', setNums:'Damage numbers', setShake:'Screen shake',
   setHint:'Settings are saved in your browser. A connected gamepad works automatically.',
   statKills:'trolls slain', statHead:'headshots', statAcc:'accuracy', statCombo:'best streak', statTime:'time survived', statReact:'reactions',

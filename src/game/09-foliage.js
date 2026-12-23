@@ -161,15 +161,16 @@ const FERN_TINT={n:[0.72,0.98,1.3],e:[0.9,1.15,0.9],s:[1.5,1.05,0.6],w:[1.12,0.8
 
 // ---- GOMBÁK: vörös kalapú csoportok a fák tövében, világító kék-ibolya gombák nyugaton és a víz mellett ----
 const GLOWSHROOMS=[];
-(function(){ const ST=MUSH_STEM.clone(); ST.translate(0,0.22,0); const CAP=MUSH_CAP, cc=CAP.attributes.color, capCol=(x,y,z,i)=>[cc.getX(i),cc.getY(i),cc.getZ(i)];
-  const capN=CAP.toNonIndexed(), cn=capN.attributes.color, G=decoGeo([{geo:ST,c:0xe8dcc2},{geo:capN,c:(x,y,z,i)=>[cn.getX(i),cn.getY(i),cn.getZ(i)],x:0.03,y:0.42,sy:0.72}]);
+(function(){ const ST=MUSH_STEM, CAP=MUSH_CAP;
+  const G=decoGeo([{geo:ST,c:0xe8dcc2},{geo:MUSH_RING,c:0xf2e6cc,x:0.022},{geo:CAP,c:(x,y,z)=>{ const r=Math.hypot(x-0.03,z), h=y-0.42; if(h<0.03 && r<0.28) return r>0.1?[0.74,0.60,0.44]:[0.30,0.22,0.16]; const k=clamp(h/0.21,0,1); return [lerp(0.60,0.47,k),lerp(0.085,0.026,k),lerp(0.030,0.014,k)]; },x:0.03,y:0.42},{geo:MUSH_DOTS,c:0xf6ead2,x:0.03,y:0.42}]);
   const gills=new THREE.CircleGeometry(0.27,14); gills.rotateX(Math.PI/2);
-  const GL=decoGeo([{geo:ST,c:0xa9dfe8,glow:0.18},{geo:CAP,c:(x,y,z)=>{ const k=clamp((y-0.4)/0.24,0,1); return [0.10+0.16*k,0.42+0.3*k,0.78+0.2*k]; },x:0.03,y:0.42,sy:0.8,glow:0.42,tint:1},{geo:gills,c:0x9fe8ff,x:0.03,y:0.41,glow:0.7,tint:1}]);
+  const GL=decoGeo([{geo:ST,c:0xa9dfe8,glow:0.18},{geo:CAP,c:(x,y,z)=>{ const k=clamp((y-0.4)/0.24,0,1); return [0.10+0.16*k,0.42+0.3*k,0.78+0.2*k]; },x:0.03,y:0.42,sy:0.8,glow:0.42,tint:1},{geo:gills,c:0x9fe8ff,x:0.03,y:0.405,glow:0.7,tint:1}]);
+  const taken=[], room=(x,z,s)=>{ const r=0.3*s; for(const q of taken) if(Math.hypot(q[0]-x,q[1]-z)<(q[2]+r)*0.9) return false; taken.push([x,z,r]); return true; };   // a kalapok nem nőnek egymásba (az egyik szára átdöfte a másikat)
   const N=MOBILE_INPUT?50:120, spots=[]; for(let i=0;i<34;i++) spots.push(growSpot(5,50,0.9));
-  scatter(G,decoMat,N,i=>{ const b=spots[i%spots.length], a=rand(0,6.283), r=rand(0,0.8), x=b[0]+Math.cos(a)*r, z=b[1]+Math.sin(a)*r; if(LEVEL.path(x,z)>0.4||LEVEL.water(x,z)) return null; const s=rand(0.35,1.35)*(r<0.3?1.15:0.8); return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12)}; },{cast:!MOBILE_INPUT,thin:true});
+  scatter(G,decoMat,N,i=>{ const b=spots[i%spots.length]; for(let k=0;k<6;k++){ const a=rand(0,6.283), r=rand(0,0.8)+k*0.05, x=b[0]+Math.cos(a)*r, z=b[1]+Math.sin(a)*r, s=rand(0.35,1.35)*(r<0.3?1.15:0.8); if(LEVEL.path(x,z)>0.4||LEVEL.water(x,z)||!room(x,z,s)) continue; return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12)}; } return null; },{cast:!MOBILE_INPUT,thin:true});
   const M=MOBILE_INPUT?26:64, pos=[], cl=[]; let base=null;
-  scatter(GL,decoMat,M,i=>{ if(i%4===0) base=growSpot(8,50,0.7,(x,z)=>{ const d=LEVEL.district(x,z); return d.w>0.45||LEVEL.wet(x,z)>0.15||Math.random()<0.06; }); const a=rand(0,6.283), r=i%4?rand(0.25,0.9):0, x=base[0]+Math.cos(a)*r, z=base[1]+Math.sin(a)*r, s=i%4?rand(0.5,1.0):rand(1.1,1.9), w=LEVEL.district(x,z), v=w.w*w.k>0.4;
-    if(LEVEL.water(x,z)) return null; if(i%4===0) GLOWSHROOMS.push({x,z,y:0.5*s,v}); pos.push(x,GROUND_Y+0.5*s,z); cl.push(...(v?[0.62,0.36,1.0]:[0.32,0.78,1.0])); return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12),c:v?0xd09cff:0xffffff}; },{bloom:true});
+  scatter(GL,decoMat,M,i=>{ if(i%4===0) base=growSpot(8,50,0.7,(x,z)=>{ const d=LEVEL.district(x,z); return d.w>0.45||LEVEL.wet(x,z)>0.15||Math.random()<0.06; }); let x, z, s, ok=false; for(let k=0;k<6 && !ok;k++){ const a=rand(0,6.283), r=i%4?rand(0.25,0.9)+k*0.06:0; x=base[0]+Math.cos(a)*r; z=base[1]+Math.sin(a)*r; s=i%4?rand(0.5,1.0):rand(1.1,1.9); ok=room(x,z,s); }
+    const w=LEVEL.district(x,z), v=w.w*w.k>0.4; if(!ok||LEVEL.water(x,z)) return null; if(i%4===0) GLOWSHROOMS.push({x,z,y:0.5*s,v}); pos.push(x,GROUND_Y+0.5*s,z); cl.push(...(v?[0.62,0.36,1.0]:[0.32,0.78,1.0])); return {x,z,s,rx:rand(-0.12,0.12),rz:rand(-0.12,0.12),c:v?0xd09cff:0xffffff}; },{bloom:true});
   const pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); pg.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));
   const halo=new THREE.Points(pg,new THREE.PointsMaterial({map:GLOW,size:1.7,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:0.34,depthWrite:false,blending:THREE.AdditiveBlending})); halo.frustumCulled=false; scene.add(halo); enableBloom(halo);
 })();

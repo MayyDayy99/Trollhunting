@@ -96,6 +96,7 @@ const AUD=(function(){
       nz(t,0.22,0.28,'highpass',2400,0.8); tone(120,t+0.02,0.5,'sawtooth',0.2,38); nz(t+0.04,0.6,0.22,'lowpass',300,0.7); },
     bowDraw(){ if(!ok())return; if(play('bowDraw',0.3,{max:1})) return; const t=ctx.currentTime;   // íj-feszítés: fa nyikorgás + húr
       nz(t,0.32,0.035,'bandpass',420,4); tone(160,t,0.3,'triangle',0.025,230); },
+    peerShot(d){ if(ok()) play('twang',0.26/(1+d*0.10),{rate:0.98+Math.random()*0.08,cd:0.03}); },   // co-op társ íja: a távolsággal halkul
     bowStop(){ if(ok()) stop('bowDraw'); },   // elengedéskor a nyikorgás elhalkul
     twang(c){ if(!ok())return; const t=ctx.currentTime, k=Math.min(1.75,c||0); stop('bowDraw');
       if(play('twang',0.28+0.12*Math.min(1,k),{rate:(1.08-0.08*k)*(0.97+Math.random()*0.06),cd:0.04})) return;   // erősebb húzás -> mélyebb húr; Megosztott Lövésnél egyszer szól

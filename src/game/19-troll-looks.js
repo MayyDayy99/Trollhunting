@@ -73,9 +73,14 @@ function spawnDmgNum(x,y,z,txt,cls){
   d.e.textContent=txt; d.e.className='dn '+(cls||''); d.e.style.display='block'; }
 function updateDmgNums(dt){
   tickTrollPrep(); tickSplitShards(dt); _rimT.value=(_rimT.value+dt)%1000;   // a troll-bőr izzásának órája
+  for(const d of dnPool) if(d.life>0 && (d.t+=dt)>=d.life){ d.life=0; d.e.style.display='none'; }
+}
+// a kamera végleges állása UTÁN fut (25-main-loop vége): gyors fordulásnál sem marad le a szám a trolltól
+function placeDmgNums(){
+  if(!dnPool.some(d=>d.life>0)) return;
+  camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   const hw=innerWidth*0.5, hh=innerHeight*0.5;
-  for(const d of dnPool){ if(d.life<=0) continue; d.t+=dt; const k=d.t/d.life;
-    if(k>=1){ d.life=0; d.e.style.display='none'; continue; }
+  for(const d of dnPool){ if(d.life<=0) continue; const k=d.t/d.life;
     _dnV.copy(d.p).project(camera);
     if(_dnV.z>1){ d.e.style.opacity='0'; continue; }
     const sx=_dnV.x*hw+hw+d.vx*k, sy=-_dnV.y*hh+hh-(46*easeOutCubic(k)), pop=k<0.14?(0.5+k/0.14*0.8):(1.3-Math.min(1,(k-0.14)/0.2)*0.3);

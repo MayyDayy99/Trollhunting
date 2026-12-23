@@ -1,6 +1,9 @@
 /* ===================== Aréna / díszlet ===================== */
 applyStylized(groundMat,'ground');
-const groundGeo=new THREE.CircleGeometry(64,96);
+/* fekvő korong az origó körül: a legyező közepe NEM a (0,0) pont. Oda születik a játékos, és ott a középső csúcs pontosan a kamera síkjába esne (w=0):
+   ezt a szoftveres megjelenítő elszámolja (a talaj helyén zöld csíkos fal állt az első mozdulatig). */
+function flatDisc(r, seg){ const g=new THREE.CircleGeometry(r,seg), x=0.41, y=0.27; g.attributes.position.setXY(0,x,y); g.attributes.uv.setXY(0,(x/r+1)/2,(y/r+1)/2); return g; }
+const groundGeo=flatDisc(64,96);
 groundGeo.rotateX(-Math.PI/2);   // forgatás a geometriába égetve, hogy a radialTint világ-XZ-ben dolgozzon
 radialTint(groundGeo, 0xffffff, 0xb4c0b4, 64);                       // világos mohás közép -> hűvös-sötét perem
 mottleTint(groundGeo, [0x33503a,0x2b4531,0x4a6b41,0x4d3d2a], 0.72);  // moha/föld foltok (a repeatelt textúra-monotónia ellen)
@@ -110,9 +113,15 @@ function rock(x,z,r){
   return m; }
 const swayers=[];
 const MUSH_STEM=(function(){ const g=new THREE.CylinderGeometry(0.075,0.12,0.44,8,2,true), p=g.attributes.position; for(let i=0;i<p.count;i++){ const y=p.getY(i), t=(y+0.22)/0.44; p.setX(i,p.getX(i)*(1+0.18*Math.sin(t*3.1))+0.03*t*t); p.setZ(i,p.getZ(i)*(1+0.18*Math.sin(t*3.1))); } p.needsUpdate=true; g.translate(0,0.22,0); g.computeVertexNormals(); return g; })();
-const MUSH_CAP=(function(){ const g=new THREE.SphereGeometry(0.3,20,9,0,6.2832,0,Math.PI/2), p=g.attributes.position;   // perem enyhén lekunkorodik
-  for(let i=0;i<p.count;i++){ const y=p.getY(i); if(y<0.06){ const k=1-y/0.06; p.setY(i,y-0.035*k); } } g.computeVertexNormals();
-  vcolAttr(g,(x,y,z)=>{ const spot=vnoise3(x*11+3,y*11,z*11)>0.66 && y>0.05; return spot?[1.0,0.97,0.9]:[0.77,0.27,0.24]; }); return g; })();
+// légyölő galóca: esztergált kalap vastag peremmel és lemezekkel; a pöttyök külön, domború korongok, így közelről is élesek; a száron gallér
+const MUSH_PROF=[[0.055,0.028],[0.265,-0.012],[0.302,0.006],[0.312,0.040],[0.282,0.104],[0.215,0.164],[0.115,0.206],[0,0.220]];
+const MUSH_CAP=new THREE.LatheGeometry(MUSH_PROF.map(q=>new THREE.Vector2(q[0],q[1])),16), MUSH_RING=new THREE.LatheGeometry([[0.140,0.270],[0.128,0.292],[0.074,0.338]].map(q=>new THREE.Vector2(q[0],q[1])),10);
+const MUSH_DOTS=(function(){ const top=MUSH_PROF.slice(3), pos=[], nor=[], N=13, K=7;
+  for(let i=0;i<N;i++){ const r=0.292*Math.sqrt((i+0.35)/N), a=i*2.4+0.4, s=(0.046-0.05*r)*(0.8+0.45*((i*0.618)%1)); let j=0; while(j<top.length-2 && top[j+1][0]>r) j++; const p=top[j], q=top[j+1], t=(p[0]-r)/(p[0]-q[0]), y=lerp(p[1],q[1],t), nl=Math.hypot(q[1]-p[1],p[0]-q[0]);
+    const c=Math.cos(a), n=Math.sin(a), nr=(q[1]-p[1])/nl, ny=(p[0]-q[0])/nl, C=[r*c,y,r*n], U=[nr*c,ny,nr*n], T=[-n,0,c], B=[ny*c,-nr,ny*n];   // a kalap helyi síkja: normál, érintő, lejtő
+    const at=(k,h)=>{ const w=k*6.2832/K, x=Math.cos(w)*s, z=Math.sin(w)*s; pos.push(...[0,1,2].map(m=>C[m]+T[m]*x+B[m]*z+U[m]*h)); nor.push(...[0,1,2].map(m=>U[m]+(h<0?(T[m]*x+B[m]*z)/s*0.9:0))); }, mid=()=>{ pos.push(...[0,1,2].map(m=>C[m]+U[m]*0.017)); nor.push(...U); };
+    for(let k=0;k<K;k++){ mid(); at(k+1,-0.007); at(k,-0.007); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.normalizeNormals(); return g; })();
 
   /* ---- megalit kőkör (henge) az aréna peremén: vésett, felfelé keskenyedő menhirek körben ---- */
   /* Az upright kövek a BOUND_R-en kívül, sűrűn körben. Mindegyik álló kő ütközőt kap, így a perem fizikailag is zárt. */

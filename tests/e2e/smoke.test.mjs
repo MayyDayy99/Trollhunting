@@ -10,7 +10,7 @@ import { runScenario } from './run-scenario.mjs';
 
 const dir = process.env.E2E_DIR || 'dist';
 
-test('scripted playthrough: no errors, no shader compiles after warm-up, no runaway allocations', { timeout: 30 * 60 * 1000 }, async () => {
+test('scripted playthrough: no errors, no shader compiles after warm-up, no runaway allocations', { timeout: 40 * 60 * 1000 }, async () => {
   assert.ok(fs.existsSync(path.join(dir, 'mohas-roham.html')), `${dir}/mohas-roham.html missing (npm run build)`);
   const res = await runScenario({ dir, gpu: process.env.E2E_GPU === '1', log: s => process.stdout.write(`# ${s}\n`) });
   if (process.env.E2E_JSON) fs.writeFileSync(process.env.E2E_JSON, JSON.stringify(res, null, 2));

@@ -47,7 +47,7 @@ function lodIndexInto(geo,cell,I,n0,at,end){   // -> hány index került I-be az
 function trollLodBuild(e){ const g=e.sm.geometry, I=g.index.array, n0=g.userData.lodN; e.wait=false; let at=n0;
   for(let l=0;l<2;l++){ const c=lodIndexInto(g,LOD_CELL[l],I,n0,at,I.length); if(!c) break; e.r[l+1]=[at,c]; at+=c; }
   if(at>n0) g.index.needsUpdate=true; }
-function trollLodAdd(sm,m){ if(sm.geometry.userData.lodN) TROLL_LODS.push({sm,m,wait:true,lv:0,r:[[0,sm.geometry.userData.lodN],null,null]}); }
+function trollLodAdd(sm,m){ if(sm.geometry.userData.lodN) TROLL_LODS.push({sm,m,wait:true,lv:0,d:0,r:[[0,sm.geometry.userData.lodN],null,null]}); }
 function trollLodRange(e,l){ while(l && !e.r[l]) l--; e.sm.geometry.setDrawRange(e.r[l][0],e.r[l][1]); }
 function trollLodDrop(m,build){ for(let i=TROLL_LODS.length-1;i>=0;i--) if(TROLL_LODS[i].m===m){ if(build) trollLodBuild(TROLL_LODS[i]); TROLL_LODS.splice(i,1); } }
 
@@ -60,7 +60,8 @@ RCULL=(function(){
   function blit(a,b){ const p=renderer.properties, st=renderer.state, w=a.width, h=a.height; st.bindFramebuffer(gl.READ_FRAMEBUFFER,p.get(a).__webglFramebuffer); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER,p.get(b).__webglFramebuffer);
     gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST); st.bindFramebuffer(gl.READ_FRAMEBUFFER,null); st.bindFramebuffer(gl.FRAMEBUFFER,p.get(b).__webglFramebuffer); }
   const fromKeep=()=>blit(keep,key.shadow.map);
-  function dynamicPass(lights,sc,cam){ const l=gfxTier==='high'?1:2; for(const e of TROLL_LODS) trollLodRange(e,l); base.call(sm,lights,sc,cam); for(const e of TROLL_LODS) trollLodRange(e,e.lv); }   // az árnyéktérkép egy pontja 6 (magas) / 12 cm
+  // az árnyéktérkép egy pontja 6 (magas) / 12 cm: a finomabb árnyék-modell csak közelről számít, és az árnyék sosem részletesebb, mint maga a troll a képen
+  function dynamicPass(lights,sc,cam){ const hi=gfxTier==='high'; for(const e of TROLL_LODS) trollLodRange(e,hi&&e.d<12&&e.lv<2?1:2); base.call(sm,lights,sc,cam); for(const e of TROLL_LODS) trollLodRange(e,e.lv); }
   function shadowPass(lights,sc,cam){
     if(!sm.enabled || (!sm.autoUpdate && !sm.needsUpdate)) return;
     if(!ready || lights.length!==1 || lights[0]!==key){ dynamicPass(lights,sc,cam); return; }
@@ -116,7 +117,7 @@ RCULL=(function(){
   const LOD_PX={low:5,medium:4,high:3};   // ennyi képpontnál kisebb részlet maradhat el (a belső felbontáson)
   function trollLods(){ const c=camera.position, D=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)*LOD_PX[gfxTier]); let left=1;
     for(const e of TROLL_LODS){ if(e.wait){ if(left-->0) trollLodBuild(e); continue; }
-      const p=e.m.g.position, f=Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)/((e.m.g.scale.x||1)*D), l=f>LOD_CELL[1]*(e.lv>1?0.92:1)?2:f>LOD_CELL[0]*(e.lv>0?0.92:1)?1:0; if(l!==e.lv){ e.lv=l; trollLodRange(e,l); } } }
+      const p=e.m.g.position, f=(e.d=Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z))/((e.m.g.scale.x||1)*D), l=f>LOD_CELL[1]*(e.lv>1?0.92:1)?2:f>LOD_CELL[0]*(e.lv>0?0.92:1)?1:0; if(l!==e.lv){ e.lv=l; trollLodRange(e,l); } } }
 
   // betöltéskor, a tereptárgyak megérkezése után és az első rajzolás előtt; a válogatás csak a start() után él (a bemelegítés mindent kirajzol)
   function init(){ if(off()) return; const G=new Set(), weld=(g,k)=>{ if(!G.has(g)){ G.add(g); api.saved+=weldGeo(g)*k; } }; scene.updateMatrixWorld(true);

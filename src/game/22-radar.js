@@ -70,14 +70,14 @@ function drawRadar(t){
   rctx.beginPath(); rctx.arc(cx,cy,3.2,0,6.283); rctx.fillStyle='#eaf2ff'; rctx.fill(); rctx.strokeStyle='rgba(54,197,255,.9)'; rctx.lineWidth=1.4; rctx.stroke();
 }
 
-// RADAR-JELMAGYARÁZAT: egyszer felépítve. Elem = színes pötty (EL.ui, mint az elem-gombok),
+// RADAR-JELMAGYARÁZAT: betöltéskor és nyelvváltáskor épül fel. Elem = színes pötty (EL.ui, mint az elem-gombok),
 // Típus = a KÖZÖS blipPath helperrel rajzolt forma (garantáltan egyezik a radar-blipekkel).
 function buildRadarKey(){
   const box=document.getElementById('radarkey'); if(!box) return;
-  const elItems=[['TŰZ',EL.fire.ui],['JÉG',EL.ice.ui],['MÉREG',EL.poison.ui],['VILLÁM',EL.lightning.ui],['semleges','#c3d2ea']];
-  let html='<div class="rk-h">ELEM · SZÍN</div><div class="rk-el">';
+  const elItems=['fire','ice','poison','lightning'].map(id=>[elementName(id),EL[id].ui]).concat([[tr('legend.neutral'),'#c3d2ea']]);
+  let html='<div class="rk-h">'+tr('legend.element')+'</div><div class="rk-el">';
   for(const [nm,c] of elItems) html+='<span><i style="background:'+c+'"></i>'+nm+'</span>';
-  html+='</div><div class="rk-h">TÍPUS · FORMA</div><div class="rk-ty" id="rk-ty"></div>';
+  html+='</div><div class="rk-h">'+tr('legend.type')+'</div><div class="rk-ty" id="rk-ty"></div>';
   box.innerHTML=html;
   const grid=box.querySelector('#rk-ty'), DPR=Math.min(devicePixelRatio||1,2), S=13;
   for(const id of ['grunt','scout','brute','shard','shaman','spitter','wisp']){
@@ -85,7 +85,7 @@ function buildRadarKey(){
     const cv=document.createElement('canvas'); cv.width=S*DPR; cv.height=S*DPR; cv.style.width=S+'px'; cv.style.height=S+'px';
     const c=cv.getContext('2d'); c.scale(DPR,DPR);
     blipPath(c,S/2,S/2,4.4,id); c.fillStyle='#c3d2ea'; c.fill(); c.strokeStyle='rgba(6,11,20,.72)'; c.lineWidth=1; c.stroke();
-    sp.appendChild(cv); sp.appendChild(document.createTextNode((TROLL_TYPES[id]&&TROLL_TYPES[id].name)||id));
+    sp.appendChild(cv); sp.appendChild(document.createTextNode(tr('legend.'+id)));
     grid.appendChild(sp);
   }
 }

@@ -72,7 +72,7 @@ eased shockwaves, flickering lightning and growing ice shells.
 
 Tests (after `npm install`):
 
-- `npm test` — animation, combat, physics, level-plan, static-world batching and view-culling regressions plus the single-file build check.
+- `npm test` — animation, combat, physics, level-plan, static-world batching, view-culling and co-op server regressions plus the single-file build check.
 - `npm run build && npm run test:e2e` — a scripted playthrough of the built game in
   headless Edge/Chrome (waves, every element, the Forge, spells, freezes, the
   Troll King, VIHAR, dash, melee). It fails on page errors, on shaders compiled
@@ -158,6 +158,9 @@ then (re)start the server — the lobby and in-game HUD will hand out
 `http://192.168.x.x:PORT/...` links that work from any device on the network.
 (`mp-server/.env` is git-ignored since it's machine-specific.)
 
+The server limits how much one client may send and how many can connect; the
+limits and their settings are in **[`mp-server/README.md`](mp-server/README.md)**.
+
 > Co-op is **server-authoritative** (waves, monster sim, elemental status,
 > reactions, chains, scoring) and strictly **opt-in** via `?room=CODE`.
 > Single-player behaves identically whether the server is running or not.
@@ -192,7 +195,7 @@ can always confirm you're playing the latest version.
 | `tools/props/` | Offline prop pipeline: `optimize.mjs` (simplify, WebP textures, rune glow map), `render.mjs` (preview), `to-webp.mjs`. Own `package.json`, not part of the game build. |
 | `src/assets/vfx/`, `tools/vfx/` | Blender-made effects (fire burst, smoke puff, poison pool, dust poof, lightning impact): flipbook atlases plus their `.blend` files and headless build/render scripts ([README](tools/vfx/README.md)). |
 | `build/concat-modules.js` | Vite plugin that joins a folder into one module (with source maps). |
-| `tests/` | Unit tests, build test, `e2e/` browser playthrough + performance probe. |
+| `tests/` | Unit tests (game rules, physics, rendering, co-op server), build test, `e2e/` browser playthrough + performance probe. |
 | `ELEMENTAL-SPEC.md` | The elemental deepening design + implementation spec. |
 | `elemental-ingame.js` | Canonical elemental cinematic-FX reference (`makeRichPool`/`EFX`). |
 | `mp-server/server.js` | Node `ws` co-op server (server-authoritative waves + elemental sim). |

@@ -48,6 +48,8 @@ html.touch #hpbar{height:calc(11px*var(--u));} html.touch #dashrow{margin-top:5p
 html.touch #dmgpop{top:auto;bottom:-28px;right:auto;left:8px;}
 html.touch #buffs{left:calc(10px + env(safe-area-inset-left));top:calc(14px + 76px*var(--u) + env(safe-area-inset-top));bottom:auto;}
 html.touch #buffs .bf{font-size:9px;padding:5px 9px;}
+html.touch #coopHud{left:calc(10px + env(safe-area-inset-left));top:calc(14px + 66px*var(--u) + env(safe-area-inset-top));width:calc(200px*var(--u));padding:4px 9px;font-size:10px;background:rgba(8,14,28,.42);} html.touch #coopHud li{height:15px;grid-template-columns:7px minmax(0,1fr) 38%;} html.touch #coopHud .pd{width:7px;height:7px;}
+html.touch body.coop #buffs{top:calc(26px + 66px*var(--u) + 15px*var(--coopn,1) + env(safe-area-inset-top));}
 html.touch #score{left:auto;right:calc(22px + 100px*var(--u) + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));text-align:right;}
 html.touch #score .n{font-size:calc(22px*var(--u));} html.touch #score small{font-size:8px;}
 html.touch #combo{left:auto;right:calc(22px + 100px*var(--u) + env(safe-area-inset-right));top:calc(14px + 44px*var(--u) + env(safe-area-inset-top));text-align:right;transform-origin:right top;}
@@ -79,4 +81,6 @@ html.touch #powlabel{top:calc(50% + 46px);}
   .card:not(.menucard){padding:14px 18px;} .card h1{font-size:28px;margin:4px 0 6px;}
   .setgrid{gap:7px;margin:4px 0 10px;} .statgrid{margin:8px 0 12px;} .statgrid b{font-size:18px;}
   #over .stat{font-size:16px;}
+  #coopWait .eyebrow{display:none;} #coopWait p{margin:4px 0 8px;} #coopWait .keys{margin:8px 0;} #coopWait .brief-h{margin:8px 0 2px;}
+  #coopWaitList{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px;width:auto;margin:2px auto 12px;}
 }

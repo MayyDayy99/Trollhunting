@@ -115,6 +115,17 @@ const MAX_PLAYERS_DEFAULT = 4;
 const MAX_PLAYERS_CAP     = 4;                            // co-op hard cap
 const MIN_PLAYERS         = 2;                            // co-op design minimum
 
+// ---- Flood guard -----------------------------------------------------------
+// Everything a client sends is relayed to its room or touches the simulation, so one runaway (or hostile) socket could
+// slow the server down for everybody. An honest client sends ~20 player_state frames plus its shots and hits per second,
+// well under 50. Each socket therefore gets a token bucket: MSG_RATE messages per second on average, MSG_BURST at once
+// (a short network stall delivers its backlog in one go). What does not fit is dropped; a socket that keeps flooding is closed.
+const MSG_RATE        = Number(process.env.MSG_RATE || 80);
+const MSG_BURST       = Number(process.env.MSG_BURST || 400);
+const MSG_DROP_LIMIT  = 1000;                             // dropped messages, without a calm period in between
+const MAX_CLIENTS     = Number(process.env.MAX_CLIENTS || 400);   // open sockets on this server
+const JOIN_TIMEOUT_MS = 15000;                            // a socket that never joins a room is closed
+
 // ---- Gameplay tuning (server-authoritative monster sim) --------------------
 // Mirrors the single-player pacing in mohas-roham.html so co-op feels the same.
 const SPAWN_R       = 26;     // (legacy ring radius — radar/scale reference; spawns now come from caves)
@@ -331,11 +342,14 @@ wss.on('connection', (ws) => {
   ws._player = null;
   ws._room = null;
   ws.isAlive = true;
+  ws._bucket = { tokens: MSG_BURST, at: performance.now(), dropped: 0 };
   ws.on('pong', () => { ws.isAlive = true; });
+  const joinTimer = setTimeout(() => { if (!ws._player) ws.terminate(); }, JOIN_TIMEOUT_MS);
 
   send(ws, { t: 'hello', message: 'Troll Hunting co-op server. Send {t:"join"} to start.' });
 
   ws.on('message', (raw) => {
+    if (!allowMessage(ws)) return;
     let msg;
     try { msg = JSON.parse(raw.toString()); }
     catch { return send(ws, { t: 'error', code: 'bad_json', message: 'Message must be JSON.' }); }
@@ -345,9 +359,24 @@ wss.on('connection', (ws) => {
     handleMessage(ws, msg);
   });
 
-  ws.on('close', () => handleLeave(ws));
+  ws.on('close', () => { clearTimeout(joinTimer); handleLeave(ws); });
   ws.on('error', () => handleLeave(ws));
 });
+
+/** Flood guard: is there room for one more message from this socket? (checked before the message is even parsed) */
+function allowMessage(ws) {
+  const b = ws._bucket, now = performance.now();
+  b.tokens = Math.min(MSG_BURST, b.tokens + (now - b.at) * MSG_RATE / 1000);
+  b.at = now;
+  if (b.tokens >= MSG_BURST - 1) b.dropped = 0;   // it has calmed down
+  if (b.tokens >= 1) { b.tokens -= 1; return true; }
+  b.dropped += 1;
+  if (b.dropped === MSG_DROP_LIMIT) {
+    log(`flood: closing ${ws._player ? `${ws._player.name} (${ws._player.id})` : 'a socket without a player'}`);
+    ws.terminate();   // not close(): that would keep reading until the other side agrees
+  }
+  return false;
+}
 
 function handleMessage(ws, msg) {
   // `join` is the only message allowed before a player exists.
@@ -1033,6 +1062,7 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, socket, head) => {
   const { url } = req;
   if (url && url.split('?')[0] === '/ws') {
+    if (wss.clients.size >= MAX_CLIENTS) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   } else {
     socket.destroy();
