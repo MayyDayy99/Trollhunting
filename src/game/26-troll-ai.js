@@ -54,6 +54,8 @@ const _isArm=i=>i===4||i===5||i===8||i===9;
 const SHOT_WIND=0.45, SHOT_OUT=0.8, shotPrep=m=>m.rangedTimer>0 && m.rangedTimer<SHOT_WIND?1-m.rangedTimer/SHOT_WIND:0;
 function shotClock(m,dt,can,cd){ const q=m.rangedTimer; m.rangedTimer=can?q-dt:q>SHOT_WIND?Math.max(SHOT_WIND,q-dt):Math.min(SHOT_WIND,q+dt*1.5);   // fedezékben a célpont: kivár, illetve leengedi
   if(m.rangedTimer>0) return false; m.rangedTimer=cd; m._castRecoil=1; return true; }
+// bénítás vagy fagy megszakítja a megkezdett lövést, varázslatot és nyalábot (ahogy a co-op szerveren is): utána ELÖLRŐL húzza fel, különben a kezében épp csak feltűnő lövedék azonnal elszállna
+function breakShot(m){ if(shotPrep(m)>0) m.rangedTimer=SHOT_WIND; m.casting=0; m.beaming=false; }
 // a troll-ész testtartásai; a súlyokat a 26-troll-wits.js viszi át simán egyikből a másikba (m._pz)
 function witPose(m,s,A){ const z=m._pz, T=s.time;
   if(z.s>0.01) A.blendPose(s.rig,'brace',z.s,'L');
@@ -393,7 +395,7 @@ function trollAI(m, dt, t){
   if(m.frozenSolid<=0 && m.rooted<=0) m.g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*12));
   { let ly=playerYaw-m.g.rotation.y; m._lookYaw=Math.atan2(Math.sin(ly),Math.cos(ly)); }
   trollAmbient(m,dt,t);
-  if(m.rooted>0 || m.frozenSolid>0){ if(m.rooted>0) m.rooted-=dt; m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,0.5,0.1);
+  if(m.rooted>0 || m.frozenSolid>0){ if(m.rooted>0) m.rooted-=dt; breakShot(m); m.arms.R.rotation.x=lerp(m.arms.R.rotation.x,0.5,0.1);
     if(m.atkPhase>0){ m.atkPhase=0; m.atkKind=null; m.atkHit=false; if(m.lungeBase){ p.x=m.lungeBase.x; p.z=m.lungeBase.z; m.lungeBase=null; } m.torso.rotation.set(0,0,0); m.head.rotation.x=0; m.g.scale.set(m.scale,m.scale,m.scale); }   // bénítás lengés közben -> tiszta alapra
     return; }   // bénítás VAGY teljes fagy = mozdulatlan (frozenSolid-et a tickStatus csökkenti)
   const walkAnim=()=>{
@@ -445,7 +447,7 @@ function trollAI(m, dt, t){
       m._landed=d<STRIKE_R(kind,m.scale); onHit(!m._landed); }   // aki közben kitért vagy elhátrált a csapás elől, azt nem éri el
     if(u>=1){ endAtk(); if(q) WITS.struck(m,m._landed); }
   };
-  if(q&&q.panicT>0) m._thr=0;   // pánikban elejti a követ
+  if(q&&q.panicT>0){ m._thr=0; breakShot(m); }   // pánikban elejti a követ, és abbahagyja a varázslást
   if(!coop && (!decoy||m._thr>0) && !(q&&q.panicT>0) && LTAC.siege(m,dt,d)){ walkAnim(); return; }   // a magasban táborozót kővel dobálják; a megkezdett dobást akkor is befejezi, ha közben a farkas magára vonja
   const caster=T.id==='shaman'||T.id==='spitter'||T.id==='wisp';
   if(goal && m.atkPhase<=0 && (!caster || q.mode==='panic')){ m.atkCd-=dt*0.5; m._preRaise=Math.max(0,Math.min(0.55,(m._preRaise||0)+(q.mode==='ring'&&d<7?dt*0.8:-dt*2.5)));   // körbefogva félig emelt fegyverrel várja a sorát

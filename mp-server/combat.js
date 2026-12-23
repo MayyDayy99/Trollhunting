@@ -228,22 +228,22 @@ export function wound(room, p, m, { dmg, el, charge, head, mul = 1, melee = fals
 }
 
 /** The elemental part of a blow. Returns the name of the reaction with what is already on the troll, if there was one. */
-export function strikeElement(room, p, m, el, dmg, charge, head) {
+export function strikeElement(room, p, m, el, dmg, charge, head, maxStun) {
   let id = room.now - m.lastReactT < 0.45 ? null : reactionOf(el, m, m.el);
   if (id) {
     const innate = !reactionOf(el, m, null);                       // only because of what the troll is made of: less often
     if (innate && room.now - m.lastInnateReactT < 2.5) id = null; else { if (innate) m.lastInnateReactT = room.now; gain(p, innate ? ULT.reactInnate : ULT.react); }
   }
-  if (id) { m.lastReactT = room.now; if (!react(room, p, id, m, dmg, charge)) applyStatus(m, el, charge, null, p); return id; }
+  if (id) { m.lastReactT = room.now; if (!react(room, p, id, m, dmg, charge)) applyStatus(m, el, charge, null, p, maxStun); return id; }
   splash(room, p, m.pos.x, m.pos.z, el, dmg, head, m, 1);
   if (el === 'lightning') chain(room, p, m, dmg);
   else if (el === 'poison') addZone(room, 'gas', m.pos.x, m.pos.z, 4.5, { by: p && p.id });
-  applyStatus(m, el, charge, null, p);
+  applyStatus(m, el, charge, null, p, maxStun);
   return null;
 }
 
 /** stacks: null = by the charge of the shot; p: who gets the credit. */
-export function applyStatus(m, el, charge, stacks, p) {
+export function applyStatus(m, el, charge, stacks, p, maxStun = Infinity) {
   const s = STATUS[el]; if (!s) return;
   const add = stacks != null ? stacks : charge != null && charge >= 0.66 ? 2 : 1, dur = s.dur * Math.min((m.resist && m.resist[el]) || 1, 1.6), max = s.maxStacks || 1;
   if (p) m.lastBy = p.id;
@@ -251,7 +251,7 @@ export function applyStatus(m, el, charge, stacks, p) {
   else Object.assign(m, { statusEl: el, statusT: dur, burnAcc: 0, statusStacks: Math.min(max, add) });
   if (el === 'ice') { m.slowMul = iceSlow(m); if (m.statusStacks >= 3 || (charge != null && charge >= 0.85)) freeze(m, 2, p); }
   else if (s.slow < 1) m.slowMul = Math.min(m.slowMul, s.slow);
-  if (s.stun > 0) m.rooted = Math.max(m.rooted, s.stun);
+  if (s.stun > 0) m.rooted = Math.max(m.rooted, Math.min(s.stun, maxStun));
   if (el === 'lightning') m.charged = Math.max(m.charged, 2);
 }
 const iceSlow = m => Math.max(0.25, STATUS.ice.slow + (STATUS.ice.slowRamp || 0) * (m.statusStacks - 1));

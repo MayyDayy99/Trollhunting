@@ -140,7 +140,7 @@ function poisonPool(x,y,z,R,durMul){
   for(let i=0,n=lowFx?3:6;i<n;i++){ const a=rand(0,6.283), rr=R*0.7*Math.sqrt(Math.random());
     RP.spawn(x+Math.cos(a)*rr,gy+0.06,z+Math.sin(a)*rr, 0,rand(0.25,0.7),0, pick([0xc8f26a,0xe2ff9a,0x9fdc4a]), rand(0.16,0.26),rand(0.45,0.6), rand(0.4,0.75), -0.3,1.2, 0.75); }
 }
-function applyStatus(m, elKey, charge, stacksToAdd){
+function applyStatus(m, elKey, charge, stacksToAdd, maxStun=9){
   const def=EL[elKey]; if(!def||!def.status) return;          // ALAP = nincs státusz
   const st=def.status, s=STATUS_CFG[st];
   const add=(stacksToAdd!=null?stacksToAdd:((charge!=null&&charge>=0.66)?2:1));   // teli húrnál 2 stack
@@ -153,7 +153,7 @@ function applyStatus(m, elKey, charge, stacksToAdd){
   if(st==='ice'){ m.slowMul=Math.max(0.25, s.slow + (s.slowRamp||0)*((m.statusStacks||1)-1)); freezeEncase(m);
     if((m.statusStacks||1)>=3 || (charge!=null&&charge>=0.85)) freezeFull(m);   // TELJES FAGY
   } else if(s.slow<1){ m.slowMul=Math.min(m.slowMul||1, s.slow); }
-  if(s.stun>0) m.rooted=Math.max(m.rooted||0, s.stun);        // VILLÁM bénítás a meglévő root-tal
+  if(s.stun>0) m.rooted=Math.max(m.rooted||0, Math.min(s.stun,maxStun));   // VILLÁM bénítás a meglévő root-tal
   if(st==='lightning') m.charged=Math.max(m.charged||0, 2.0); // tölött → jég-túltöltést enged
   if(st==='ice' && m.typeId==='scout') m.dashTimer=0;         // jég megszakítja a kobold lendületét
   if(m._eyeBase==null && m.eyes&&m.eyes[0]) m._eyeBase=m.eyes[0].material.emissive.getHex();

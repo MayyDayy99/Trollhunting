@@ -24,6 +24,7 @@ export const PET = {
   hold: { lv: 2, t: 1.25, tick: 0.38, mul: 0.42 },        // drags small ones down
   howl: { lv: 3, cd: 24, r: 10, n: 3, max: 5, scare: 2.2, at: 0.42, t: 1.45 },   // small ones run
   strong: 5,                                              // from this level its bite carries the full element
+  stun: 0.4,                                              // a lightning bite makes a troll falter; the full stun of an arrow with every bite would hold it for ever
   hurt: 0.55, calm: 4, heal: 6, shy: 0.25, brave: 0.55,   // share of a troll's blow it takes; seconds without a blow until it heals; per second
   down: 12, rise: 0.5, up: 0.7,                           // seconds it lies there; health it gets up with; seconds it takes to get up
   love: { r: 2.6, t: 2.5, heal: 70, owner: 10, quiet: 5.5 },

@@ -110,7 +110,7 @@ function pageRanged() {
     m.g.position.set(2, 0, 8 - dist); M.monsters.push(m);
     const joint = () => attack === 'rock' ? m.fists.L : type === 'shaman' ? m.staffCrystal : type === 'wisp' ? m.fists.R : m.jaw;
     let gap = null, wind = 0, rock = null;
-    for (let i = 0; i < 600 && gap == null; i++) {
+    for (let i = 0; i < 1500 && gap == null; i++) {                         // the wolf is there, too, and may keep the troll busy for a while
       if (attack === 'rock' && i === 30) { M.LTAC.coopRock(m, { x: 2, y: 0, z: 8 }, 1.6); rock = m._rock; }
       const flying = new Set((shots[attack] || []).filter(b => b.active));
       keep(); E.t += 1 / 60; M.update(1 / 60, E.t);

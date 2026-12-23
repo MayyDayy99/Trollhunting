@@ -288,6 +288,12 @@ test('every archer has a wolf that follows, bites, takes orders, and is there fo
   assert.equal(w.send({ t: 'pet', do: 'set', on: false }), null); assert.equal(p.wolf, null); w.run(0.2); assert.equal(G.stateMsg(w.room).pets.length, 0);
 });
 
+test('the lightning bite of a wolf makes a caster falter, it does not silence it for ever', () => {
+  const w = game({ wave: 4, pets: [{ on: true }] }), p = w.P[0], m = w.troll('wisp', 9, 0, { hp: 1e6, speed: 1.5 }); let n = 0, held = 0, longest = 0;
+  w.run(40, () => { w.stand(0, 0, 0, { el: 'lightning' }); p.hp = 100; if (Math.hypot(m.pos.x, m.pos.z) < 5) { m.pos.x = 9; m.pos.z = 0; } n++; if (m.rooted > 0) held++; longest = Math.max(longest, m.rooted); });
+  const bites = w.of('pet', 'bite').length; assert.ok(bites >= 8, bites + ' bites'); assert.ok(longest <= PET.stun + 1e-9, 'stunned for ' + longest + ' s'); assert.ok(held / n < 0.45, 'stunned ' + (held / n * 100 | 0) + '% of the time');
+  assert.ok(w.of('wbolt').length >= 3, w.of('wbolt').length + ' shots in 40 s');
+});
 test('trolls go for a wolf, too, and it gets up again', () => {
   const w = game({ wave: 6, pets: [{ on: true }] }), p = w.P[0], W = p.wolf; for (let i = 0; i < 6; i++) w.troll('brute', W.x + 3 + i * 0.4, W.z + i, { hp: 1e5, speed: 2, scale: 1.7 });
   w.run(90, () => { p.hp = 100; return !w.of('pet', 'down').length; }); assert.ok(w.of('pet', 'hurt').length > 0, 'nobody touches it'); assert.ok(w.of('pet', 'down').length, 'it never goes down'); w.room.monsters.length = 0; w.run(PET.down + 3); assert.ok(w.of('pet', 'rise').length); assert.ok(W.hp > 0);

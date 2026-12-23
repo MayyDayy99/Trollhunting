@@ -220,6 +220,18 @@ test('every ranged shot is announced: a full wind-up at every frame rate, and on
   }
 });
 
+test('a stun breaks the shot, the spell and the ray: afterwards the whole wind-up can be seen again', () => {
+  const wind = vm.runInContext('SHOT_WIND', ctx), prep = vm.runInContext('shotPrep', ctx), dt = 1 / 60;
+  for (const left of [0.01, 0.2, wind - 0.01]) {
+    const m = { rangedTimer: left, casting: 0.3, beaming: true }; ctx.breakShot(m);
+    assert.equal(prep(m), 0); assert.equal(m.casting, 0); assert.equal(m.beaming, false);
+    let t = 0; while (!ctx.shotClock(m, dt, true, 2.6)) t += dt;
+    assert.ok(t + dt >= wind - 1e-6, `only ${t.toFixed(2)} s of wind-up after the stun`);
+  }
+  const pause = { rangedTimer: 1.5, casting: 0 }; ctx.breakShot(pause);
+  assert.equal(pause.rangedTimer, 1.5, 'the pause between two shots does not change');
+});
+
 test('the wisp raises its palm and the spitter leans back with an opening mouth before they shoot', () => {
   const at = (caste, timer, recoil) => {
     const m = monster(caste, 'none'); m.rangedTimer = timer;

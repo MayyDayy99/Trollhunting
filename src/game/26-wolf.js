@@ -65,7 +65,7 @@ const WOLF=(function(){
   function sink(q,dmg,hard,maul){ const m=q&&q.m; if(!m || !m.alive) return; const el=currentElement, strong=pet.lv>=N.strong, p=m.g.position, dx=p.x-pet.x, dz=p.z-pet.z, l=Math.hypot(dx,dz)||1;
     let d=dmg*mul(); d*=WITS.block(m,{melee:true,dmg:d/(m.maxHp||1),el,x:pet.x,z:pet.z}); d*=(m.frozenSolid>0?1.5:1)*(m.elite?RUNM.eliteMul:1)*bossDamageMultiplier(m);
     m.hp-=d; m._kx={src:'bite',el,dx:dx/l,dy:0.2,dz:dz/l,pow:hard?0.9:0.5};
-    if(el!=='base' && m.el!==el){ const S0=m.statusEl; if(!(strong && !maul && elementMechanic(p,el,m,d*0.6,false,S0,0.35,false,true)) && m.alive) applyStatus(m,el,strong&&!maul?0.7:0); }   // erős harapás: reakciót is kivált
+    if(el!=='base' && m.el!==el){ const S0=m.statusEl; if(!(strong && !maul && elementMechanic(p,el,m,d*0.6,false,S0,0.35,false,true)) && m.alive) applyStatus(m,el,strong&&!maul?0.7:0,null,N.stun); }   // erős harapás: reakciót is kivált; a villámos harapástól csak megtorpan
     jaws(SELF,m,hard,maul);
     if(m.hp<=0 && m.alive) killMonster(m,false,'bite'); else m._kx=null;
     if(m.alive && !maul) WITS.B.bitten(q,foe); }

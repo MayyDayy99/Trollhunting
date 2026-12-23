@@ -77,7 +77,7 @@ function sink(room, p, m, dmg, maul) {
   d *= m.mind && !(m.frozenSolid > 0) ? room.brain.block(m.mind, { melee: true, dmg: d / m.maxHp, el, x: p.wolf.x, z: p.wolf.z }) : 1;
   m.hp -= d * (m.frozenSolid > 0 ? 1.5 : 1); m.lastBy = p.id;
   if (m.hp <= 0) { m.bitten = p.id; m.lastEl = m.statusEl || el; return; }
-  if (el !== 'base' && m.el !== el) { if (p.wolf.lv >= PET.strong && !maul) strikeElement(room, p, m, el, d * 0.6, 0.35, false); else applyStatus(m, el, null, null, p); }
+  if (el !== 'base' && m.el !== el) { if (p.wolf.lv >= PET.strong && !maul) strikeElement(room, p, m, el, d * 0.6, 0.35, false, PET.stun); else applyStatus(m, el, null, null, p, PET.stun); }
   if (m.hp > 0 && !maul) room.brain.bitten(m.mind, p.wolfFoe);
 }
 
