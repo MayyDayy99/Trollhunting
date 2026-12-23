@@ -13,6 +13,28 @@ function frame(){
   if(SET.fps) fpsTick(rawDt);
   if(window.__shotPose){ window.__ri=renderer.info.render; window.__shotReady=true; }
 }
+/* SHADEREK FORDÍTÁSA EGYSZERRE: a three r128 minden program után megvárja a fordítót (hibanapló, uniform-lista), és csak utána kezdi a következőt.
+   Windowson (Direct3D) egy nagyobb shader 20–200 ms, a ~100 program így egymás után sok másodperc. Itt előbb MIND elindul, a böngésző több szálon
+   fordít (KHR_parallel_shader_compile), a főszál közben szabad (a töltőcsík halad), és csak a kész programoktól kérdezzük le, ami a háromnak kell.
+   start(): elindítja a fordításokat, és visszaadja az érintett anyagokat. Az eredmény egy függvény, amit újra és újra meg kell hívni: feldolgozza, ami elkészült,
+   és megmondja, hol tart (0..1). Ha a böngésző ezt nem tudja, null: akkor a start() mindent megvárt. */
+function compileTogether(start){
+  const gl=renderer.getContext(), par=gl.getExtension('KHR_parallel_shader_compile'), dbg=renderer.debug, check=dbg.checkShaderErrors, before=new Set(renderer.info.programs);
+  if(!par){ start(); return null; }
+  let mats, n=0, moved=0; const ask=gl.getProgramParameter;
+  dbg.checkShaderErrors=false; gl.getProgramParameter=(p,what)=>what===gl.ACTIVE_UNIFORMS?0:ask.call(gl,p,what);   // a three most ne várjon semmire: üres uniform-listát kap, a végén pótoljuk
+  try{ mats=start(); } finally{ delete gl.getProgramParameter; dbg.checkShaderErrors=check; }
+  const fresh=renderer.info.programs.filter(p=>!before.has(p));
+  return ()=>{ const t0=performance.now(); moved=moved||t0;
+    if(gl.isContextLost()) return 1;
+    // ha 10 másodpercig semmi nem készül el (vagy a böngésző nem szól róla), nem kérdezzük tovább: a következő lekérdezés megvárja, mint régen
+    while(n<fresh.length && (t0-moved>10000 || gl.getProgramParameter(fresh[n].program,par.COMPLETION_STATUS_KHR))){ const p=fresh[n++], List=p.getUniforms().constructor; if(t0-moved<=10000) moved=t0;
+      if(!gl.getProgramParameter(p.program,gl.LINK_STATUS)) console.error('THREE.WebGLProgram: shader error: '+p.name, gl.getProgramInfoLog(p.program), ...(gl.getAttachedShaders(p.program)||[]).map(s=>gl.getShaderInfoLog(s)));
+      const u=new List(gl,p.program); p.getUniforms=()=>u; if(performance.now()-t0>30) break; }
+    if(n<fresh.length) return n/fresh.length;
+    for(const m of mats){ const q=renderer.properties.get(m), u=q.currentProgram && q.currentProgram.getUniforms(); if(u) q.uniformsList=u.constructor.seqWithValue(u.seq,q.uniforms); }
+    return 1; };
+}
 // ELŐMELEGÍTÉS: induláskor egyszer felépítünk + kirenderelünk minden troll-típust és FX-et (az arénán kívül, a töltőképernyő mögött),
 // hogy a shaderek leforduljanak és a bufferek feltöltődjenek MOST — így menet közben nincs akadás.
 const WARM_HOLD=[];   // a próbabábuk NEM szabadulnak fel: az anyagaik tartják életben a lefordított shader-programokat (különben az első valódi trollnál újrafordulnának)
@@ -69,15 +91,19 @@ function warmup(done){
   const warmShown=[], warmDark=[];
   steps.push(()=>{ try{ scene.traverse(o=>{ if(o.isLight && o.visible) for(let p=o.parent;p;p=p.parent) if(!p.visible){ warmDark.push(o); break; } }); warmDark.forEach(o=>o.visible=false);
     scene.traverse(o=>{ if(o!==scene && !o.isLight && !o.visible){ o.visible=true; warmShown.push(o); } }); }catch(e){ logErr('bemelegítés: rejtett tárgyak',e); } });
-  steps.push(()=>{ try{ const rt=bloomOn?HDR.target:null;
-    if(rt) renderer.setRenderTarget(rt); renderer.compile(scene, camera); }catch(e){ logErr('bemelegítés: shaderek',e); } renderer.setRenderTarget(null); });
+  steps.push(()=>{ try{ return compileTogether(()=>{ const mats=new Set(); scene.traverse(o=>{ for(const m of [].concat(o.material||[])) mats.add(m); });
+    if(bloomOn) renderer.setRenderTarget(HDR.target); renderer.compile(scene, camera); renderer.setRenderTarget(null);
+    if(bloomOn) for(const m of HDR.compile()) mats.add(m); return mats; }); }catch(e){ logErr('bemelegítés: shaderek',e); renderer.setRenderTarget(null); } });
+  const COMPILE=steps.length-1, share=i=>i===COMPILE?6:1;   // a fordítás a leghosszabb lépés: a csíkból is több jut neki
   // BLOOM előmelegítés: a bloom-pass shaderei (UnrealBloom mip-blur, mix, gamma) csak composer-renderkor fordulnak le
   // (a renderer.compile csak a scene-anyagokat érinti) -> egyszer lefuttatjuk a teljes bloom-utat, hogy ne legyen első-frame akadás.
     for(let k=0;k<5;k++) steps.push(()=>{ try{ rehearse(); renderFrame(); }catch(e){ logErr('bemelegítés: főpróba',e); } });
-  let i=0;
+  let i=0, busy=null, past=0; const whole=steps.reduce((sum,_,k)=>sum+share(k),0);
   (function step(){
-    steps[i](); i++;
-    if(loadbar) loadbar.style.width=Math.round(bar0+(100-bar0)*i/steps.length)+'%';
+    if(!busy) busy=steps[i]()||(()=>1);   // egy lépés függvényt is visszaadhat: a munka a háttérben folyik, a függvény mondja meg, hol tart
+    const t0=performance.now(), k=busy(); if(loadbar) loadbar.style.width=Math.round(bar0+(100-bar0)*(past+k*share(i))/whole)+'%';
+    if(k<1){ setTimeout(step, performance.now()-t0>4?0:15); return; }   // amíg van mit feldolgozni, szünet nélkül; ha csak várni kell, ritkábban
+    past+=share(i); busy=null; i++;
     if(i<steps.length){ setTimeout(step, 0); return; }   // setTimeout (nem rAF): a csík lépések közt kirajzolódik, és fojtott rAF mellett sem ragad be a töltőképernyő
     // takarítás: a csak a bemelegítéshez felfedett objektumok újra rejtve; a próbabábuk lekerülnek a színről (de élnek tovább: WARM_HOLD), a zónák + poolok nyugalomba
     try{

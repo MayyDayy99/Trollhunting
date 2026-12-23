@@ -241,7 +241,10 @@ const HDR=bloomAvail ? (function(){
     pass(compMat,up?outRT:null); if(up){ fu.tSrc.value=outRT.texture; fu.uTexel.value.set(1/W,1/H); pass(finMat,null); }
     renderer.autoClear=auto;
   }
-  return { render, setSize, setQuality, get target(){ return sceneRT; }, thr:dnMat.uniforms.uThr };
+  // a menetek shadereinek fordítását indítja el (27-frame-warmup.js), és visszaadja az anyagaikat
+  function compile(){ const L=[[raysMat,raysRT],[dnMat,mips[0]],[upMat,mips[0]],[finMat,null],[compMat,up?outRT:null]]; if(hq) L.push([aoMat,aoRT],[aoBlurMat,aoRT2]);
+    for(const [mat,rt] of L){ quad.material=mat; renderer.setRenderTarget(rt); renderer.compile(quad._mesh,camera); } renderer.setRenderTarget(null); return L.map(l=>l[0]); }
+  return { render, compile, setSize, setQuality, get target(){ return sceneRT; }, thr:dnMat.uniforms.uThr };
 })() : null;
 const HDR_K={ bloom:0.16, rays:0.34, fog:1 };   // hangoló-értékek (#dev: __MR.HDR_K)
 
