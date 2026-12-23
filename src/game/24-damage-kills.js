@@ -1,8 +1,8 @@
-/* ===== FÁZIS 4: ÉLET-GÖMBÖK (gyógyító pickup — meleg zöld, megkülönböztethető a kék dísztől; co-opban helyi gyógyulás) ===== */
+/* ===== FÁZIS 4: ÉLET-GÖMBÖK (gyógyító pickup — meleg zöld, megkülönböztethető a kék dísztől; co-opban a szerver osztja, mindenkinek külön) ===== */
 const hpOrbs=[];
 const ORB_GEO=new THREE.IcosahedronGeometry(0.30,0);
 const ORB_MAT=new THREE.MeshStandardMaterial({color:0x6fdf7a, emissive:0x37c259, emissiveIntensity:0.9, flatShading:false, roughness:0.35, metalness:0});
-const ORB_HEAL=30, ORB_R=1.6, ORB_RESPAWN=20;
+const { heal:ORB_HEAL, r:ORB_R, respawn:ORB_RESPAWN, high:ORB_HIGH, at:ORB_AT }=SHARED.ORBS;   // közös a co-op szerverrel (src/shared/config.js)
 function makeHpOrb(x,z,baseY){
   const g=new THREE.Group(); g.position.set(x, baseY, z);
   const core=new THREE.Mesh(ORB_GEO, ORB_MAT); core.position.y=1.0; g.add(core);
@@ -15,27 +15,27 @@ function makeHpOrb(x,z,baseY){
   const orb={ g, core, x, z, baseY, phase:Math.random()*6.28, alive:true, respawn:0 };
   hpOrbs.push(orb); return orb;
 }
-makeHpOrb(6,2,GROUND_Y); makeHpOrb(-6,-3,GROUND_Y); makeHpOrb(2,-9,GROUND_Y); makeHpOrb(18,9,GROUND_Y+4.1);   // egy a kilátó-fedélzeten (a mászás jutalma)
+for(const [x,z,y] of ORB_AT) makeHpOrb(x,z,GROUND_Y+y);   // egy a kilátó-fedélzeten (a mászás jutalma)
 function resetHpOrbs(){ for(const o of hpOrbs){ o.alive=true; o.respawn=0; o.g.visible=true; } }
 function updateHpOrbs(dt,t){
   for(const o of hpOrbs){
     if(o.alive){
       o.g.position.y = o.baseY + Math.sin(t*2+o.phase)*0.14;        // lebegés
       o.core.rotation.y += dt*1.3; o.core.rotation.x += dt*0.5;     // pörgés
-      if(running && player.alive && player.hp < player.maxHp){
+      if(running && player.alive && player.hp < player.maxHp && !coopV2()){   // co-opban a szerver veszi észre, hogy beleálltál (29-coop-fx.js orb)
         const dx=player.pos.x-o.x, dz=player.pos.z-o.z;
-        if(Math.hypot(dx,dz) < ORB_R && Math.abs(player.feet-o.baseY) < 2.2){
-          if(coopActive()){ if(coop) coop.sendHeal(ORB_HEAL); } else setHp(player.hp + RUNM.orbHeal);   // FIX: co-opban szerver-hiteles gyógyulás; SP-ben a Gyógyító Gömbök fejlesztés skálázza
-          o.alive=false; o.respawn=(coopActive()?ORB_RESPAWN:RUNM.orbRespawn); o.g.visible=false;
-          const oy=o.baseY+1.0;
-          EFX.ring(o.x,o.baseY+0.05,o.z,0x6fff8f,0.4,2.0,0.5,0.85); EFX.flash(o.x,oy,o.z,0x9fff9f,0.5,2.2,0.3); EFX.light(o.x,oy,o.z,0x6fff8f,3.5,0.4);
-          for(let i=0;i<22;i++){ const a=rand(0,6.28),s=rand(1,3.5); RP.spawn(o.x,oy,o.z,Math.cos(a)*s,rand(1,3),Math.sin(a)*s,pick([0x7fff9f,0xcaffd0,0xffffff]),rand(0.5,0.9),0.04,rand(0.5,0.9),-0.5,1.2); }
-          if(AUD.heal) AUD.heal(); toast(tr('toast.heal',{n:(coopActive()?ORB_HEAL:RUNM.orbHeal)}));
+        if(Math.hypot(dx,dz) < ORB_R && Math.abs(player.feet-o.baseY) < ORB_HIGH){
+          if(coop){ coop.sendHeal(ORB_HEAL); takeHpOrb(o,ORB_HEAL,ORB_RESPAWN); } else { setHp(player.hp + RUNM.orbHeal); takeHpOrb(o,RUNM.orbHeal,RUNM.orbRespawn); }   // SP-ben a Gyógyító Gömbök fejlesztés skálázza
         }
       }
     } else { o.respawn-=dt; if(o.respawn<=0){ o.alive=true; o.g.visible=true; EFX.ring(o.x,o.baseY+0.05,o.z,0x6fff8f,0.3,1.2,0.4,0.6); } }   // 20s után visszatér
   }
 }
+// heal: ennyit adott nekem (0: a társ vette fel, a magamé megmarad)
+function takeHpOrb(o,heal,respawn){ const oy=o.baseY+1.0; if(heal){ o.alive=false; o.respawn=respawn; o.g.visible=false; }
+  EFX.ring(o.x,o.baseY+0.05,o.z,0x6fff8f,0.4,2.0,0.5,0.85); EFX.flash(o.x,oy,o.z,0x9fff9f,0.5,2.2,0.3); EFX.light(o.x,oy,o.z,0x6fff8f,3.5,0.4);
+  for(let i=0;i<22;i++){ const a=rand(0,6.28),s=rand(1,3.5); RP.spawn(o.x,oy,o.z,Math.cos(a)*s,rand(1,3),Math.sin(a)*s,pick([0x7fff9f,0xcaffd0,0xffffff]),rand(0.5,0.9),0.04,rand(0.5,0.9),-0.5,1.2); }
+  if(heal){ if(AUD.heal) AUD.heal(); toast(tr('toast.heal',{n:heal})); } }
 // LÁTVÁNYOS sérülés-visszajelzés: erős vörös flash + kamera-rázás + HP-csík villanás + lebegő kár-szám + hang
 function playerHurtFX(amount){
   const a=Math.max(1, Math.round(amount));
@@ -105,7 +105,8 @@ function emitShard(px,pz,ang,baseSc,baseHp,baseSp){
 }
 function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage.js pickExecution); nyílnál m._kx hordozza az irányt/erőt
   WITS.died(m, src==='trap'?LTAC.killer:null);   // a társai látják: megfutnak vagy megtanulják a csapdát (26-troll-wits.js)
-  WOLF.killed(m, src==='bite');   // a farkas tapasztalatot kap érte (26-wolf.js)
+  const mine=!coopV2() || !!m._mine;   // co-opban a társ ölése is itt fut le
+  WOLF.killed(m, src==='bite' && mine);   // a farkas tapasztalatot kap érte (26-wolf.js)
   m.alive=false; m.dying=0.001; LIFE.died(m.g.position.x,m.g.position.z);   // két hullám közt ide szállnak a hollók (18-level-life.js)
   if(m.gen){
     m._deathPose=motionRig(m).nodes.map(n=>n.rotation.clone());
@@ -154,7 +155,7 @@ function killMonster(m, headshot, src){   // src: az ölés forrása (24-carnage
   if(exec==='inferno'||exec==='bloat'||exec==='overload') gainUlt(6); else elementalDeath(m);   // a három elemi kivégzésnek saját fináléja van (24-carnage.js)   // ELEM: element-keyed death flourish (ash / shatter / melt / char)
   if(!coop && RUNM.shardNova>0 && (wasFrozen || (RUNM.shardNova>=2 && wasIced)) && (m._novaDepth||1)<=3) iceNova(m, m._novaDepth||1);   // FEJLESZTÉS: Szilánk-vihar (lánc max 3 mélységig)
   // TURBÓ: sorozat-szorzó (SP) + statisztika + lélek-szikrák/pont-felirat + főellenség-jutalom + utolsó-troll lassítás
-  STATS.kills++; if(headshot) STATS.heads++;
+  if(mine){ STATS.kills++; if(headshot) STATS.heads++; }
   const _cm=comboOnKill(headshot); if(_cm>1 && AUD.combo) AUD.combo(combo);
   if(m.boss){ const bb=Math.round(1500*RUNM.scoreMul); addScore(bb); toast(tr('ui.bossDown',{n:bb})); shake=Math.max(shake,0.9); stormK=Math.max(stormK,0.6); SKY_U.uStormCol.value.setHex(0xffb347);
     // a TROLL KIRÁLY bukása: arany fényoszlop + óriás lökéshullám + izzó repedés-háló + szikra- és törmelék-eső

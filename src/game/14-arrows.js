@@ -37,7 +37,7 @@ function fireArrow(charge, yawOff){
   a.hitSet.clear(); a._counted=false;
   orientArrow(a);
   AUD.twang(charge);
-  coopOnShot(start, fwd, charge); // CO-OP: relay this shot to peers (no-op offline)
+  coopOnShot(a, start, fwd, charge);   // CO-OP: a szerver ettől tudja, hogy ez a nyíl úton van (a sorszáma: a.cs)
 }
 const _orientLook=new THREE.Vector3();
 const HIT_CHIPS=[0x5f9168,0x3c5a3e,0x86a878,0x4a3a2a];   // találatkor lepattanó moha / bőr / kéreg

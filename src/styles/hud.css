@@ -244,6 +244,8 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 /* CO-OP várószoba */
 #coopWaitCode{color:var(--cyan);letter-spacing:.18em;}
 #coopWait .keys{margin:12px 0 14px;}
+#coopNote{margin:12px auto 14px;max-width:440px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,176,80,.42);background:rgba(70,38,8,.42);} #coopNote.hide{display:none;}
+#coopNote p{margin:0;font:600 13px/1.45 var(--f-body);color:#ffdca8;overflow-wrap:anywhere;} .card #coopNote button.gfxbtn{margin:9px 0 0;}
 #coopWaitList{list-style:none;margin:6px auto 20px;padding:0;width:max-content;min-width:180px;max-width:100%;text-align:left;}
 #coopWaitList li{display:flex;align-items:center;gap:8px;padding:3px 0;font:700 15px/1.3 var(--f-body);color:var(--ink-soft);}
 #coopWaitList li .pd{width:8px;height:8px;border-radius:50%;background:#5fe0ff;flex:none;box-shadow:0 0 6px rgba(95,224,255,.7);}

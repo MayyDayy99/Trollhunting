@@ -24,7 +24,8 @@
 //      start { map } · respawn · guard { id } · chat { text }
 //    server -> client
 //      hello · error { code, message } · peer_joined { player } · peer_left { id } · chat { id, name, text }
-//      welcome       everything a new player needs: { proto, id, token, room, you, players, monsters, traps, plan, next, phase, ... }
+//      welcome       everything a new player needs: { proto, build, id, token, room, you, players, monsters, traps, plan, next, phase, ... }
+//                    build: the label of the game page served here; a page with another one asks to be reloaded
 //      room_state    who is in the room, and their wolves { phase, wave, players: [{ id, name, playing, pet }] }
 //      room_start    everybody begins now (with `traps`, `plan`)
 //      spawn_wave    { wave, toSpawn, main, lanes }                 plan { n, main, lanes }: where the next wave will come from
@@ -63,6 +64,7 @@ const MSG_RATE        = Number(process.env.MSG_RATE || 80);
 const MSG_BURST       = Number(process.env.MSG_BURST || 400);
 const MSG_DROP_LIMIT  = 1000;                             // dropped messages, without a calm period in between
 const MAX_CLIENTS     = Number(process.env.MAX_CLIENTS || 400);   // open sockets on this server
+const DEBUG           = process.env.DEBUG === '1';         // logs why a claim of a client came to nothing
 const JOIN_TIMEOUT_MS = 15000;                            // a socket that never joins a room is closed
 
 const log = (...a) => console.log(`[${new Date().toISOString()}]`, ...a);
@@ -84,8 +86,12 @@ async function load(path, info) {
   if (old && old.tag === tag) return old;
   const body = await readFile(path), type = MIME[extname(path).toLowerCase()] || 'application/octet-stream';
   const f = { tag, type, body, zip: PACK.test(type) && body.length > 1400 ? await promisify(gzip)(body, { level: 6 }) : null };
-  files.set(path, f); return f;
+  files.set(path, f); if (path === GAME) build = labelOf(body); return f;
 }
+// "BUILD 2026-12-23.1": which build of the game is served. A page that was left open over an update finds out by this (welcome.build).
+const GAME = join(PUBLIC_DIR, 'mohas-roham.html');
+let build = '';
+function labelOf(page) { const i = page.indexOf('BUILD 20'); return i < 0 ? '' : (/^BUILD [\d.-]+/.exec(page.toString('latin1', i, i + 24)) || [''])[0]; }
 async function serveStatic(req, res) {
   try {
     const urlPath = decodeURIComponent((req.url || '/').split('?')[0]), path = normalize(join(PUBLIC_DIR, urlPath === '/' || urlPath === '' ? '/index.html' : urlPath));
@@ -174,6 +180,7 @@ function handleMessage(ws, msg) {
   if (!p || !room) return send(ws, { t: 'error', code: 'not_joined', message: 'Send {t:"join"} first.' });
   if (msg.t === 'chat') { const text = String(msg.text || '').slice(0, 280); if (text) broadcast(room, { t: 'chat', id: p.id, name: p.name, text }); return; }
   const why = onMessage(room, p, msg, now());             // null, or why nothing came of it: a late claim, a cheat, or a stale page
+  if (DEBUG && why) log(`room ${room.code}: ${p.name}: ${msg.t} refused: ${why}`);
   if (why === 'unknown') send(ws, { t: 'error', code: 'unknown_type', message: `Unknown message type: ${msg.t}` });
   else if (!why && msg.t === 'start') log(`room ${room.code}: started by ${p.name}, ${room.players.size} players`);
   flush(room);
@@ -181,7 +188,7 @@ function handleMessage(ws, msg) {
 
 function handleJoin(ws, msg) {
   if (ws._player) return send(ws, { t: 'error', code: 'already_joined', message: 'You already joined a room.' });
-  const name = String(msg.name || 'Archer').slice(0, 24), pid = typeof msg.pid === 'string' ? msg.pid.slice(0, 64) : null;
+  const given = String(msg.name || 'Archer').slice(0, 24), pid = typeof msg.pid === 'string' ? msg.pid.slice(0, 64) : null;
   // a code: that room (created if there is none) · quick: one with a free place · neither: a new one
   let code = (typeof msg.room === 'string' ? msg.room : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   const room = code ? rooms.get(code) || createRoom(code, msg.max) : ((msg.quick === true || msg.quick === 1 || msg.quick === 'true') && openRoom()) || createRoom(makeRoomCode(), msg.max);
@@ -189,6 +196,8 @@ function handleJoin(ws, msg) {
 
   // Somebody whose connection was lost gets their place back: the id is only a hint, the secret token proves it.
   let p = pid ? room.players.get(pid) : null; if (p && msg.token !== p.token) p = null;
+  // two hunters with the same (random) name: the second one gets a number
+  let name = given; for (let n = 2; [...room.players.values()].some(q => q !== p && q.name === name); n++) name = `${given.slice(0, 21)} ${n}`;
   if (p) {
     const old = p.ws;
     if (old && old !== ws) { old._player = null; old._room = null; old.terminate(); }   // without handleLeave: the player stays
@@ -202,7 +211,7 @@ function handleJoin(ws, msg) {
     say(room, { t: 'peer_joined', player: { id: p.id, name } }, p.id);
   }
   ws._player = p; ws._room = room;
-  send(ws, { ...welcomeMsg(room, p), token: p.token, room: code, host: INVITE_HOST, max: room.max, tickHz: TICK_HZ });
+  send(ws, { ...welcomeMsg(room, p), build, token: p.token, room: code, host: INVITE_HOST, max: room.max, tickHz: TICK_HZ });
   say(room, rosterMsg(room)); flush(room);
 }
 
@@ -253,6 +262,8 @@ server.on('upgrade', (req, socket, head) => {
   if (wss.clients.size >= MAX_CLIENTS) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
+
+stat(GAME).then(info => load(GAME, info)).catch(() => log('mohas-roham.html is missing from public/: run `npm run build:mp` in the root of the repository'));   // ready before the first player comes
 
 server.listen(PORT, HOST, () => {
   log(`HTTP + WS listening on http://${HOST}:${PORT}  (ws path: /ws, tick ${TICK_HZ}Hz, protocol ${PROTO})`);

@@ -198,7 +198,7 @@ function update(dt,t){
         else VFX.spray(x,y,z,6,[0xffffff,0xbfe9ff],5,{up:-0.2,life:0.35,grav:10,w:0.02,len:0.03}); }
       if(a.el==='poison') poisonPool(x,y,z,splashR('poison')*0.5*RUNM.elemRadiusMul);   // méregtócsa = a fél sugarú sebző terület
       if(a.el!=='base'){   // beleállt ELEMI nyíl: FÉL sugarú területi sebzés (FEJLESZTÉS: Robbanó Szív sugár-szorzó; co-op: a szerver birtokolja)
-        if(coop) coop.send({t:'splash_at', x, z, el:a.el, dmg:a.dmg, charge:a.charge});
+        if(coop) coop.sendLand({s:a.cs, x, y, z, g:H.kind==='ground', el:a.el, dmg:a.dmg, charge:a.charge});
         else { elementalSplashAt(x, z, a.el, a.dmg, a.charge, false, null, 0.5*RUNM.elemRadiusMul); if(H.kind==='ground') LTAC.groundHit(a,x,z); } }   // szurok-gyújtás, villám / jég / tűz a vízben
       continue; }
     // szörny-találat: a becsapódás a testfelszín alatt van egy kicsivel (ott marad a beleállt nyíl)
@@ -210,7 +210,7 @@ function update(dt,t){
       if(head) hit._dnHead=true;
       if(RUNM.crit>0 && Math.random()<RUNM.crit){ dmg*=2; hit._dnCrit=true; const _q=a.g.position; EFX.flash(_q.x,_q.y,_q.z,0xffe7b8,0.35,1.8,0.16); }   // FEJLESZTÉS: Kritikus Lövés (×2)
       const _absorbed = a.el!=='base' && hit.el && hit.el===a.el;   // ROSSZ-ELEM BÜNTETÉS: a troll SAJÁT (innate) elemével lőve -> ELNYELI (gyógyul), nem sebződik. Motiválja a sima nyilat / ellen-elemet.
-      if(coopIsRemote(hit)){ hit.hurtFlash=0.15; coopOnLocalHit(hit, head, dmg, a.el, a.charge); } // CO-OP: a szerver dönt sebzés/heal/kill felől; az absorb-tellt a 'absorb' elFx hozza
+      if(coopIsRemote(hit)){ hit.hurtFlash=0.15; coopOnLocalHit(hit, a, head?'h':dmgMul===0.6?'l':'b', dmg); }   // CO-OP: a szerver dönt sebzés / elnyelés / halál felől
       else if(_absorbed){   // SP elnyelés: kis heal + tell, NINCS sebzés / reakció / státusz
         const _heal=Math.min(dmg*0.20, (hit.maxHp||hit.hp)-hit.hp); if(_heal>0) hit.hp=Math.min(hit.maxHp||hit.hp, hit.hp+_heal);
         hit.hurtFlash=0; absorbTell(hit, a.el); }
@@ -226,13 +226,13 @@ function update(dt,t){
       if(head) AUD.head(); else AUD.hit();
       if(head && !_absorbed) callout(tr('toast.headshot'),true);
       if(!a._counted){ a._counted=true; STATS.hits++; }
-      if(!coopIsRemote(hit)) a.hitSet.add(hit);
+      a.hitSet.add(hit);
       const _willDie=(!coopIsRemote(hit) && hit.hp<=0);
       hitMarker(_absorbed?'':(_willDie?'kill':(head?'head':'')));
       if(_willDie){ const vl=a.vel.length()||1; hit._kx={src:'arrow',el:a.el,dx:a.vel.x/vl,dy:a.vel.y/vl,dz:a.vel.z/vl,pow:a.charge,perfect:a.perfect,leg:dmgMul===0.6}; killMonster(hit, head); }
       if(a.el==='lightning' && !coop && !_absorbed) LTAC.conduct(hit,a.dmg);
       let consumed = true;
-      if(a.el==='base' && !coopIsRemote(hit)){
+      if(a.el==='base'){
         if(a.pierceLeft>0){ a.pierceLeft--; consumed=false; sparks.burst(hp.x,hp.y,hp.z,6,0xcfd6df,4,0.3); }   // ÁTÜTÉS: átrepül, sebzi a következőt
         else if(a.ricochetLeft>0){ const nx=findRicochetTarget(a, a.g.position.x, a.g.position.y, a.g.position.z);
           if(nx){ a.ricochetLeft--; consumed=false; const sp=a.vel.length()||30;
@@ -376,7 +376,7 @@ function update(dt,t){
     if(intermission>0){ intermission-=dt; if(intermission<=0) startWave(wave+1); }
     setTrollHud(aliveCount+toSpawn+CARN.packQ.length+SPLITQ.length);
   }
-  else if(running && coop){ setTrollHud(aliveCount); }
+  else if(running && coop){ setTrollHud(aliveCount+toSpawn); }   // toSpawn: ennyit küld még a szerver ebben a hullámban
   if(coop) coopTick(dt); // FIX: peer-szinkron + interpoláció + sendInput szünetben/menüben/halál után is fusson
 
   /* --- effektek --- */

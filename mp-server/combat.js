@@ -194,9 +194,17 @@ export function takeShot(room, p, msg, x, y, z, r) {
 export function storm(room, p, el) {
   if (!fighting(p)) return 'down';
   if (p.ult < 100) return 'meter';
-  p.ult = 0; p.stormT = STORM.t; p.invT = STORM.inv; heal(p, MAX_HP * 0.1);
-  el = element(el);
-  for (const m of room.monsters.slice()) { if (m.hp <= 0) continue; m.lastBy = p.id; m.hp -= 14 + room.wave * 3; if (el) applyStatus(m, el, null, 3, p); }
+  p.ult = 0; p.stormT = STORM.t; p.invT = STORM.inv; heal(p, MAX_HP * STORM.heal);
+  el = element(el); let zones = 0;
+  for (const m of room.monsters.slice()) {
+    if (m.hp <= 0) continue;
+    const { x, z } = m.pos, dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1; let dmg = STORM.dmg + room.wave * STORM.wave; m.lastBy = p.id;
+    if (!el) { dmg *= STORM.plain; const v = 2 * STORM.shove / STORM.root / Math.max(0.7, m.scale); m.push = { vx: dx / d * v, vz: dz / d * v, t: 0, dur: STORM.root }; m.rooted = Math.max(m.rooted, STORM.root); }   // slows down evenly: v * t / 2 metres
+    else applyStatus(m, el, null, 3, p);
+    if (el === 'lightning') { dmg *= STORM.bolt; m.rooted = Math.max(m.rooted, STORM.stun); }
+    else if ((el === 'fire' || el === 'poison') && zones++ < STORM.zones) addZone(room, el === 'fire' ? 'fire' : 'gas', x, z, el === 'fire' ? 5 : 4.5, { by: p.id });
+    m.hp -= dmg;
+  }
   fx(room, { k: 'reaction', kind: 'nova', x: p.pos.x, z: p.pos.z, el: el || 'base', p: p.id });
   reap(room);
   return null;
@@ -340,7 +348,7 @@ export function reap(room) {
   for (const m of dead) {
     const by = room.players.get(m.lastBy), el = m.lastEl || m.statusEl || null;
     room.score += m.byHead ? 150 : 100; gain(by, el && el !== 'base' ? ULT.killEl : ULT.kill);
-    fx(room, { k: 'kill', id: m.id, el: el === 'base' ? null : el, x: m.pos.x, z: m.pos.z, by: m.lastBy, ...(m.killer && { trap: m.killer }) });
+    fx(room, { k: 'kill', id: m.id, el: el === 'base' ? null : el, x: m.pos.x, z: m.pos.z, by: m.lastBy, ...(m.killer && { trap: m.killer }), ...(m.bitten && { bite: m.bitten }) });
     room.brain.died(m.mind, m.killer);
     if (splitBrute(room, m)) fx(room, { k: 'split', x: m.pos.x, z: m.pos.z });
     for (const p of room.players.values()) if (p.wolf) p.wolf.killed(m.mind, m.bitten === p.id);

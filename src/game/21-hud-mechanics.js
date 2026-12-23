@@ -414,7 +414,7 @@ let _waveMax=0, _trollShown=null, _waveShown=-1;
 function setWaveHud(n){ if(waveN) waveN.textContent=tr('hud.wave',{n:n}); _trollShown=null;
   if(n!==_waveShown){ _waveShown=n; _waveMax=0; if(waveEl){ waveEl.classList.remove('pulse'); void waveEl.offsetWidth; waveEl.classList.add('pulse'); } } }
 function setTrollHud(n){   // csak változáskor ír a DOM-ba; a csík a hullám hátralévő trolljait mutatja; szünetben visszaszámlálás
-  const key=(intermission>0 && !coop) ? 'i'+Math.ceil(intermission) : n;
+  const key=intermission>0 ? 'i'+Math.ceil(intermission) : n;
   if(key===_trollShown) return; _trollShown=key;
   if(n>_waveMax) _waveMax=n;
   if(waveLeft) waveLeft.textContent=(typeof key==='string') ? tr('ui.next',{n:Math.ceil(intermission)}) : tr('hud.trolls',{n:n});
@@ -474,7 +474,7 @@ function applyI18n(){
   setText('#shop .shop-foot', tr('shop.foot'));
   setText('#over .eyebrow', tr('over.eyebrow'));
   setText('#over h1', tr('over.title'));
-  setText('#restartBtn', tr('over.restart'));
+  setText('#restartBtn', tr(coopOver?'over.room':'over.restart'));
   const overStat=document.getElementById('overStat'); if(overStat) overStat.innerHTML=tr('over.stat',{wave:wave||0,score:score||0});
   setText('#coopWait .eyebrow', tr('coop.waitEyebrow'));
   setText('#coopWait h1', tr('coop.waitTitle'));

@@ -404,11 +404,11 @@ function updateArsenalHud(){
   if(text!==arsenalText){ arsenalText=text; el.textContent=text; }
 }
 function startWave(n){
-  wave=n; toSpawn=coop?4+n*2:6+n*3; spawnTimer=0; intermission=0;
+  wave=n; toSpawn=coop?0:6+n*3; spawnTimer=0; intermission=0;   // co-opban a szerver küldi a trollokat, a számukat és az irányukat is (29-coop.js)
   eliteToSpawn=(n%5===0 && !coop) ? 2+Math.floor(n/10) : 0;   // ELIT HULLÁM minden 5.-en (SP-only, mint a bolt): w5:2, w10:3, w15:3, w20:4...
   bossPending=(n%10===0 && !coop); if(bossPending){ toSpawn++; eliteToSpawn=Math.max(0,eliteToSpawn-1); }   // TURBÓ: minden 10. hullám élén a TROLL KIRÁLY (SP)
   waveDmgTaken=0; WITS.wave(n); WOLF.wave(n);
-  spawnAngles=[]; if(!coop) spawnAngles=LTAC.begin(n,toSpawn); else for(let i=0;i<toSpawn;i++) spawnAngles.push(CAVES[(Math.random()*CAVES.length)|0].ang);   // FÁZIS 5: barlang-irányok a radar-előrejelzéshez (SP: hullámonként 2–5 barlang, 17-level-tactics.js)
+  spawnAngles=coop?[]:LTAC.begin(n,toSpawn);   // FÁZIS 5: barlang-irányok a radar-előrejelzéshez (hullámonként 2–5 barlang, 17-level-tactics.js)
   setWaveHud(n); AUD.wave(); toast(bossPending?tr('ui.bossWave',{n:n}):(eliteToSpawn?tr('toast.eliteWave',{n:n,count:eliteToSpawn}):tr('toast.wave',{n:n})));
   resetHpOrbs();   // FÁZIS 4: minden hullám frissíti az élet-gömböket (fenntartás)
   startOmen(n);    // ELEM-TAKTIKA: a hullám opcionális ómen-feladata

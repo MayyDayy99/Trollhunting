@@ -1,18 +1,17 @@
-# Integrating co-op into `mohas-roham.html` (OPT-IN, no single-player changes)
+# How the game opts into co-op
 
-The whole point of this scaffold is that **single-player stays the default and
-keeps working offline**. Co-op is something the game *opts into* at runtime when
+**Single-player stays the default and keeps working offline.** Co-op is something the game *opts into* at runtime when
 a room is present in the URL. The game's co-op code lives in `src/game/29-coop.js` (and `src/coop-loader.js`);
 the server hosts the built single-file game in `public/` (`npm run build:mp` or
-the Docker build). Gameplay numbers both sides must agree on are in
-`src/shared/config.js`, which `server.js` imports.
+the Docker build). Rules and numbers both sides must agree on are in `src/shared/`,
+which the server imports, too.
 
 ## The opt-in switch: `?room=CODE`
 
 The game decides co-op vs. single-player from the URL query string:
 
 ```
-mohas-roham.html              -> single-player (current behaviour, offline)
+mohas-roham.html              -> single-player (offline)
 mohas-roham.html?room=ABCD    -> co-op: connect, join room "ABCD"
 mohas-roham.html?room=NEW     -> co-op: connect, let the server assign a code
 ```
@@ -21,71 +20,41 @@ mohas-roham.html?room=NEW     -> co-op: connect, let the server assign a code
 you pass in. So when there's no `?room`, you never even import/initialise it, and
 the game runs exactly as before.
 
-## Minimal wiring (add to the served copy of the game)
+## The network client (`public/net-client.js`)
 
-Add this near the top of the game's IIFE — it is a no-op unless `?room` exists:
-
-```js
-// ---- CO-OP OPT-IN (single-player is unaffected when ?room is absent) -------
-const params  = new URLSearchParams(location.search);
-const roomArg = params.get('room');           // null in single-player
-let coop = null;                              // stays null offline
-
-if (roomArg) {
-  const { connectCoop } = await import('./net-client.js');
-  coop = connectCoop({
-    room: roomArg === 'NEW' ? undefined : roomArg,   // NEW => server assigns
-    name: 'Archer',
-    onWelcome: (info) => { console.log('joined room', info.room, 'as', info.id); },
-    onState:   (s)    => { /* reconcile peers/monsters from server snapshot */ },
-    onArrow:   (a)    => { /* render a peer's arrow: a.from, a.dir, a.power */ },
-    onHit:     (h)    => { /* h.killed, h.score (server-confirmed) */ },
-    onPeerJoined: (p) => { /* create an avatar for p.id */ },
-    onPeerLeft:   (id)=> { /* remove avatar id */ },
-  });
-}
-```
-
-> If your script tag isn't a module, either add `type="module"` to it or replace
-> the dynamic `import()` with a regular `<script type="module" src="net-client.js">`
-> that assigns `window.connectCoop`. Don't change the single-player code paths.
-
-Then sprinkle the send-calls into existing hooks (all are guarded by `coop &&`):
+`src/coop-loader.js` imports it only when `?room` exists, and only finds it when the page comes from the co-op server.
 
 ```js
-// In the game loop, after the local player's transform is updated:
-coop && coop.sendInput({ pos: player.pos, yaw: player.yaw,
-                         pitch: player.pitch, hp: player.hp, alive: player.alive });
+const coop = connectCoop({
+  room: 'ABCD', name: 'Archer', touch: false,
+  pet: () => ({ on: true, coat: 'moss', name: 'Moha', lv: 3 }),   // asked at every (re)connection
+  onWelcome: (info) => {},    // everything about the room: players, trolls, traps, wave, phase
+  onState:   (s)    => {},    // 20 times a second
+  onHit:     (h)    => {},    // confirmed hit: h.dmg, h.killed, h.score, h.id (who)
+  onMonsterFx: (list) => {},  // what is to be seen and heard since the last state
+});
 
-// Where the game fires an arrow (fireArrow):
-coop && coop.sendShot({ from: start, dir: fwd, power: charge });
-
-// Where an arrow hits a monster (after computing head/dmg):
-coop && coop.sendHit({ monsterId: hit.netId, headshot: head, dmg });
+coop.sendInput({ pos, yaw, pitch, k: drawn, el });                      // every frame; sends at most 20 a second
+coop.sendShot({ s: 7, from, dir, charge, power: charge, perfect, el }); // arrow no. 7
+coop.sendHit({ s: 7, monsterId, zone: 'h' });                           // ...hit a troll in the head ('b' body, 'l' leg)
+coop.sendTrap({ s: 7, k: 'pod', i: 2 });                                // ...or a trap
 ```
 
-Because every call is behind `coop &&`, removing the room from the URL instantly
-returns the game to pure single-player with zero networking.
+More hooks: `onRoomState`, `onRoomStart`, `onSpawnWave`, `onPlan`, `onArrow`, `onPeerJoined`, `onPeerLeft`, `onPlayerDown`,
+`onChat`, `onError`, `onOpen`, `onClose`. Damage, health and score are never sent: the server works them out (`README.md`).
+In the game every call is behind `coop &&`, so without a room there is no networking at all.
 
-## What the server gives you back
-
-- `onWelcome(info)` — `{ id, room, you, players, wave, score, max, tickHz, authority }`
-- `onState(state)` — ~20 Hz snapshot: `{ tick, wave, score, players[], monsters[] }`.
-  Positions the peer avatars and the shared monsters.
-- `onMonsterFx(fx)` — what the trolls do between two snapshots (strikes, spells,
-  thrown rocks, reactions). Display only; the damage is in `state.players[].hp`.
-- `onArrow / onHit / onPeerJoined / onPeerLeft / onChat / onSpawnWave / onPlayerDown`.
-
-## How the game uses it (`src/game/29-coop.js`, `29-coop-avatar.js`)
+## How the game uses it (`src/game/29-coop.js`, `29-coop-fx.js`, `29-coop-avatar.js`)
 
 - **The map** is built from fixed random seeds when `?room=` is present
   (`worldSeed` in `00-core.js`), so every player of a room sees the same trees and
   rocks. Whoever presses START sends the obstacles to the server (`coopMap`).
 - **Trolls** live in the same `monsters[]` array as in single-player, marked with
   `coopRemote` and a `netId`; the local AI, spawner and death logic skip them.
-  `coopInterp` moves them, `coopAct` plays their turning, strikes and spells.
+  `coopInterp` moves them, `coopAct` plays their turning, strikes and spells, and `COOP_FX` turns the events of the
+  server into pictures and sounds, one entry for each kind.
 - **Peers** are full archer figures (`AVATAR`) that aim, walk and fall like the
-  player does.
-- Wave, score and the own health come from `state`.
+  player does; their wolves are drawn by `26-wolf.js` like the own one.
+- Wave, score, the own health, the STORM meter and the traps come from the server.
 
 None of this affects single-player, which keeps using the local arrays.

@@ -330,7 +330,7 @@ function elementSwapFx(id){   // elemváltás: az íj megpördül, a markolat el
     VFX.streak(x,y,z, rx*c+_swV.x*0.5, Math.sin(a)*1.5+0.4, rz*c+_swV.z*0.5, col, rand(0.18,0.3), 3, 2.5, 0.007, 0.06); }
 }
 function setElement(id){ if(!EL[id]) return; if(id!==currentElement){ bowLag.swap=1; elementSwapFx(id); } currentElement=id; lastSwapT=performance.now()*0.001; updateElementHUD(); updateNockElement(); updateMobileElementButtons(); }   // PLAYER: rezonancia-ablak nyílik váltáskor + nock frissül
-function gainUlt(n){ ult=Math.min(100, ult+n*RUNM.ultMul); }   // FEJLESZTÉS: Vihar-Vezeték (ult-töltés szorzó; a 100-as plafon marad)
+function gainUlt(n){ if(coopV2()) return; ult=Math.min(100, ult+n*RUNM.ultMul); }   // FEJLESZTÉS: Vihar-Vezeték (ult-töltés szorzó; a 100-as plafon marad); co-opban a szerver tölti (29-coop.js)
 function buildUltHud(){
   const w=document.createElement('div'); w.id='ulthud'; w.innerHTML='<div id="ultlab"></div><div class="ut"><div class="ub"></div></div>';
   document.body.appendChild(w); _ultBar=w.querySelector('.ub'); _ultWrap=w; _ultLab=w.querySelector('#ultlab'); _ultLab.textContent=tr('hud.ult');
@@ -349,19 +349,19 @@ function updateUltHud(){
   if(_ultLab) _ultLab.textContent=full?tr('hud.ultReady').replace(/R$/,padOn?'Y':'R'):tr('hud.ult');
 }
 function fireVihar(){   // VIHAR ultimate — TURBÓ: hullámmal skálázódó csapás + elem-specifikus pálya-esemény + játékos-TÚLTÖLTÉS
-  if(ult<100 || !running) return; ult=0; const el=currentElement, def=EL[el]||EL.base; const px=player.pos.x, pz=player.pos.z;
+  if(ult<100 || !running) return; ult=0; const SV=SHARED.STORM, el=currentElement, def=EL[el]||EL.base; const px=player.pos.x, pz=player.pos.z;
   // közös (SP + co-op) játékos-oldal: égbolt-villanás, túltöltés (gyors húzás/töltés + ×1.5 elemi erő), rövid sérthetetlenség
   stormK=1; SKY_U.uStormCol.value.setHex(def.glow); FXS.tint.setHex(def.glow).convertSRGBToLinear();
-  overT=7; player.invulnT=Math.max(player.invulnT||0,1.6); slowT=Math.max(slowT,0.45);
+  overT=SV.t; player.invulnT=Math.max(player.invulnT||0,SV.inv); slowT=Math.max(slowT,0.45);
   if(AUD.storm) AUD.storm(); callout(tr('ui.vihar2'),true);
-  if(coop){ coop.send({t:'ult', el:el}); toast(tr('toast.vihar',{element:elementName(el)})); if(AUD.head)AUD.head(); return; }   // co-op: a szerver alkalmazza + broadcastolja a nova-t mindenkinek
+  if(coop){ coopUltAt=coopNow(); coop.send({t:'ult', el:el}); toast(tr('toast.vihar',{element:elementName(el)})); if(AUD.head)AUD.head(); return; }   // co-op: a szerver alkalmazza + broadcastolja a nova-t mindenkinek
   // VIHAR-kitörés a játékosnál: fényoszlop + kettős lökéshullám + izzó repedés-háló a lába alatt (a képernyőt NEM mossa fehérre)
   FXD.shock(px+Math.sin(player.yaw)*-9,GROUND_Y+1,pz-Math.cos(player.yaw)*9,16,0.8,1); FXD.punch(0.9); EFX.ring(px,GROUND_Y+0.05,pz, def.fx, 1, ARENA_R, 0.9, 0.95); EFX.ring(px,GROUND_Y+0.08,pz, 0xffffff, 0.5, ARENA_R*0.7, 0.6, 0.6); EFX.light(px,GROUND_Y+3,pz, def.glow, 4, 0.6);
   VFX.column(px,GROUND_Y,pz,1.5,26,def.fx,0.7); VFX.flare(px,GROUND_Y+1.6,pz,def.fx,7,0.3); VFX.decal(px,GROUND_Y,pz,4.2,1,0x0c0a10,0.85,7,def.fx,2.6);
   VFX.spray(px,GROUND_Y+0.4,pz,30,def.fx,14,{up:0.1,lift:3,life:0.7,grav:9,w:0.022,len:0.06});
   shake=Math.max(shake,0.8); if(AUD.head)AUD.head(); toast(tr('toast.vihar',{element:elementName(el)}));
-  setHp(player.hp+player.maxHp*0.10);
-  const vd=14+wave*3+(RUNM.viharDmg||0); let zn=0, bolts=0;   // a csapás a hullámmal nő -> késői hullámokban is számít
+  setHp(player.hp+player.maxHp*SV.heal);
+  const vd=SV.dmg+wave*SV.wave+(RUNM.viharDmg||0); let zn=0, bolts=0;   // a csapás a hullámmal nő -> késői hullámokban is számít
   const tgs=monsters.filter(o=>o.alive && !(o.dying>0) && !coopIsRemote(o));
   for(const o of tgs){ o.hurtFlash=0.3; const b=o.g.position, by=b.y+(o.bodyCY||1);
     if(bolts++<12){ VFX.bolt(b.x+rand(-3,3),34,b.z+rand(-3,3), b.x,by,b.z, def.fx, 0.3, 1.0, 0.2);   // égből lecsapó, elágazó villám minden trollra + elem-specifikus kitörés
@@ -373,12 +373,12 @@ function fireVihar(){   // VIHAR ultimate — TURBÓ: hullámmal skálázódó c
       else VFX.debris(b.x,GROUND_Y+0.2,b.z,8,[0xc9b48f,0x8f7d62],6,{up:0.4,lift:3,life:0.8,w:0.07}); }
     VFX.spray(b.x,by,b.z,8,def.fx,7,{up:-0.2,lift:1.5,life:0.45,grav:6,w:0.02,len:0.05});
     let dmg=vd;
-    if(el==='base'){ dmg*=2.2; const dx=b.x-px, dz=b.z-pz, d=Math.hypot(dx,dz)||1, kb=(o.boss?1.5:5)/Math.max(0.7,o.scale||1); b.x+=dx/d*kb; b.z+=dz/d*kb; o.rooted=Math.max(o.rooted||0,0.8); }   // ALAP: lökéshullám + dupla sebzés
+    if(el==='base'){ dmg*=SV.plain; const dx=b.x-px, dz=b.z-pz, d=Math.hypot(dx,dz)||1, kb=(o.boss?1.5:SV.shove)/Math.max(0.7,o.scale||1); b.x+=dx/d*kb; b.z+=dz/d*kb; o.rooted=Math.max(o.rooted||0,SV.root); }   // ALAP: lökéshullám + dupla sebzés
     else { applyStatus(o, el, null, 3);
       if(el==='ice'){ if(!o.boss) freezeFull(o); }                                            // JÉG: mindenki teljes fagy
-      else if(el==='fire'){ if(zn++<5) spawnZone('fire', b.x, b.z); }                         // TŰZ: lángmezők a trollok alatt
-      else if(el==='poison'){ if(zn++<5) spawnZone('gas', b.x, b.z); }                        // MÉREG: tartós gázfelhők
-      else if(el==='lightning'){ dmg*=1.6; o.rooted=Math.max(o.rooted||0,1.5); } }           // VILLÁM: erősebb csapás + bénítás
+      else if(el==='fire'){ if(zn++<SV.zones) spawnZone('fire', b.x, b.z); }                         // TŰZ: lángmezők a trollok alatt
+      else if(el==='poison'){ if(zn++<SV.zones) spawnZone('gas', b.x, b.z); }                        // MÉREG: tartós gázfelhők
+      else if(el==='lightning'){ dmg*=SV.bolt; o.rooted=Math.max(o.rooted||0,SV.stun); } }           // VILLÁM: erősebb csapás + bénítás
     o.hp-=dmg;
     if(o.hp<=0&&o.alive) killMonster(o,false,'storm'); }
 }

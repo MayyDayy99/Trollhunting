@@ -1,204 +1,115 @@
 // =============================================================================
-//  net-client.js — Troll Hunting CO-OP networking stub (vanilla browser module)
+//  net-client.js — the co-op connection of the browser game (no dependencies)
 // =============================================================================
 //
-//  A dependency-free, build-free ES module. Drop it next to the game and import
-//  it ONLY when multiplayer is opted in (e.g. URL has ?room=ABCD). It connects
-//  to the server's /ws endpoint, joins a room, and exposes a small hook surface
-//  the game can wire into without changing single-player defaults.
-//
-//  USAGE (see INTEGRATION.md for the opt-in pattern):
-//
-//    import { connectCoop } from './net-client.js';
+//  The server serves this file next to the game page, and src/coop-loader.js imports it when the page is
+//  opened with ?room=CODE. It connects to /ws, joins the room, keeps the connection alive and hands every
+//  message to the hooks the game gave it. It never touches the page or the game itself.
 //
 //    const net = connectCoop({
-//      room: 'ABCD',            // optional; omit to have the server create one
-//      name: 'Archer1',
-//      // url: 'wss://host/ws', // optional; auto-derived from page origin
-//      onWelcome: (info)  => { /* info.id, info.room, info.players, info.max */ },
-//      onState:   (state) => { /* {tick,wave,score,players,monsters} @ ~20Hz */ },
-//      onPeerJoined: (p)  => {},
-//      onPeerLeft:   (id) => {},
-//      onArrow:   (a)     => { /* peer fired: {id,from,dir,power} */ },
-//      onHit:     (h)     => { /* server-confirmed hit/kill/score */ },
-//      onChat:    (c)     => {},
-//      onClose:   ()      => {},
+//      room: 'ABCD',                 // leave it out: the server opens a new room
+//      name: 'Archer', touch: false, // touch: the trolls dodge a little less when you aim by thumb
+//      pet: () => ({ on: true, coat: 'moss', name: 'Moss', lv: 3 }),   // asked again at every (re)join
+//      onWelcome, onState, onPeerJoined, onPeerLeft, onRoomState, onRoomStart, onSpawnWave, onPlan,
+//      onArrow, onHit, onMonsterFx, onPlayerDown, onChat, onError, onOpen, onClose,
 //    });
+//    net.sendInput({ pos, yaw, pitch, k, el });            // every frame; goes out 20 times a second
+//    net.sendShot({ s, from, dir, charge, power, perfect, el });   // s: the serial number of the arrow
+//    net.sendHit({ s, monsterId, zone });                  // that arrow reached a troll: 'h' head, 'b' body, 'l' limb
+//    net.sendTrap({ s, k: 'pod' | 'log', i });             // ... a trap
+//    net.sendLand({ s, x, y, z, g });                      // ... the ground (g: 1) or something solid
+//    net.sendMelee({ monsterId, head, el });
+//    net.sendPet({ do: 'send', id });                      // see mp-server/pets.js
 //
-//    // Pump these from the game loop / event handlers:
-//    net.sendInput({ pos, yaw, pitch, hp, alive });     // your transform
-//    net.sendShot({ from, dir, power });                // when you fire
-//    net.sendHit({ monsterId, headshot, dmg });         // when your arrow hits
-//    net.sendChat('hello');
-//
-//  The module NEVER touches the DOM or the game's globals — it only calls the
-//  hooks you provide. That keeps single-player completely unaffected.
+//  The server decides what a hit is worth: the game only tells it what it saw. The protocol is described at the
+//  top of mp-server/server.js. PROTO has to match SHARED.PROTO (src/shared/config.js; tests/coop-sim.test.mjs
+//  checks it). A server that is still running the version before that answers without a `proto`; the send*
+//  functions then speak its language, so an updated page still works with a server that has not been restarted.
 // =============================================================================
 
-/**
- * Derive the WebSocket URL from the current page origin.
- * http(s)://host[:port]/...  ->  ws(s)://host[:port]/ws
- * Uses wss:// automatically when the page is served over https://.
- */
+export const PROTO = 2;
+
+const INPUT_MS = 50;        // the server ticks 20 times a second: sending more often is a waste
+const RECONNECT_MS = 1500;
+
+/** http(s)://host[:port]/... -> ws(s)://host[:port]/ws */
 function defaultWsUrl() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${location.host}/ws`;
+  return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 }
 
-/**
- * Connect to the co-op server and join a room.
- * @param {Object} opts
- * @returns {{
- *   sendInput: (s:object)=>void,
- *   sendShot:  (s:object)=>void,
- *   sendHit:   (h:object)=>void,
- *   sendChat:  (text:string)=>void,
- *   send:      (obj:object)=>void,
- *   close:     ()=>void,
- *   isOpen:    ()=>boolean,
- *   get id():  string|null,
- *   get room():string|null,
- * }}
- */
+// server message -> hook, and what the hook gets
+const ROUTES = {
+  state: ['onState'], room_state: ['onRoomState'], room_start: ['onRoomStart'], spawn_wave: ['onSpawnWave'], plan: ['onPlan'],
+  arrow_fired: ['onArrow'], hit: ['onHit'], chat: ['onChat'], error: ['onError'],
+  monster_fx: ['onMonsterFx', m => m.fx], player_down: ['onPlayerDown', m => m.id],
+  peer_joined: ['onPeerJoined', m => m.player], peer_left: ['onPeerLeft', m => m.id],
+};
+
 export function connectCoop(opts = {}) {
   const url = opts.url || defaultWsUrl();
-  const hooks = {
-    onWelcome:    opts.onWelcome    || (() => {}),
-    onState:      opts.onState      || (() => {}),
-    onPeerJoined: opts.onPeerJoined || (() => {}),
-    onPeerLeft:   opts.onPeerLeft   || (() => {}),
-    onArrow:      opts.onArrow      || (() => {}),
-    onHit:        opts.onHit        || (() => {}),
-    onChat:       opts.onChat       || (() => {}),
-    onSpawnWave:  opts.onSpawnWave  || (() => {}),
-    onPlayerDown: opts.onPlayerDown || (() => {}),
-    onRoomState:  opts.onRoomState  || (() => {}),   // FEJLESZTÉS: várószoba-roster + fázis
-    onRoomStart:  opts.onRoomStart  || (() => {}),   // FEJLESZTÉS: szinkron 'go' -> beginPlay()
-    onError:      opts.onError      || ((e) => console.warn('[coop] error', e)),
-    onOpen:       opts.onOpen       || (() => {}),
-    onClose:      opts.onClose      || (() => {}),
-  };
+  let ws = null, selfId = null, token = null, room = opts.room || null, proto = 0, joined = false, closed = false, timer = null, lastInput = 0;
 
-  let ws = null;
-  let selfId = null;
-  let roomCode = opts.room || null;
-  let joined = false;
-  let closedByUser = false;
-  let selfToken = null;       // private reclaim token from welcome (anti-hijack)
-  let reconnectTimer = null;  // pending auto-reconnect timer (cancellable)
-
-  // ---- outbound throttle for player_state -----------------------------------
-  // The game loop runs at ~60 fps; we don't need to flood the socket with
-  // transform updates. Cap to ~20/s to match the server tick.
-  let lastInputSent = 0;
-  const INPUT_MIN_INTERVAL_MS = 50;
+  const hook = (name, arg) => { if (opts[name]) opts[name](arg); else if (name === 'onError') console.warn('[coop] error', arg); };
+  const send = obj => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); };
+  const modern = () => proto >= PROTO;
 
   function open() {
-    if (closedByUser) return;
+    if (closed) return;
     ws = new WebSocket(url);
-
     ws.addEventListener('open', () => {
-      // Send our join request as soon as the socket is open.
-      send({ t: 'join', room: roomCode || undefined, name: opts.name || 'Archer', max: opts.max, pid: selfId || undefined, token: selfToken || undefined }); // pid+token = duplikátum-mentes, biztonságos újracsatlakozás
-      hooks.onOpen();
+      // pid + token: the same player comes back after a dropped connection, not a second one
+      send({ t: 'join', room: room || undefined, name: opts.name || 'Archer', max: opts.max, pid: selfId || undefined, token: token || undefined,
+        proto: PROTO, touch: !!opts.touch, pet: typeof opts.pet === 'function' ? opts.pet() : opts.pet });
+      hook('onOpen');
     });
-
-    ws.addEventListener('message', (ev) => {
-      let msg;
-      try { msg = JSON.parse(ev.data); } catch { return; }
-      route(msg);
-    });
-
+    ws.addEventListener('message', ev => { let msg; try { msg = JSON.parse(ev.data); } catch { return; } route(msg); });
     ws.addEventListener('close', () => {
-      joined = false;
-      hooks.onClose();
-      // Auto-reconnect unless the user closed us on purpose (cancellable).
-      if (!closedByUser && reconnectTimer === null) {
-        reconnectTimer = setTimeout(() => { reconnectTimer = null; open(); }, 1500);
-      }
+      joined = false; hook('onClose');
+      if (!closed && timer === null) timer = setTimeout(() => { timer = null; open(); }, RECONNECT_MS);
     });
-
-    ws.addEventListener('error', (e) => hooks.onError({ code: 'socket', message: String(e?.message || 'ws error') }));
+    ws.addEventListener('error', e => hook('onError', { code: 'socket', message: String((e && e.message) || 'ws error') }));
   }
 
   function route(msg) {
-    switch (msg.t) {
-      case 'hello':       /* server greeting; join already sent on open */ break;
-      case 'welcome':
-        selfId = msg.id; if (msg.token) selfToken = msg.token; roomCode = msg.room; joined = true;
-        hooks.onWelcome(msg);
-        break;
-      case 'state':        hooks.onState(msg); break;
-      case 'peer_joined':  hooks.onPeerJoined(msg.player); break;
-      case 'peer_left':    hooks.onPeerLeft(msg.id); break;
-      case 'player_state': // a single peer's relayed transform (between ticks).
-                           // The consolidated `state` frame also carries all
-                           // players, so onPeerState is an optional fast-path.
-                           if (opts.onPeerState) opts.onPeerState(msg);
-                           break;
-      case 'arrow_fired':  hooks.onArrow(msg); break;
-      case 'hit':          hooks.onHit(msg); break;
-      case 'spawn_wave':   hooks.onSpawnWave(msg); break;
-      case 'monster_state':if (opts.onMonsters) opts.onMonsters(msg.monsters); break;
-      case 'monster_fx':   if (opts.onMonsterFx) opts.onMonsterFx(msg.fx); break;   // ELEM: render-only FX (reactions/chains/zones/elemi halál)
-      case 'player_down':  hooks.onPlayerDown(msg.id); break;
-      case 'chat':         hooks.onChat(msg); break;
-      case 'room_state':   hooks.onRoomState(msg); break;   // FEJLESZTÉS: várószoba roster+fázis
-      case 'room_start':   hooks.onRoomStart(msg); break;   // FEJLESZTÉS: szinkron start
-      case 'error':        hooks.onError(msg); break;
-      default:             /* unknown / future message types ignored */ break;
+    if (msg.t === 'welcome') {
+      selfId = msg.id; if (msg.token) token = msg.token; room = msg.room; proto = msg.proto | 0; joined = true;
+      hook('onWelcome', msg); return;
     }
-  }
-
-  function send(obj) {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
-  }
-
-  // ---- public send helpers --------------------------------------------------
-  function sendInput(state) {
-    const now = performance.now();
-    if (now - lastInputSent < INPUT_MIN_INTERVAL_MS) return;
-    lastInputSent = now;
-    const _msg = { t: 'player_state', pos: state.pos, yaw: state.yaw, pitch: state.pitch };
-    if (typeof state.hp === 'number')      _msg.hp = state.hp;       // omit => server keeps its (melee) value
-    if (typeof state.alive === 'boolean')  _msg.alive = state.alive;
-    send(_msg);
-  }
-
-  function sendShot(shot) {
-    send({ t: 'arrow_fired', from: shot.from, dir: shot.dir, power: shot.power, el: shot.el, charge: shot.charge });
-  }
-
-  function sendHit(hit) {
-    send({ t: 'hit', monsterId: hit.monsterId, headshot: !!hit.headshot, dmg: hit.dmg, el: hit.el, charge: hit.charge, mul: hit.mul });
-  }
-
-  function sendChat(text) {
-    send({ t: 'chat', text: String(text || '') });
-  }
-
-  function sendStart() {   // FEJLESZTÉS: várószoba START — bárki indíthat, a szerver szinkronizál
-    send({ t: 'start' });
-  }
-
-  function sendHeal(amt) {   // HP-gömb: szerver-hiteles gyógyulás kérése (a lokális setHp-t a szerver-state felülírná)
-    send({ t: 'heal', amt: +amt || 0 });
-  }
-
-  function close() {
-    closedByUser = true;
-    if (reconnectTimer !== null) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-    if (ws) try { ws.close(); } catch { /* ignore */ }
+    const r = ROUTES[msg.t];                       // unknown messages of a newer server are ignored
+    if (r) hook(r[0], r[1] ? r[1](msg) : msg);
   }
 
   open();
 
   return {
-    sendInput, sendShot, sendHit, sendChat, sendStart, sendHeal, send, close,
+    send,
+    sendInput(p) {
+      const now = performance.now(); if (now - lastInput < INPUT_MS) return; lastInput = now;
+      send({ t: 'player_state', pos: p.pos, yaw: p.yaw, pitch: p.pitch, k: p.k || undefined, el: p.el });
+    },
+    sendShot(a) { send({ t: 'arrow_fired', s: a.s, from: a.from, dir: a.dir, charge: a.charge, power: a.power, perfect: a.perfect ? 1 : undefined, el: a.el }); },
+    sendHit(h) {
+      if (modern()) send({ t: 'hit', s: h.s, monsterId: h.monsterId, zone: h.zone });
+      else send({ t: 'hit', monsterId: h.monsterId, headshot: h.zone === 'h', dmg: h.dmg, el: h.el, charge: h.charge });
+    },
+    sendMelee(h) {
+      if (modern()) send({ t: 'melee', monsterId: h.monsterId, head: h.head ? 1 : undefined, el: h.el });
+      else send({ t: 'hit', monsterId: h.monsterId, headshot: !!h.head, dmg: h.dmg, el: h.el, charge: 0.25, mul: 0.25 });
+    },
+    sendTrap(q) { if (modern()) send({ t: 'trap', s: q.s, k: q.k, i: q.i }); },
+    sendLand(q) {
+      if (modern()) send({ t: 'land', s: q.s, x: q.x, y: q.y, z: q.z, g: q.g ? 1 : undefined });
+      else send({ t: 'splash_at', x: q.x, z: q.z, el: q.el, dmg: q.dmg, charge: q.charge });
+    },
+    sendPet(o) { if (modern()) send({ t: 'pet', ...o }); },
+    sendHeal(amt) { if (!modern()) send({ t: 'heal', amt: +amt || 0 }); },   // the present server finds the healing orbs by itself
+    sendChat(text) { send({ t: 'chat', text: String(text || '') }); },
+    close() { closed = true; if (timer !== null) { clearTimeout(timer); timer = null; } if (ws) try { ws.close(); } catch { /* already gone */ } },
     isOpen: () => !!ws && ws.readyState === WebSocket.OPEN && joined,
     get id() { return selfId; },
-    get room() { return roomCode; },
+    get room() { return room; },
+    get proto() { return proto; },
   };
 }
 
-export default { connectCoop };
+export default { connectCoop, PROTO };

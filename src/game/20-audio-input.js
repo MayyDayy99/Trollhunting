@@ -277,7 +277,7 @@ function meleeSwing(){   // bal gomb: gyors közelharc-csapás a néző-kúpban 
     if((dx*fx+dz*fz)/(d||1) < 1-MELEE_ARC) continue;   // csak a néző-kúpban (±~56°)
     if(d<bestD){ bestD=d; best=m; } }
   if(!best) return; const m=best, head=(player.pitch>0.35);
-  if(coopIsRemote(m)){ m.hurtFlash=0.2; coopOnLocalHit(m, head, MELEE_DMG, currentElement, 0.25, 0.25); return; }   // co-op: szerver-hiteles; az elemet is átküldjük NEGYED erővel (mul=0.25)
+  if(coopIsRemote(m)){ m.hurtFlash=0.2; coop.sendMelee({monsterId:m.netId, head, el:currentElement, dmg:MELEE_DMG}); return; }   // co-op: a szerver dönt; az elem negyed erővel hat
   const rz=(m.resist&&m.resist['base'])?m.resist['base']:1;
   m.hp -= MELEE_DMG*(m.frozenSolid>0?1.5:1)*rz*bossDamageMultiplier(m); m.hurtFlash=0.2;
   const dx=m.g.position.x-player.pos.x, dz=m.g.position.z-player.pos.z, d=Math.hypot(dx,dz)||1;

@@ -57,7 +57,8 @@ export const BOW = {
 };
 export const MELEE = { cd: 0.55, range: 3.4, arc: 0.55, dmg: 24, el: 0.25 };   // el: share of the elemental effect
 export const WITHER = { dmg: 0.65, reload: 1.35, dur: 1.2 };                    // the shaman's curse on a player
-export const STORM = { t: 7, inv: 1.6, reload: 0.45, draw: 1.9, charge: 1.5 };  // the archer after letting the STORM loose
+export const STORM = { t: 7, inv: 1.6, reload: 0.45, draw: 1.9, charge: 1.5,      // the archer after letting the STORM loose
+  dmg: 14, wave: 3, heal: 0.1, plain: 2.2, shove: 5, root: 0.8, bolt: 1.6, stun: 1.5, zones: 5 };   // what it does to every troll: harder with every wave; `plain`: without an element twice the blow and `shove` metres back, `bolt`/`stun`: lightning, `zones`: burning ground or gas under this many
 export const FRENZY = { t: 9, reload: 0.5, draw: 1.5 };                         // bloodlust
 // Charge of the STORM meter (0-100)
 export const ULT = { perfect: 1.5, head: 2, kill: 2, killEl: 6, freeze: 4, react: 12, reactInnate: 6, boss: 40 };

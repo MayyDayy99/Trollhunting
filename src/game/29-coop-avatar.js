@@ -2,7 +2,7 @@
    Oldalt álló íjász-tartás: a jobb kéz előre nyújtva FOGJA az íjat, a bal a HÚRON van — ugyanaz a kiosztás és ugyanazok a színek, mint a saját
    nézetben (13-hands.js). Mindkét kar kétcsontos: a kéz mindig a célponton (markolat / nock-pont) marad, a könyök magától hajlik.
    A test, a lábak és a kar-szakaszok egy-egy összevont, vertex-színezett háló (társanként ~14 rajzhívás). Talppont y=0, arccal +z felé.
-   A szerver csak a lövés pillanatát küldi: a figura félig húzott készenlétben áll, lövéskor kihúzza, elengedi, a kéz továbblendül, majd új nyilat tesz fel.
+   Annyira húzza az íjat, amennyire a társ (a.k, a szervertől), a nyíl hegye az ő elemének színében izzik; lövéskor elengedi, a kéz továbblendül, majd új nyilat tesz fel.
    Az íj, a húr, a nyíl és mindkét kéz a váll magasságában lévő tengely körül együtt dől a játékos nézési szögével (a.pitch): a társ oda céloz, ahová lő. */
 const AVATAR=(function(){
   const mat=std({vertexColors:true, roughness:0.85}), C=h=>{ const c=new THREE.Color(h); return [c.r,c.g,c.b]; };
@@ -40,18 +40,20 @@ const AVATAR=(function(){
     const col=M(new THREE.TorusGeometry(0.185,0.020,6,18),g,trim); col.position.set(0,1.53,0); col.rotation.x=Math.PI/2;   // a játékos színe a galléron
     for(let i=0;i<3;i++){ const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:colHex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending})); fl.scale.setScalar(0.12); fl.position.set(0.03+(i-1)*0.045,1.62,-0.215); body.add(fl); }   // izzó tollak a tegezben
     const uR=M(upper,g), fR=M(fore,g), uL=M(upper,g), fL=M(fore,g), bow=M(bowG,g), s1=M(strG,g), s2=M(strG,g), arrow=M(shaftG,g); bow.position.copy(GRIP); s1.castShadow=s2.castShadow=false;
-    const av={ g, body, legs, hd, uR, fR, uL, fL, bow, s1, s2, arrow, shot:9, ph:0, amp:0, pitch:0, aim:0, dead:false, down:0, lift:0, t:Math.random()*9 }; g.rotation.order='YXZ'; pose(av,0,0,0); return av;
+    const tip=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})); tip.scale.setScalar(0.34); tip.position.z=-0.45; tip.visible=false; arrow.add(tip);
+    const av={ g, body, legs, hd, uR, fR, uL, fL, bow, s1, s2, arrow, tip, k:0, kk:0, el:'base', shot:9, ph:0, amp:0, pitch:0, aim:0, dead:false, down:0, lift:0, t:Math.random()*9 }; g.rotation.order='YXZ'; pose(av,0,0,0); return av;
   }
   /* egy képkocka: vx,vz = sebesség a figura saját terében (a lábak abba az irányba lépnek) */
   function pose(a, dt, vx, vz){
     a.down=clampK(a.down+(a.dead?dt*1.6:-dt*2.4)); const fl=a.down*a.down*(a.dead?1:3-2*a.down);   // elesett társ: gyorsulva hátrazuhan (az íj és a kezek széttárulnak), újraéledéskor feláll
-    a.g.rotation.x=-1.50*fl; a.lift=0.22*fl; a.t+=dt; a.shot+=dt; const s=a.shot, sp=Math.hypot(vx,vz), br=Math.sin(a.t*1.7)*0.006;
+    a.g.rotation.x=-1.50*fl; a.lift=0.22*fl; a.t+=dt; a.shot+=dt; a.kk+=((a.k||0)-a.kk)*(1-Math.exp(-dt*14)); const s=a.shot, hold=0.30+0.70*a.kk, sp=Math.hypot(vx,vz), br=Math.sin(a.t*1.7)*0.006;
     a.amp+=((sp>0.4?Math.min(1,sp/4.6):0)-a.amp)*(1-Math.exp(-dt*9)); a.ph+=dt*(4+sp*1.55);
     { const c=Math.cos(YAW), n=Math.sin(YAW), k=sp>0.01?1/sp:0, bx=(vx*c-vz*n)*k, bz=(vx*n+vz*c)*k, sw=Math.sin(a.ph)*0.62*a.amp; a.legs[0].rotation.set(-sw*bz-0.05,0,sw*bx-0.10); a.legs[1].rotation.set(sw*bz-0.05,0,-sw*bx+0.10); }
     const bob=Math.abs(Math.cos(a.ph))*0.035*a.amp-0.02*a.amp; a.body.position.y=bob; 
     a.aim+=(Math.max(-0.35,Math.min(0.75,a.pitch||0))-a.aim)*(1-Math.exp(-dt*14)); const pc=Math.cos(a.aim), ps=Math.sin(a.aim), tilt=v=>{ const y=v.y-AXIS, z=v.z; v.y=AXIS+y*pc+z*ps; v.z=z*pc-y*ps; return v; };   // lefelé kevesebbet dől: az íj alsó szára ne menjen a lábba
     { const n=-a.aim*0.6*(1-fl)+0.16*fl; a.hd.rotation.x=n; a.hd.position.set(0,bob+br*0.4+NECK*(1-Math.cos(n)),-NECK*Math.sin(n)); }   // a fej a nyaknál billen
-    const pull=s<0.05?lerp(0.45,1,s/0.05):s<0.55?Math.sin(s*70)*0.05*Math.exp(-s*14):0.45*ease(clampK((s-0.55)/0.35)), Z0=GRIP.z-0.30;   // készenlét 0.45 -> teljes húzás -> a húr visszacsap -> új nyíl
+    const pull=s<0.05?lerp(hold,1,s/0.05):s<0.55?Math.sin(s*70)*0.05*Math.exp(-s*14):hold*ease(clampK((s-0.55)/0.35)), Z0=GRIP.z-0.30;   // készenlét (hold) -> teljes húzás -> a húr visszacsap -> új nyíl
+    { const on=a.el!=='base'&&!!EL[a.el]; a.tip.visible=on; if(on){ a.tip.material.color.setHex(EL[a.el].glow); a.tip.material.opacity=0.35+0.5*a.kk; } }
     _n.set(GRIP.x,GRIP.y+br,Z0-0.34*pull); a.arrow.visible=s<0.05 || s>0.50; tilt(a.arrow.position.set(GRIP.x+0.035,_n.y+0.004,_n.z+0.41)); a.arrow.rotation.set(-a.aim,Math.PI,0);
     _k.copy(_n); if(s>=0.05 && s<0.55){ const o=ease(clampK((s-0.05)/0.12))*(1-ease(clampK((s-0.28)/0.27))), b=1-ease(clampK((s-0.28)/0.27)); _k.set(GRIP.x+0.16*o,GRIP.y+br+0.02*o,lerp(Z0,Z0-0.34,b)-0.13*o); }   // elengedés után a kéz a fül mögé lendül, aztán vissza a húrra
     tilt(_k); tilt(_n); tilt(a.bow.position.set(GRIP.x,GRIP.y+br,GRIP.z)); a.bow.rotation.set((s>0.05?-0.10*Math.exp(-(s-0.05)*9):0)-a.aim,0,0);

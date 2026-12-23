@@ -1,7 +1,7 @@
 /* MÉSZÁRLÁS-HUD (24-carnage.js): többszörös ölés, kivégzés-lista, vérdíj, VÉRSZOMJ-csík, képernyőre fröccsenő vér */
 #carnage, #frenzy{opacity:0;transition:opacity .35s;pointer-events:none;}
 body.ingame #carnage, body.ingame #frenzy{opacity:1;}
-body.coopgame #carnage, body.coopgame #frenzy{display:none;}
+body.coopgame:not(.frenzy) #frenzy{display:none;}   /* co-opban a vérszomjat csak rúna adja: a csík addig látszik, amíg tart */
 .cg-multi{position:fixed;left:50%;top:55%;transform:translateX(-50%);z-index:7;text-align:center;visibility:hidden;white-space:nowrap;}
 .cg-multi b{display:block;font:700 clamp(28px,4vw,54px)/1 var(--f-disp);letter-spacing:.10em;color:#ffe3c4;text-shadow:0 0 2px #2a0305,0 0 26px rgba(255,60,30,.75),0 4px 18px #000;}
 .cg-multi span{display:block;margin-top:5px;font:600 11px/1 var(--f-body);letter-spacing:.30em;text-transform:uppercase;color:var(--cream);text-shadow:var(--ts-hud);}
@@ -38,7 +38,7 @@ html.touch #topstack{top:calc(74px*var(--u) + env(safe-area-inset-top));gap:6px;
 html.touch #topstack .ts-top{gap:4px;min-height:0;}
 html.touch #topstack #toast{font-size:clamp(15px,5.4vh,24px);} html.touch #topstack #bossbar .bn{font-size:10px;margin-bottom:3px;} html.touch #topstack #bossbar .bt{height:8px;}
 html.touch #topstack #bossbar.on ~ .cg-bounty{display:none;} /* főellenségnél a vérdíj helyet ad */
-#topstack .cg-bounty{opacity:0;} body.ingame #topstack .cg-bounty{opacity:1;} body.coopgame #topstack .cg-bounty{display:none;}
+#topstack .cg-bounty{opacity:0;} body.ingame #topstack .cg-bounty{opacity:1;} body.coopgame .cg-bounty{display:none;}
 
 /* ===================== TÁRS: A FARKAS (26-wolf.js) ===================== */
 /* sor az életerő-panel alján: név + szint, életerő, és hogy most mit tenne az E */

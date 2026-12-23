@@ -1,7 +1,7 @@
 /* ===================== TROLL-ÉSZ =====================
    Hogy melyik troll kire megy, mikor üt, hová bújik, mikor ugrik félre vagy fut el, azt a src/shared/brain.js dönti el (a co-op szerver ugyanazt futtatja).
    Itt kapja meg a játék világát, és itt lesz látható és hallható, mire jutott: jégpajzs, fejvédés, üvöltés, pánik, villámugrás, méregfelhő.
-   A mozgás és az ütés a 26-troll-ai.js-ben van, az ész szándékát az m.mind mezőiből olvassa. */
+   A mozgás és az ütés a 26-troll-ai.js-ben van, az ész szándékát az m.mind mezőiből olvassa. Co-opban az m.mind csak a szerver észének látható fele (stand). */
 I18N.hu.wit={
   page:'<div class="elist"><div class="el" style="--c:#c3cfa6"><b>FALKA</b><span>körbefog, felváltva üt, és félreugrik, ha sokáig célzol rá — a nagyok mögé bújik</span></div><div class="el" style="--c:#ff7a3d"><b>TŰZTROLL</b><span>gondolkodás nélkül rohan; félholtan dühbe gurul — a víz és a jég lecsillapítja</span></div><div class="el" style="--c:#7fd0ff"><b>JÉGTROLL</b><span>jégpajzs mögött jön: lődd fejbe, kerüld meg, vagy törd össze tűzzel és ütéssel</span></div><div class="el" style="--c:#9fdc4a"><b>MÉREGTROLL</b><span>a hátad mögé kerül, megszúr, és mérges felhőt hagyva elhúzódik — fordulj felé</span></div><div class="el" style="--c:#b48cff"><b>VILLÁMTROLL</b><span>cikázik, és elvillan a célzásod elől — vizesen vagy lefagyasztva nem tud</span></div></div><div class="mtip">Ha elejted a <b>vezért</b> (elit, kőbunkó, sámán), a kisebbek megfutnak. Ha a vezér üvölt, mind egyszerre támad: lődd le előbb! A csapdáid hullámonként <b>kiismerik</b>.</div>',
   learn:{pod:'A trollok kiismerték a spóragömböt: ebben a hullámban kerülik.',log:'A trollok kiismerték a rönkcsapdát: ebben a hullámban kerülik.',tar:'A trollok kiismerték a szurkot: ebben a hullámban kerülik.'},
@@ -73,7 +73,8 @@ const WITS=(function(){
   /* ---- események: az ész (vagy co-opban a szerver) szól, itt lesz belőle kép és hang ---- */
   const near=(x,z)=>Math.hypot(player.pos.x-x,player.pos.z-z), loud=(x,z,R)=>clamp(1.08-near(x,z)/R,0,1);
   let toldT=0; const told={};
-  function show(k,m,e){ if(!m||!m.g) return; const p=m.g.position, S=m.scale||1, z=pose(m), cy=p.y+(m.bodyCY||1.4), v=loud(p.x,p.z,34);
+  function show(k,m,e){ if(k==='learn'){ if(!told[e.trap] && toldT<=0){ told[e.trap]=1; toldT=6; toast(tr('wit.learn')[e.trap],2800); } return; }
+    if(!m||!m.g) return; const p=m.g.position, S=m.scale||1, z=pose(m), cy=p.y+(m.bodyCY||1.4), v=loud(p.x,p.z,34);
     switch(k){
       case 'crackle': for(let i=0;i<4;i++) VFX.bolt(p.x+rand(-0.5,0.5)*S,p.y+rand(0.2,2.2)*S,p.z+rand(-0.5,0.5)*S,p.x+rand(-0.7,0.7)*S,p.y+rand(0.2,2.2)*S,p.z+rand(-0.7,0.7)*S,pick([0xcdbcff,0xffffff]),0.18,0.22,0.025,true); LIT.pulse(p.x,cy,p.z,0xb48cff,2.6,6,0.24); if(AUD.crackle) AUD.crackle(v); hint('lightning'); break;
       case 'blink': { const x=e.tx, y=e.tz, ax=p.x, az=p.z; VFX.bolt(ax,cy,az,x,cy,y,0xe8dcff,0.26,0.5,0.06); VFX.bolt(ax,p.y+0.4,az,x,p.y+0.4,y,0x9f7cff,0.22,0.4,0.03,true); ZAPBURST.spawn(ax,cy,az,1.7*S,1,0.2); ZAPBURST.spawn(x,cy,y,2.1*S,1,0.2); LIT.pulse(x,cy,y,0xb48cff,3.4,8,0.28);
@@ -85,17 +86,21 @@ const WITS=(function(){
       case 'rage': EFX.ring(p.x,p.y+0.05,p.z,0xff7a2a,0.3,2.4*S,0.4,0.9); VFX.ball(p.x,cy,p.z,0.4*S,1.2*S,0.4,VFX.PAL.fire); LIT.pulse(p.x,cy,p.z,0xff7a2a,4,9,0.45); z.tT=0.6; if(AUD.roar) AUD.roar(0.75*v,1.15); hint('fire'); break;
       case 'douse': for(let i=0;i<7;i++) SMK.spawn(p.x+rand(-0.4,0.4)*S,p.y+rand(0.8,1.9)*S,p.z+rand(-0.4,0.4)*S,rand(-0.5,0.5),rand(0.8,1.8),rand(-0.5,0.5),0xe6eff6,0.6,1.8,rand(0.8,1.3),-0.5,0.8,0.5); if(AUD.hiss) AUD.hiss(0.8*v); break;
       case 'panic': if(AUD.squeal) AUD.squeal(v); break;
+      case 'limp': if(AUD.squeal && v>0.15) AUD.squeal(v*0.55); break;   // sebesülten a sámánhoz húzódik
       case 'taunt': z.tT=rand(0.55,0.9); if(AUD.growl && Math.random()<0.5 && v>0.3) AUD.growl(); break;
       case 'stab': if(AUD.hiss) AUD.hiss(v); hint('poison'); break;
       case 'gas': puff(e.x,e.z); break;
       case 'roar': if(AUD.roar) AUD.roar(Math.max(0.35,v),0.8); EFX.ring(p.x,p.y+0.06,p.z,0xffb060,0.6,9,0.85,0.7); FXD.shock(p.x,cy+0.5,p.z,5,0.6,0.5); shake=Math.max(shake,0.22*v); hint('roar'); break;
-      case 'learn': if(!told[e.trap] && toldT<=0){ told[e.trap]=1; toldT=6; toast(tr('wit.learn')[e.trap],2800); } break;
     } }
+  /* CO-OP: amit egy troll eszéből a szerver elküld (mp-server/sim.js trollView): ennyi kell a testtartáshoz, a pajzshoz és a farkas célzásához */
+  function stand(m,s){ const q=m.mind||(m.mind={m,x:0,z:0,hp:1,on:true,guard:0,panicT:0,mode:'idle',act:null,shell:null,rage:false,go:null,foe:null,foeId:null}); q.foeId=s.f!=null?s.f:null; q.guard=s.g?1:0; q.panicT=s.p?1:0; q.rage=!!s.r; q.mode=SHARED.MODES[s.m]||'idle'; q.act=q.mode==='roar'?'roar':null; q.hp=m.hp/(m.maxHp||1);
+    if(s.i!=null){ if(q.shell) q.shell.hp=s.i; else { q.shell={hp:s.i,max:1}; hint('ice'); } } else q.shell=null; return q; }
 
   /* ---- képkockánként, a trollok mozgása ELŐTT ---- */
   function update(dt){
-    if(coop){ for(const m of monsters) if(m.mind) dress(m,dt); tickPuffs(running?dt:0); return; }
-    if(!running) return; if(toldT>0) toldT-=dt; const p=player.pos; camera.getWorldDirection(look);
+    if(toldT>0) toldT-=dt;
+    if(coop){ minds.length=0; for(const m of monsters){ const q=m.mind; if(!q) continue; dress(m,dt); if(!m.alive||m.dying>0) continue; q.x=m.g.position.x; q.z=m.g.position.z; minds.push(q); } tickPuffs(dt); return; }
+    if(!running) return; const p=player.pos; camera.getWorldDirection(look);
     const l=Math.hypot(look.x,look.z)||1; FOE.x=p.x; FOE.z=p.z; FOE.y=p.y-0.3; FOE.fx=look.x/l; FOE.fz=look.z/l; FOE.pull=0;
     if(drawing && charge>0){ AIM.k=Math.min(1,charge/RUNM.drawCap); const c=camera.position; AIM.x=c.x; AIM.y=c.y; AIM.z=c.z; AIM.dx=look.x; AIM.dy=look.y; AIM.dz=look.z; FOE.aim=AIM; } else FOE.aim=null;
     minds.length=0; for(const m of monsters){ if(!m.alive || m.dying>0 || !m.typeId) continue; const q=m.mind||join(m), g=m.g.position; q.x=g.x; q.z=g.z; q.hp=m.hp/(m.maxHp||1); q.on=!(m.rooted>0||m.frozenSolid>0||m.grav||m.knock||m.spawnArc!=null); q.striking=m.atkPhase>0||m._thr>0||m.casting>0||!!m.beaming;
@@ -110,5 +115,5 @@ const WITS=(function(){
   function block(m,o){ const q=m.mind; if(!q || coop || m.frozenSolid>0) return 1; const k=B.block(q,o); for(const e of B.events) show(e.k,e.m&&e.m.m,e); B.events.length=0; return k; }
   function reset(){ B.reset(); PUFF.length=0; for(const k in told) delete told[k]; toldT=0; SH.body.count=SH.rim.count=0; FOES.length=0; }
   const out={x:0,z:0,hit:false};
-  return { B, W, FOES, PUFF, minds, update, draw, dress, show, puff, died, block, reset, pose, wave:n=>B.wave(n), struck(m,hit){ if(m.mind && !coop) B.struck(m.mind,hit); }, around(m,x,z){ if(m.mind) return B.around(m.mind,x,z); out.x=x; out.z=z; return out; } };
+  return { B, W, FOES, PUFF, minds, stand, update, draw, dress, show, puff, died, block, reset, pose, wave:n=>B.wave(n), struck(m,hit){ if(m.mind && !coop) B.struck(m.mind,hit); }, around(m,x,z){ if(m.mind) return B.around(m.mind,x,z); out.x=x; out.z=z; return out; } };
 })();

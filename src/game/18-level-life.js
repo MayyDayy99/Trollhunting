@@ -126,8 +126,8 @@ const LIFE=(function(){
   function omen(P){ let k=0, n=0; const go=(li,c)=>{ const a=CAVES[li].ang, ca=Math.cos(a), sa=Math.sin(a); for(let i=0;i<c&&k<flock.length;i++,k++){ const b=flock[k], o=R(-1.4,1.4), sd=R(-14,14); b.x=ca*51-sa*o; b.y=GROUND_Y+R(1.5,3.4); b.z=sa*51+ca*o; b.yaw=Math.atan2(-ca,-sa); b.st=2; const A=b.A;
         A[0]=b.x; A[1]=b.y; A[2]=b.z; A[3]=ca*24-sa*o*3; A[4]=GROUND_Y+R(4,7.5); A[5]=sa*24+ca*o*3; A[6]=-ca*4-sa*sd; A[7]=GROUND_Y+R(9,15); A[8]=-sa*4+ca*sd; A[9]=-ca*84-sa*sd*2.2; A[10]=GROUND_Y+R(24,34); A[11]=-sa*84+ca*sd*2.2; b.st=3; b.t=-i*0.09-R(0,0.06); b.T=R(7.6,9.6); b.pit=0; b.rol=0; b.open=1; n++; } };
     go(P.main,Math.ceil(NF*0.62)); for(const li of P.lanes) if(li!==P.main) go(li,3); if(n){ const c=CAVES[P.main], q=clamp(1.15-camD(c.x,c.z)/75,0.25,1); AUD.flap(q); AUD.caw(q); } }
-  function ravens(dt,t){ let n=0; const P=running&&!coop?LTAC.cur:null; if(P!==curPlan){ curPlan=P; if(P&&toSpawn>0) omen(P); }
-    if(running && intermission>0 && deadI>0){ for(const b of birds){ if(b.st!==0||b.p.gnd||deadI<=0||R(0,1)>dt*2.5) continue; const q=dead[--deadI]; if(q && safe({x:q[0],z:q[1]},7) && !LEVEL.water(q[0],q[1])) land(b,q[0]+R(-0.6,0.6),q[1]+R(-0.6,0.6)); } }   // két hullám közt a hollók az elesettekre szállnak
+  function ravens(dt,t){ let n=0; const P=running?LTAC.cur:null; if(P!==curPlan){ curPlan=P; if(P&&toSpawn>0) omen(P); }
+    if(running && (coop?toSpawn<=0&&!aliveCount:intermission>0) && deadI>0){ for(const b of birds){ if(b.st!==0||b.p.gnd||deadI<=0||R(0,1)>dt*2.5) continue; const q=dead[--deadI]; if(q && safe({x:q[0],z:q[1]},7) && !LEVEL.water(q[0],q[1])) land(b,q[0]+R(-0.6,0.6),q[1]+R(-0.6,0.6)); } }   // két hullám közt a hollók az elesettekre szállnak
     let air=0; for(const b of birds) if(b.st===1) air++;
     cawT-=dt; if(cawT<=0){ cawT=R(7,18); const b=any(birds), d=camD(b.x,b.z); if(b.st===0&&d<40){ b.caw=0.66; if(running) AUD.caw(clamp(0.8-d/50,0,1)); } }
     for(const b of birds){ if(b.st===1){ if(!fly(b,dt)){ b.st=0; b.ty=b.yaw; b.look=R(0.4,1.4); } }

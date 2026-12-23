@@ -37,7 +37,7 @@ function drawRadar(t){
     rctx.strokeStyle='rgba(255,'+(next?90:150)+','+(next?60:90)+','+aMul.toFixed(3)+')'; rctx.stroke();
   }
   // a következő hullám irányai (a hullám végén és a szünetben) + a pálya használható csapdái (17-level-tactics.js)
-  if(!coop && LTAC.next && !spawnAngles.length) for(const li of LTAC.next.lanes){ const dx=Math.cos(CAVES[li].ang), dz=Math.sin(CAVES[li].ang), ang=Math.atan2(dx*syaw+dz*cyaw,dx*cyaw-dz*syaw), main=li===LTAC.next.main, k=0.5+0.5*Math.sin(t*3);
+  if(LTAC.next && !spawnAngles.length) for(const li of LTAC.next.lanes){ const dx=Math.cos(CAVES[li].ang), dz=Math.sin(CAVES[li].ang), ang=Math.atan2(dx*syaw+dz*cyaw,dx*cyaw-dz*syaw), main=li===LTAC.next.main, k=0.5+0.5*Math.sin(t*3);
     rctx.beginPath(); rctx.arc(cx,cy,R_RIM,ang-(main?0.24:0.15),ang+(main?0.24:0.15)); rctx.lineWidth=main?5:3; rctx.strokeStyle='rgba(255,70,50,'+(main?0.6+0.4*k:0.45+0.2*k).toFixed(2)+')'; rctx.stroke(); }
   LTAC.icons((x,z,kind,col)=>{ const dx=x-player.pos.x, dz=z-player.pos.z, sx=dx*cyaw-dz*syaw, sy=dx*syaw+dz*cyaw, wd=Math.hypot(sx,sy)||1e-4; let rr=wd/R_WORLDMAX*R_RIM; if(rr>R_RIM-4){ if(kind!=='rune') return; rr=R_RIM-5; }
     const X=cx+sx/wd*rr, Y=cy+sy/wd*rr, c='#'+col.toString(16).padStart(6,'0'); rctx.fillStyle=rctx.strokeStyle=c;

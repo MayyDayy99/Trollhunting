@@ -33,6 +33,7 @@ function level(extra = {}) {
     fxSteps: () => 0, hitStop() {}, buzz() {}, callout() {}, toast() {}, makeRockGeo: () => ({}), loadJSON: () => ({ pod: 1, log: 1, tar: 1, shrine: 1, bounce: 1, zip: 1, rock: 1, lanes: 1 }), saveJSON() {},
     gravWeight: m => m.w || 1, freezeFull(m) { m.frozenSolid = 3; }, igniteTree() {}, sightBlocked: () => false, flyShot: () => '', log: [], ...extra,
   });
+  ctx.coopV2 = () => !!(ctx.coop && ctx.coop.proto >= 2); ctx.coopMyId = 'me';
   ctx.applyStatus = (m, el) => { m.statusEl = el; };
   ctx.killMonster = m => { m.alive = false; };
   ctx.nearestTrolls = (x, z, skip, r, max) => ctx.monsters.filter(m => m.alive && m !== skip && Math.hypot(m.g.position.x - x, m.g.position.z - z) < r).slice(0, max);
@@ -154,7 +155,7 @@ test('the zip line takes the archer down smoothly, and jumping lets go', () => {
   }
 });
 
-test('camping up high draws rocks, and in co-op the map traps stay silent', () => {
+test('camping up high draws rocks, and with a co-op server that does not know the traps they stay silent', () => {
   const hand = { x: 10, y: 1, z: 0 }, m0 = { gen: {}, genome: { weapon: 'club' }, seed: 1, atkPhase: 0, fists: { L: { getWorldPosition: v => v.set(hand.x, hand.y, hand.z) } } };
   const c = level(), m = c.troll(10, 0, m0); m._sg = true; Object.assign(c.player, { feet: 4.1, onGround: true });
   c.run(3); assert.equal(c.LTAC.siege(m, 1 / 60, 10), false); c.run(1);
@@ -168,6 +169,23 @@ test('camping up high draws rocks, and in co-op the map traps stay silent', () =
   c.player.feet = 0; c.run(4); assert.ok(c.LTAC.deckT < 1e-6); m._thr = 0; assert.equal(c.LTAC.siege(m, 1 / 60, 10), false);
   c.coop = true; c.run(0.1); assert.ok(c.TAC_T.every(q => !q.on)); c.LTAC.burst(c.LTAC.pods[0], 'fire'); c.LTAC.release(c.LTAC.logs[0]); assert.equal(c.LTAC.ignite(c.LTAC.tars[0]), false); assert.equal(c.zones.length, 0); assert.equal(c.LTAC.logs[0].st, 'armed'); assert.equal(c.LTAC.slow, 1);
   c.run(40, 10); assert.equal(c.LTAC.shr.act, null); for (let i = 0; i < 7; i++) assert.equal(c.LTAC.hot(i), 0);
+});
+
+test('in co-op a hit on a trap is only reported, and the answer of the server is shown without hurting anybody', () => {
+  const c = level(), L = c.LTAC, told = []; c.coop = { proto: 2, sendTrap: q => told.push(q) }; c.toSpawn = 3;
+  const pod = L.pods[3], log = L.logs[1], tar = L.tars[0], m = [c.troll(pod.q.x + 1, pod.q.z), c.troll(log.q.x, log.q.z), c.troll(tar.q.x, tar.q.z)];
+  pod.tg.hit({ cs: 5, el: 'fire' }); log.tg.hit({ cs: 6, el: 'base' }); assert.deepEqual(JSON.parse(JSON.stringify(told)), [{ s: 5, k: 'pod', i: 3 }, { s: 6, k: 'log', i: 1 }]); assert.deepEqual([pod.grow, log.st], [1, 'armed'], 'nothing happens before the server says so');
+  L.fx({ k: 'pod', i: 3, el: 'fire' }); L.fx({ k: 'log', i: 1 }); L.fx({ k: 'tar', i: 0, s: 'burn' }); assert.deepEqual([pod.grow, pod.tg.on, log.st, tar.st], [0, false, 'swing', 'burn']);
+  c.run(1.2); assert.ok(Math.abs(log.th) < SHARED.TRAPS.log.up, 'it swings'); c.run(60, 20); assert.deepEqual(m.map(t => [t.alive, t.hp]), [[true, 64], [true, 64], [true, 64]]); assert.equal(c.zones.length, 0); assert.equal(c.log.filter(e => e[0] === 'damagePlayerFrom').length, 0);
+  assert.ok(pod.grow > 0.9 && pod.grow < 1 && !pod.tg.on, 'it swells again, but only the server says when it is ripe'); L.fx({ k: 'pod', i: 3, up: 1 }); assert.deepEqual([pod.grow, pod.tg.on], [1, true]);
+  L.fx({ k: 'log', i: 1, up: 1 }); assert.equal(log.st, 'armed'); L.fx({ k: 'tar', i: 0, s: 'wet' }); assert.equal(tar.st, 'wet');
+  // a runestone: whoever stands in it gets it, the others only see it go out
+  c.log.length = 0; L.fx({ k: 'rune', i: 2, up: 1 }); assert.equal(L.shr.act, L.shr.act && c.TPROPS.shrines[2]); L.fx({ k: 'rune', i: 2, p: 'other' }); assert.equal(L.shr.act, null); assert.equal(c.STATS.runes, undefined); L.fx({ k: 'rune', i: 0, up: 1 }); L.fx({ k: 'rune', i: 0, p: 'me' }); assert.equal(c.STATS.runes, 1); assert.equal(c.log.length, 0, 'what it gives comes with the state');
+  // somebody who joins later sees the traps as they are, and a new game of ours does not disturb them
+  const S = { pods: L.pods.map((_, i) => [i === 1 ? 0.4 : 1, 0]), logs: [[2, 0.5, 0, 1.5], [0, 0, 0, 0], [3, 1, 0, 4]], tars: [[2, 9], [0, 0]], rune: 3 }; L.sync(S); L.reset();
+  assert.deepEqual([L.pods[1].grow, L.pods[1].tg.on, L.logs[0].st, L.logs[1].st, L.logs[2].st, L.tars[0].st, L.shr.act === c.TPROPS.shrines[3]], [0.4, false, 'raise', 'armed', 'cool', 'dry', true]);
+  L.setPlan({ n: 4, main: 2, lanes: [2, 5] }, { n: 5, main: 1, lanes: [1] }); assert.equal(L.cur.main, 2); assert.equal(L.next.main, 1); const A = L.angles(40), angs = [c.CAVES[2].ang, c.CAVES[5].ang]; assert.equal(A.length, 40); assert.ok(A.every(a => angs.includes(a)));
+  L.setPlan(undefined, null); assert.equal(L.cur.main, 2); assert.equal(L.next, null);
 });
 
 test('the painted stream of the game and the formula the server uses are the same water', () => {

@@ -266,16 +266,17 @@ const screenBlood=(function(){ const urls={}; let el=null;
 function feedLine(txt, cls){ const e=document.createElement('div'); e.className=cls||''; e.textContent=txt; cgEl.feed.insertBefore(e,cgEl.feed.firstChild); while(cgEl.feed.children.length>4) cgEl.feed.removeChild(cgEl.feed.lastChild); setTimeout(()=>{ e.classList.add('out'); setTimeout(()=>e.remove(),350); },2300); }
 function multiSplash(n){ const L=tr('ui.multi'), i=Math.min(L.length-1,n-2); cgEl.mb.textContent=L[i]+'!'; cgEl.ms.textContent=n+' '+tr('ui.multiSub'); const e=cgEl.multi; e.className='cg-multi'; reflow(e); e.className='cg-multi go t'+Math.min(4,1+(i>>1)); }
 // minden ölésnél: visszaadja a pont-szorzót
-function carnageScore(m, id, src){
-  if(coop) return 1;
+function carnageScore(m, id, src){   // co-opban a pontot és a vérszomjat a szerver adja: ott csak a saját ölések kiírása fut le
+  if(coop && !m._mine) return 1;
   const key=(src==='chain'||src==='bowl')?src:id; let mul=1;
   CARN.multi=CARN.multiT>0?CARN.multi+1:1; CARN.multiT=MULTI_WIN; if(CARN.multi>CARN.bestMulti) CARN.bestMulti=CARN.multi;
   if(CARN.multi>=2){ multiSplash(CARN.multi); mul+=0.15*Math.min(10,CARN.multi-1); if(AUD.multi) AUD.multi(CARN.multi); if(CARN.multi>=4){ FXD.punch(Math.min(1,0.3+CARN.multi*0.08)); gainUlt(2+CARN.multi); } if(CARN.multi===5||CARN.multi===9) slowT=Math.max(slowT,0.45); }
   if(key){ CARN.kinds[key]=(CARN.kinds[key]||0)+1; const fresh=CARN.recent.indexOf(key)<0; CARN.recent.push(key); if(CARN.recent.length>4) CARN.recent.shift();
     if(fresh) mul+=0.25;
     if(!CARN.album[key]){ CARN.album[key]=1; saveJSON('mr_album',CARN.album); const n=EXEC_IDS.filter(k=>CARN.album[k]).length; addScore(150); toast(tr('ui.newExec',{name:tr('ui.exec')[key],n,max:EXEC_IDS.length}),2000); }
-    feedLine(tr('ui.exec')[key]+(fresh?'  +25%':''), fresh?'fresh':'');
-    if(CARN.frenzy<=0){ CARN.blood=Math.min(100,CARN.blood+(m.runt?3:6)+(fresh?3:0)+Math.min(8,CARN.multi)); if(CARN.blood>=100) startFrenzy(); } }
+    feedLine(tr('ui.exec')[key]+(fresh&&!coop?'  +25%':''), fresh?'fresh':'');
+    if(CARN.frenzy<=0 && !coop){ CARN.blood=Math.min(100,CARN.blood+(m.runt?3:6)+(fresh?3:0)+Math.min(8,CARN.multi)); if(CARN.blood>=100) startFrenzy(); } }
+  if(coop) return 1;
   if(CARN.frenzy>0){ CARN.frenzy=Math.min(FRENZY_T,CARN.frenzy+0.35); setHp(player.hp+2); }
   bountyKill(key, m);
   return mul; }
@@ -301,7 +302,7 @@ function updateCarnage(dt){   // minden képkocka (25-main-loop): fizika-poolok 
   BLOOD.update(dt); GIBS.update(dt); if(!running) return;
   updateBlasts(dt); updateHorde(dt);
   if(CARN.multiT>0){ CARN.multiT-=dt; if(CARN.multiT<=0) CARN.multi=0; }
-  if(coop) return; if(!CARN.bounty) nextBounty();
+  if(!coop && !CARN.bounty) nextBounty();
   if(CARN.frenzy>0){ CARN.frenzy-=dt; if(CARN.frenzy<=0) endFrenzy(); } else if(CARN.multiT<=0 && CARN.blood>0) CARN.blood=Math.max(0,CARN.blood-dt*1.1);
   const v=CARN.frenzy>0?CARN.frenzy/FRENZY_T:CARN.blood/100, q=Math.round(v*200); if(q!==CARN.seen){ CARN.seen=q; cgEl.frF.style.transform='scaleX('+(q/200)+')'; }
   const lb=CARN.frenzy>0; if(lb!==CARN._lb){ CARN._lb=lb; cgEl.frL.textContent=tr(lb?'ui.frenzyOn':'ui.frenzy'); } }

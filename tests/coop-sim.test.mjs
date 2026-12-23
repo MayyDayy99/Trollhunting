@@ -148,6 +148,9 @@ test('health, healing and the STORM belong to the server', () => {
   const m = w.troll('grunt', 0, -20); assert.equal(w.send({ t: 'ult', el: 'fire' }), 'meter'); assert.equal(m.hp, 1000);
   p.ult = 100; p.hp = 50; assert.equal(w.send({ t: 'ult', el: 'fire' }), null); assert.ok(m.hp < 1000 && m.statusEl === 'fire'); assert.deepEqual([p.ult, p.hp], [0, 60]); assert.equal(w.send({ t: 'ult', el: 'fire' }), 'meter');
   near(G.stateMsg(w.room).players[0].st, STORM.t, 0.01, 'the storm shows in the state');
+  // the same as alone: with an element the ground burns, without one it is a blow twice as hard that throws everybody back
+  w.run(0.1); assert.ok(w.of('zone').some(e => e.kind === 'fire')); w.run(6); const g = w.troll('grunt', 0, -8), hp = g.hp, r0 = Math.hypot(g.pos.x - p.pos.x, g.pos.z - p.pos.z); p.ult = 100; assert.equal(w.send({ t: 'ult', el: 'base' }), null);
+  near(hp - g.hp, (STORM.dmg + STORM.wave * w.room.wave) * STORM.plain, 0.01, 'blow'); w.run(STORM.root + 0.1); near(Math.hypot(g.pos.x - p.pos.x, g.pos.z - p.pos.z) - r0, STORM.shove, 0.8, 'thrown back'); g.hp = 0; w.run(0.1); p.hp = 60;
   // hits fill the meter again: a perfect head shot more than an ordinary one
   p.ult = 0; w.hit(m); assert.equal(p.ult, 0); w.hit(m, { zone: 'h', perfect: true }); assert.ok(p.ult >= 3, 'meter ' + p.ult);
 });
