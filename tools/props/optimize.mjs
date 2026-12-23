@@ -1,15 +1,14 @@
 // Game-ready version of a TRELLIS.2 GLB: weld + simplify, stylized PBR, small WebP textures,
-// an emissive mask for the glowing cyan runes, quantized geometry.
+// an emissive mask for the glowing cyan runes, quantized and packed geometry (pack.mjs).
 // Usage: node optimize.mjs in.glb out.glb [targetTris=6000] [texSize=1024]
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { weld, simplify, prune, dedup, quantize, textureCompress } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { pack, packIO } from './pack.mjs';
 
 const [inPath, outPath, tris = '6000', tex = '1024'] = process.argv.slice(2);
 const targetTris = Number(tris), texSize = Number(tex);
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const io = await packIO();
 const doc = await io.read(inPath);
 const root = doc.getRoot();
 
@@ -63,6 +62,7 @@ await doc.transform(
   textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [texSize, texSize], quality: 82 }),
   quantize(),
 );
+await pack(doc);
 await io.write(outPath, doc);
 console.log('out:', { tris: countTris(), textures: root.listTextures().map(t => `${t.getMimeType()} ${t.getSize()}`) });
 console.log('materials out:', describe());

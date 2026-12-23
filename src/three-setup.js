@@ -12,9 +12,12 @@ import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { LuminosityHighPassShader } from 'three/examples/jsm/shaders/LuminosityHighPassShader.js';
 import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';   // generated props (src/assets/props)
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';   // ... whose geometry is packed (tools/props/pack.mjs)
+
+class PackedGLTFLoader extends GLTFLoader { constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); } }
 
 export const THREE = Object.assign({}, THREE_NS, {
   EffectComposer, Pass, FullScreenQuad, RenderPass, ShaderPass, MaskPass, ClearMaskPass,
-  UnrealBloomPass, CopyShader, LuminosityHighPassShader, GammaCorrectionShader, GLTFLoader,
+  UnrealBloomPass, CopyShader, LuminosityHighPassShader, GammaCorrectionShader, GLTFLoader: PackedGLTFLoader,
 });
 window.THREE = THREE;

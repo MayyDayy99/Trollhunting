@@ -274,6 +274,7 @@ Szín: csúcsszín (glTF `COLOR_0`, lineáris RGB, VEC4, alfa = 1): minden krist
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python tools/vfx/ice_spikes.py -- --export src/assets/vfx/ice_spikes.glb --preview vfx_out/ice_spikes_preview.png --save tools/vfx/ice_spikes.blend
+node tools/props/pack.mjs src/assets/vfx/ice_spikes.glb   # tömörítés, a böngészőnek kevesebb letöltés
 node tools/props/to-webp.mjs vfx_out/ice_spikes_preview.png tools/vfx/ice_spikes_preview.webp 90
 ```
 
@@ -288,7 +289,7 @@ Egy szerkesztett `.blend`-ből is lehet exportálni: `blender -b tools/vfx/ice_s
 | `left_hand.blend` | A jelenet: a `Hand` (bőr + karvédő) és a `HandRune` (rúna-matrica) háló a `HandRig` csontvázon. Az `Idle` az aktív akció, a `Lift`, a `Slam` és a `Push` álfelhasználóval (fake user) van elmentve, az Action Editorban választhatók. 60 fps-es idővonal. |
 | `left_hand.py` | A hálót, a csontvázat, a súlyokat, a csúcsszíneket és a négy animációt a nulláról felépítő, GLB-be exportáló és az előnézetet renderelő szkript (headless). |
 | `left_hand_preview.webp` | Színes előnézet. Felső sor: rögzített, belső nézethez (first person) hasonló kamera, amelyen a gyökérmozgás is látszik. Alsó sor: a kezet követő, közeli 3/4-es nézet. Oszlopok: nyugalmi póz, Idle, valamint a Lift, a Slam és a Push végpóza. |
-| `../../src/assets/vfx/left_hand.glb` | A játék modellje (~167 KB): skinnelt hálók, csontváz, 4 animáció, csúcsszínek és normálok, textúra nélkül. |
+| `../../src/assets/vfx/left_hand.glb` | A játék modellje (~90 KB, tömörítve): skinnelt hálók, csontváz, 4 animáció, csúcsszínek és normálok, textúra nélkül. |
 
 Stilizált, kissé zömök bal kéz rövid alkarcsonkkal: az alkar a csuklótól 0,22 m-re nyúlik hátra, bőr karvédőben.
 A csukló és a középső ujj hegye között 0,19 m van. A nyugalmi póz Blenderben: csukló az origóban, ujjak +Y, tenyér +X
@@ -331,6 +332,7 @@ alkar +Z. A játék kétszer használja: a kamerán a játékos saját kezeként
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python tools/vfx/left_hand.py -- --export src/assets/vfx/left_hand.glb --preview vfx_out/left_hand_preview.png --save tools/vfx/left_hand.blend
+node tools/props/pack.mjs src/assets/vfx/left_hand.glb   # tömörítés, a böngészőnek kevesebb letöltés
 node tools/props/to-webp.mjs vfx_out/left_hand_preview.png tools/vfx/left_hand_preview.webp 90
 ```
 
