@@ -1,6 +1,6 @@
 html,body{margin:0;padding:0;overflow:hidden;background:#0a1018;height:100%;
   font-family:-apple-system,'Segoe UI',sans-serif;-webkit-user-select:none;user-select:none;color:#e9f1ff;cursor:none;}
-.touch body{cursor:default;}
+.touch body{cursor:default;touch-action:none;}
 canvas{display:block;touch-action:none;}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
 
@@ -17,6 +17,10 @@ canvas{display:block;touch-action:none;}
 }
 #hud, #elhud, #ulthud, #dmgnums, #combo, #bossbar, #buffs, #callout, #dmgdir{ opacity:0; transition:opacity .35s; }
 body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums, body.ingame #combo, body.ingame #bossbar, body.ingame #buffs, body.ingame #callout, body.ingame #dmgdir{ opacity:1; }
+
+/* NAGY KIJELZŐ (2K, 4K): a HUD és a menük arányosan nőnek (--hz: 20-audio-input.js; 1080p-ig 1), nem maradnak apró, fix pixelméretűek.
+   A zoom a vh/vw egységet is nagyítja, ezért az ablakhoz mért magasságok a --hz-vel osztva számolnak. */
+:is(#hud,#elhud,#ulthud,#combo,#buffs,#dmgdir,#carnage,#frenzy,#topstack,#arsenalHud,#chainHud,#cataHud,#coopHud,#langBtn,#lockhint,.screen>*){zoom:var(--hz,1);}
 
 /* célkereszt: pont + 4 szár (feszítéskor szétnyílik) + töltés-gyűrű + találat-jelölő */
 #cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;}
@@ -130,11 +134,11 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 
 /* lebegő sebzés-számok */
 #dmgnums{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;}
-.dn{position:absolute;left:0;top:0;display:none;font:700 19px/1 var(--f-disp);color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.95),0 0 3px #000;white-space:nowrap;will-change:transform,opacity;}
-.dn.head{font-size:28px;color:var(--gold);text-shadow:0 0 14px rgba(255,180,60,.9),0 2px 6px #000;}
-.dn.crit{font-size:25px;color:#ffb0a0;text-shadow:0 0 12px rgba(255,90,60,.9),0 2px 6px #000;}
-.dn.pts{font-size:16px;color:var(--cyan);letter-spacing:.06em;}
-.dn.el-fire{color:#ff9a5a;font-size:15px;} .dn.el-ice{color:#a8e0ff;font-size:15px;} .dn.el-poison{color:#b6e86a;font-size:15px;} .dn.el-lightning{color:#cdb8ff;font-size:15px;}
+.dn{position:absolute;left:0;top:0;display:none;font:700 calc(19px*var(--hz,1))/1 var(--f-disp);color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.95),0 0 3px #000;white-space:nowrap;will-change:transform,opacity;}
+.dn.head{font-size:calc(28px*var(--hz,1));color:var(--gold);text-shadow:0 0 14px rgba(255,180,60,.9),0 2px 6px #000;}
+.dn.crit{font-size:calc(25px*var(--hz,1));color:#ffb0a0;text-shadow:0 0 12px rgba(255,90,60,.9),0 2px 6px #000;}
+.dn.pts{font-size:calc(16px*var(--hz,1));color:var(--cyan);letter-spacing:.06em;}
+.dn.el-fire,.dn.el-ice,.dn.el-poison,.dn.el-lightning{font-size:calc(15px*var(--hz,1));} .dn.el-fire{color:#ff9a5a;} .dn.el-ice{color:#a8e0ff;} .dn.el-poison{color:#b6e86a;} .dn.el-lightning{color:#cdb8ff;}
 
 /* sebzés-irány jelző + alacsony élet lüktetés */
 #dmgdir{position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;}

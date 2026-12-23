@@ -28,11 +28,12 @@ body.frenzy.ingame #frenzyfx{opacity:1;animation:cgBeat .84s ease-in-out infinit
 @media (prefers-reduced-motion:reduce){ body.frenzy.ingame #frenzyfx{animation:none;} }
 /* középső HUD-oszlop (buildTopStack): az elemek egymás alatt, saját fix helyzet nélkül */
 #topstack{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:7;width:min(760px,56vw);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;}
-#topstack .ts-top{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:calc(24vh - 102px);}
+#topstack .ts-top{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:calc(24vh/var(--hz,1) - 102px);}
 html #topstack #bossbar, html #topstack #omenHud, html #topstack #toast, html #topstack #callout, html #topstack #frenzy, html #topstack .cg-bounty{position:static;transform:none;}
 html #topstack #toast{transform:scale(.6);} html #topstack #toast.show{transform:scale(1);}
-html #topstack #callout.go{animation-name:calloutStack;} html #topstack .cg-bounty.pop{animation:none;}
-@keyframes calloutStack{0%{opacity:0;transform:scale(1.8);letter-spacing:.6em;}16%{opacity:1;transform:scale(1);letter-spacing:.3em;}75%{opacity:1;}100%{opacity:0;transform:translateY(-10px);}}
+html #topstack #callout.go{animation-name:calloutStack;transform-origin:50% 0;} html #topstack .cg-bounty.pop{animation:none;}
+@keyframes calloutStack{0%{opacity:0;transform:scale(1.8);letter-spacing:.6em;}16%{opacity:1;transform:scale(1);letter-spacing:.3em;}75%{opacity:1;}100%{opacity:0;transform:translateY(-5px);}}
+html:not(.touch) #topstack{width:min(760px,max(240px,calc(100vw - 520px)));}   /* a jobb oldali vérdíj és ölés-lista mellett marad */
 html.touch #topstack{top:calc(74px*var(--u) + env(safe-area-inset-top));gap:6px;width:min(560px,58vw);}
 html.touch #topstack .ts-top{gap:4px;min-height:0;}
 html.touch #topstack #toast{font-size:clamp(15px,5.4vh,24px);} html.touch #topstack #bossbar .bn{font-size:10px;margin-bottom:3px;} html.touch #topstack #bossbar .bt{height:8px;}

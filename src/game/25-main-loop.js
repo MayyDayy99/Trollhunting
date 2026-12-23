@@ -17,10 +17,10 @@ function update(dt,t){
     if(keys['d']){ mx+=right.x; mz+=right.z; } if(keys['a']){ mx-=right.x; mz-=right.z; }
     if(MOBILE_INPUT && (mobileMove.x||mobileMove.y)){ mx+=fwd.x*mobileMove.y + right.x*mobileMove.x; mz+=fwd.z*mobileMove.y + right.z*mobileMove.x; }
     if(padMX||padMY){ mx+=fwd.x*padMY + right.x*padMX; mz+=fwd.z*padMY + right.z*padMX; }   // TURBÓ: kontroller bal kar
-    const len=Math.hypot(mx,mz); if(len>0){ mx/=len; mz/=len; }
+    const len=Math.hypot(mx,mz), kin=Math.min(1,len*1.1); if(len>0){ mx/=len; mz/=len; }   // kin: félig kitolt karral (érintés, kontroller) lassabban, pontosabban lépsz
     moveInX=mx; moveInZ=mz; sprintNow=sprinting && len>0 && player.onGround && dashT<=0;
     if(dashT>0){ const st=Math.min(dt,dashT); dashT-=dt; slidePlayer(dashX*DASH_SPEED*st, dashZ*DASH_SPEED*st); }   // TURBÓ: kitérés-csúszás (felülírja a járást); a hossza nem függ a képkockaszámtól
-    else slidePlayer(mx*(len>0?sp*dt:0), mz*(len>0?sp*dt:0));   // akkor is fut, ha állsz: a beragadt / peremen túli állapot is feloldódik
+    else slidePlayer(mx*sp*kin*dt, mz*sp*kin*dt);   // akkor is fut, ha állsz: a beragadt / peremen túli állapot is feloldódik
     { const strafe=len>0?(mx*right.x+mz*right.z):0; camRoll=lerp(camRoll, -strafe*0.022 - (dashT>0?(dashX*right.x+dashZ*right.z)*0.05:0), Math.min(1,dt*9)); }   // oldalazás-dőlés
     fovTarget=FOV_BASE + (sprinting&&len>0?5:0) - ((drawing&&charge>0.45)?Math.min(1,(charge-0.45)/0.55)*11:0);   // futás: tágul · célzás: szűkül (zoom)
     tickKnock(dt);   // Kőbunkó-csapás hátralökése

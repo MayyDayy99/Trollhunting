@@ -42,8 +42,8 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 18-gravhand | gravitációs bal kéz (a közelharc helyett, SP): felemelés → döngölés → ellökés kombó, Blender-kéz a kamerán + óriás varázskéz |
 | 18-level-life | élő pálya (`LIFE`): jelző lámpások, hollók, békák, halak, lepkék, levelek, tábortűz, malomkerék |
 | 18-troll-projectiles, 19-troll-looks | troll-lövedékek, sámán, HP-csíkok, troll-megjelenés, `makeMonster` |
-| 20-audio-input | hang, bemenet (egér, billentyű, érintés) |
-| 21-hud-mechanics | HUD, kitérés, Troll Király veszélyzónái |
+| 20-audio-input | hang, bemenet: egér, billentyű (fizikai gomb szerint), görgő / érintőpad, érintés; felület-lépték (`--u` mobil, `--hz` nagy asztali kijelző) |
+| 21-hud-mechanics | HUD, kitérés, kontroller (játékban és a menükben), érintő-gombok, Troll Király veszélyzónái |
 | 22-radar | minitérkép |
 | 23-waves-shop-spells | hullámok, bolt, íjak, Elemi Ébredés varázslatok |
 | 24-carnage | hentelés (csak egyjátékos): kivégzés-fajták, darabolás, cafatok, vérszomj, vérdíj, falkák |

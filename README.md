@@ -16,14 +16,16 @@ server.
 |---|---|
 | **Mouse** | Aim |
 | **Hold Left Mouse** | Draw the bow · **release** to fire |
-| **WASD** | Move · **Space** jump · **Shift** run · **Esc** pause |
+| **WASD** / arrows | Move · **Space** jump · **Shift** run · **Esc** pause (**Enter** resumes). Keys are read by position, so QWERTZ and AZERTY keyboards work the same way |
 | **Q** | Dash in your movement direction (backwards when standing still) with a brief moment of invulnerability |
-| **Right Mouse / F** | Melee swing · **Mouse wheel** cycles the arrow element · **Tab** toggles the radar legend |
+| **Right Mouse / F** | Melee swing · **Mouse wheel** cycles the arrow element (one notch or one touchpad swipe = one step) · **Tab** toggles the radar legend |
 | **1–5** | Arrow element: `1` ALAP · `2` TŰZ 🔥 · `3` JÉG 🧊 · `4` MÉREG ☠️ · `5` VILLÁM ⚡ |
 | **R** | VIHAR ultimate (when the meter is full) |
-| **Phone / touch** | Touch anywhere on the left side for a floating joystick (push it to the edge to run) · drag the right side **or the LŐ/FIRE button itself** to aim · hold **LŐ** to draw, release to fire · **UGR / KITÉR / ÜT** jump, dash, melee · **VIHAR** fills its ring and pulses when ready · element chips at the bottom · **FULL** fullscreen. Aiming slows slightly over a troll, Android phones vibrate on hits and kills, and the HUD scales to the screen. |
-| **Gamepad** | Left stick move · right stick aim · **RT** draw/release · **RB / X** melee · **A** jump · **B** dash · **Y** VIHAR · **LB / D-pad** element · **L3** sprint · **Start** pause |
+| **Phone / touch** | Touch anywhere on the left side for a floating joystick (push it to the edge to run) · drag the right side **or the LŐ/FIRE button itself** to aim · hold **LŐ** to draw, release to fire · **UGR / KITÉR / ÜT** jump, dash, melee · **VIHAR** fills its ring and pulses when ready · element chips at the bottom · **FULL** fullscreen. Aiming slows slightly over a troll, Android phones vibrate on hits and kills, and the HUD scales to the screen. Landscape is the comfortable way to play; portrait works too. |
+| **Gamepad** | Left stick move · right stick aim · **RT** draw/release · **RB / X** melee · **A** jump · **B** dash · **Y** VIHAR · **LB / D-pad** element · **L3** sprint · **Start** pause. Menus and the shop: **D-pad / left stick** moves the highlight, **A** presses it, **LB / RB** turns the help pages, **Start** continues. The HUD shows controller buttons while you play with one, and the pad rumbles (off with *Camera shake*) |
 | **EN / HU** | Toggle the game language between English and Hungarian (`?lang=en` / `?lang=hu` also works) |
+
+Above 1080p the HUD and the menus grow with the window, so they stay readable at 1440p and 4K.
 
 Longer draw = stronger, faster arrow **and** stronger elemental effect.
 Headshots deal double damage. Release the instant the crosshair ring turns

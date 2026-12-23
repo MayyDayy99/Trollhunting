@@ -74,7 +74,7 @@ const AUD=(function(){
     if(Math.abs(L.v-g)>0.002){ L.v=g; L.g.gain.setTargetAtTime(Math.max(0.0001,g),ctx.currentTime,0.25); } }
   const ok=()=>ctx;
   return {
-    unlock,
+    unlock, sleep(on){ if(ctx){ const p=on?ctx.suspend():ctx.resume(); if(p&&p.catch) p.catch(()=>{}); } },
     setVol(v){ vol=v; if(master) master.gain.value=v; },
     music(on){ bed('music',on?0.26:0,on?2.5:1.6); },   // játék közben szól, vereségnél elhalkul
     amb(on){ bed('amb',on?0.42:0,on?2:1.5); },
@@ -167,11 +167,12 @@ document.body.appendChild(lockHint);
 function showLockHint(on){ lockHint.style.opacity=on?'1':'0'; }
 
 const POINTERLOCK_SUPPORTED=!!cv.requestPointerLock;
-let lockRetryT=null;
+let lockRetryT=null, lockTry=0;
 function requestLock(){ if(!POINTERLOCK_SUPPORTED){ showLockHint(running); return; }
   try{ const r=cv.requestPointerLock(); if(r&&typeof r.then==='function') r.catch(()=>{}); }catch(_){} }
-function ensureLock(){ if(MOBILE_INPUT){ showLockHint(false); return; } if(!running||locked) return; requestLock(); clearTimeout(lockRetryT);
-  lockRetryT=setTimeout(()=>{ if(running&&!locked) requestLock(); },250); }
+function ensureLock(){ const f=document.activeElement; if(f&&f!==document.body&&f.blur) f.blur();   // játék közben ne maradjon fókuszban menügomb
+  if(MOBILE_INPUT||padOn){ showLockHint(false); return; } if(!running||locked) return; requestLock(); clearTimeout(lockRetryT); lockTry=0;   // kontrollerrel nincs szükség egérzárra
+  const again=()=>{ if(running&&!locked&&lockTry++<8){ requestLock(); lockRetryT=setTimeout(again,260); } }; lockRetryT=setTimeout(again,260); }   // Esc után a böngésző bő egy másodpercig nem ad új egérzárat: addig próbáljuk
 
 let dragLook=false, dragBtn=-1, lastMX=0, lastMY=0;
 const LOOK_S=0.0022;
@@ -179,14 +180,20 @@ const TOUCH_LOOK_X=2.35, TOUCH_LOOK_Y=1.85;
 function applyLook(dx,dy,xMul,yMul){ const sv=SET.sens*(drawing?(1-0.22*Math.min(1,charge)):1)*(MOBILE_INPUT?touchAimK:1);   // célzás közben finomabb (feszítéssel arányos)
   player.yaw-=dx*LOOK_S*(xMul||1)*sv; player.pitch=clamp(player.pitch-dy*LOOK_S*(yMul||xMul||1)*sv*(SET.invY?-1:1),-1.45,1.45); }
 
-addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); keys[k]=true;
-  if('12345'.includes(k)) setElement(EL_ORDER[+k-1]);   // ELEM: 1–5 switch arrow element
-  if(k==='escape'&&running) pauseGame();
-  else if(k==='b'){ bowTune=!bowTune; bowTuneEl.style.display=bowTune?'block':'none'; if(bowTune) applyBowAdj(); }
+/* a FIZIKAI billentyű számít (e.code): így futás közben (Shift) is működnek az 1–5 gombok, és minden kiosztáson (QWERTZ, AZERTY) ugyanott van a mozgás; a nyilak is mozgatnak */
+const KEY_ALIAS={Space:' ',ShiftLeft:'shift',ShiftRight:'shift',ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
+function keyName(e){ const c=e.code||'', m=/^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(c); return KEY_ALIAS[c] || (m?m[1]:(e.key||'')).toLowerCase(); }
+addEventListener('keydown',e=>{ if(e.ctrlKey||e.metaKey||e.altKey) return;   // böngésző-parancsok (pl. Ctrl+S) nem játék-gombok, és nem is ragadnak be
+  const k=keyName(e); keys[k]=true; setPadOn(false);
+  if(running && (k.length===1||k==='tab')) e.preventDefault();   // ne görgessen, ne nyissa a Firefox gyorskeresőjét, és a szóköz ne nyomja meg az utoljára kattintott gombot
+  if(k==='f'){ if(running) meleeSwing(); return; }   // közelharc billentyűről is; nyomva tartva ismétel
+  if(e.repeat) return;
+  if(running && k>='1' && k<='5' && k.length===1) setElement(EL_ORDER[+k-1]);   // ELEM: 1–5
+  else if(k==='escape'){ if(running) pauseGame(); }
+  else if(k==='b' && /dev/.test(location.hash)){ bowTune=!bowTune; bowTuneEl.style.display=bowTune?'block':'none'; if(bowTune) applyBowAdj(); }
   else if(k==='r'){ if(running) fireVihar(); }   // VIHAR ultimate
   else if(k==='q'){ tryDash(); }                    // TURBÓ: kitérés
-  else if(k==='f'){ if(running) meleeSwing(); }     // TURBÓ: közelharc billentyűről is
-  else if(k==='tab'){ if(running){ e.preventDefault(); if(radarKeyEl) radarKeyEl.classList.toggle('dim'); legendT=99; } }
+  else if(k==='tab'){ if(running){ if(radarKeyEl) radarKeyEl.classList.toggle('dim'); legendT=99; } }
   else if(bowTune){ const A=bowAdj;
     if(k==='j') A.ry-=0.05; else if(k==='l') A.ry+=0.05;
     else if(k==='i') A.rx-=0.05; else if(k==='k') A.rx+=0.05;
@@ -196,22 +203,33 @@ addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); keys[k]=true;
     else if(k==='z') A.mz=-A.mz;
     applyBowAdj(); }
 });
-addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+addEventListener('keyup',e=>{ keys[keyName(e)]=false; if(e.key==='Meta') clearKeys(); });   // Macen a Cmd alatt felengedett gombokról nem jön jelzés
 // ELEM: egér-GÖRGŐVEL is váltható az elem (le = következő, fel = előző; körbe)
-addEventListener('wheel',e=>{ if(!running) return; const n=EL_ORDER.length, i=EL_ORDER.indexOf(currentElement); setElement(EL_ORDER[(((i<0?0:i)+(e.deltaY>0?1:-1))%n+n)%n]); e.preventDefault(); }, {passive:false});
+// Az egérgörgő fogásonként vált (a finom felbontású görgő is), az érintőpad mozdulatonként egyet: a lendülettel kifutó görgetés különben végigpörgetné az összeset.
+let wheelT=-1e9, wheelS=-1e9, wheelD=0, wheelA=0, wheelHi=0, wheelLo=0;   // utolsó esemény · utolsó váltás · előző lépés · görgő-fogás gyűjtője · az érintőpad-mozdulat csúcsa és azóta mért legkisebb lépése
+function wheelStep(e){ const mode=e.deltaMode, d=e.deltaY, w=e.wheelDeltaY; if(!d) return 0;   // -1 / 0 / +1; a deltaMode-ot előbb kell kiolvasni: a Firefox csak így ad valódi egységet
+  const now=e.timeStamp, pad=w?Math.abs(w+3*d)<3:mode===0, fresh=now-wheelT>(pad?120:400) || wheelD*d<0; let go;
+  if(pad){ const v=Math.abs(d); go=fresh || (now-wheelS>220 && wheelLo<wheelHi*0.5 && v>wheelLo*2+6); if(go||v>wheelHi) wheelHi=wheelLo=v; else if(v<wheelLo) wheelLo=v; }   // lecsengés közben újra gyorsul: új mozdulat
+  else { if(fresh) wheelA=0; wheelA+=w?Math.min(1,Math.abs(w)/120):1; go=wheelA>0.75; if(go) wheelA-=1; }
+  wheelT=now; wheelD=d; if(go) wheelS=now; return go?Math.sign(d):0; }
+addEventListener('wheel',e=>{ if(!running) return; e.preventDefault(); const s=wheelStep(e), n=EL_ORDER.length; if(s) setElement(EL_ORDER[(Math.max(0,EL_ORDER.indexOf(currentElement))+s+n)%n]); }, {passive:false});
 let uiScale=1;   // mobil UI-lépték (--u): alacsony/keskeny telefonon kisebb gombok és HUD
-function setUiScale(){ uiScale=clamp(Math.min(innerHeight/430, innerWidth/880),0.70,1.08); document.documentElement.style.setProperty('--u',uiScale.toFixed(3)); }
+function setUiScale(){ uiScale=clamp(Math.min(innerHeight/430, innerWidth/880),0.70,1.08); const st=document.documentElement.style; st.setProperty('--u',uiScale.toFixed(3));
+  st.setProperty('--hz',(MOBILE_INPUT?1:clamp(Math.min(innerWidth/1920, innerHeight/1000),1,2.4)).toFixed(3)); }   // nagy asztali kijelző: a HUD és a menük 1080p fölött a képernyővel együtt nőnek (hud.css)
 setUiScale(); addEventListener('resize',setUiScale);
-function buzz(ms){ if(MOBILE_INPUT && navigator.vibrate){ try{ navigator.vibrate(ms); }catch(_e){} } }   // rezgő visszajelzés (Android)
+function buzz(ms){ if(MOBILE_INPUT && navigator.vibrate){ try{ navigator.vibrate(ms); }catch(_e){} }   // rezgő visszajelzés: Android-telefon, illetve a kontroller markolata (a Képrázkódás kapcsoló ezt is némítja)
+  const v=padOn&&SET.shake&&padDev&&padDev.vibrationActuator; if(v&&v.playEffect){ const t=Array.isArray(ms)?90:ms, p=v.playEffect('dual-rumble',{duration:40+t*3,weakMagnitude:Math.min(1,0.25+t*0.012),strongMagnitude:Math.min(1,t*0.016)}); if(p&&p.catch) p.catch(()=>{}); } }
 let touchAimK=1;   // célzás-lassítás érintésen, ha troll van a célkereszt alatt
 function updateMobileStick(){ if(mobileStickEl){ const r=36*uiScale; mobileStickEl.style.transform='translate(calc(-50% + '+(mobileMove.x*r).toFixed(1)+'px),calc(-50% + '+(-mobileMove.y*r).toFixed(1)+'px))'; } }
-function resetMobileInput(){ mobileMove.id=null; mobileMove.x=0; mobileMove.y=0; mobileSprint=false; mobileJump=false; updateMobileStick(); document.querySelectorAll('.mobile-btn.on').forEach(b=>b.classList.remove('on')); }
+function resetMobileInput(){ mobileMove.id=null; mobileMove.x=0; mobileMove.y=0; mobileSprint=false; mobileJump=false; updateMobileStick(); document.querySelectorAll('.mobile-btn.on').forEach(b=>b.classList.remove('on'));
+  const pad=mobileStickEl&&mobileStickEl.parentElement; if(pad){ pad.classList.remove('active','run'); mobileStickEl.classList.remove('sprint'); pad.style.left=pad.style.top=pad.style.bottom=''; } }
 function clearKeys(){ for(const k in keys) keys[k]=false; resetMobileInput(); } // FIX: minden lenyomott billentyű elengedése (blur/pause -> nincs beragadt mozgás)
 
-document.addEventListener('pointerlockchange',()=>{ locked=(document.pointerLockElement===cv); showLockHint(running&&!locked&&!dragLook); });
+document.addEventListener('pointerlockchange',()=>{ const was=locked; locked=(document.pointerLockElement===cv); if(was&&!locked&&running) pauseGame();   // az Esc-et egérzár alatt a böngésző nyeli el: a zár elvesztése = szünet
+  showLockHint(running&&!locked&&!dragLook); });
 document.addEventListener('pointerlockerror',()=>{ locked=false; showLockHint(running&&!dragLook); });
 
-addEventListener('mousemove',e=>{
+addEventListener('mousemove',e=>{ if(padOn && Math.abs(e.movementX)+Math.abs(e.movementY)>3) setPadOn(false);
   if(locked){ applyLook(e.movementX,e.movementY); }
   else if(dragLook&&running){ applyLook(e.clientX-lastMX,e.clientY-lastMY); lastMX=e.clientX; lastMY=e.clientY; }
 });
@@ -262,11 +280,13 @@ cv.addEventListener('mousedown',e=>{
   if(e.button===2) meleeSwing();
 });
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());   // iOS: a két ujjas nagyítás ne ragadjon be (a user-scalable=no-t a Safari nem veszi figyelembe)
 addEventListener('mouseup',e=>{
   if(e.button===dragBtn){ dragLook=false; dragBtn=-1; showLockHint(running&&!locked); } // csak a kezdő gomb állítja le a nézést
   if(e.button!==0) return;   // BAL gomb lő
   releaseDraw();
 });
 addEventListener('blur',()=>{ dragLook=false; dragBtn=-1; clearKeys(); if(running) pauseGame(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ clearKeys(); if(running) pauseGame(); } AUD.sleep(document.hidden); });   // telefonon alkalmazás-váltáskor nincs blur: szünet, és a zene sem szól tovább a háttérben
 cv.addEventListener('click',()=>{ if(running&&!locked) ensureLock(); });
 

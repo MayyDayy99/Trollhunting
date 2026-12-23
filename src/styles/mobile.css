@@ -67,12 +67,13 @@ html.touch #powlabel{top:calc(50% + 46px);}
 /* menü / szünet alacsony (fekvő telefon) képernyőn: a JÁTÉK gomb görgetés nélkül is látszik */
 @media (max-height:520px){
   #start.screen,.screen{padding-top:8px;padding-bottom:8px;}
-  .menucard{max-width:min(760px,96vw);padding:12px 18px 12px!important;}
+  .touch .menucard,.menucard{max-width:min(760px,96vw);padding:12px 18px 12px!important;}
+  html.touch .screen{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));}
   .menucard .eyebrow{font-size:9px;letter-spacing:.32em;}
   .menucard h1{font-size:28px;margin:5px 0 3px;}
   .menucard .tagline{display:none;}
   .mtabs{margin-top:2px;} .card button.mtab{padding:6px 11px;font-size:10.5px;}
-  .mpage{min-height:0!important;max-height:calc(100vh - 196px);overflow-y:auto;padding:8px 6px 24px;}
+  .mpage{min-height:0!important;max-height:calc(100vh - 204px);max-height:calc(100dvh - 204px);overflow-y:auto;padding:8px 6px 24px;}
   .mgrid2{gap:6px 18px;font-size:12px;} .mtip{font-size:11.5px;margin-top:8px;}
   .mdots{margin:4px 0 6px;}
   .mstart{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;}
@@ -80,7 +81,24 @@ html.touch #powlabel{top:calc(50% + 46px);}
   #startBtn{padding:12px 26px;font-size:17px;flex:none;}
   .card:not(.menucard){padding:14px 18px;} .card h1{font-size:28px;margin:4px 0 6px;}
   .setgrid{gap:7px;margin:4px 0 10px;} .statgrid{margin:8px 0 12px;} .statgrid b{font-size:18px;}
-  #over .stat{font-size:16px;}
+  #over .stat{font-size:16px;margin:4px 0;} #over .rec{justify-self:center;margin:0;}
+  /* szünet és vége két hasábban: balra a cím és a fő gomb (hüvelykujjnál), jobbra a beállítások / a statisztika */
+  #pause .card,#over .card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 24px;align-items:center;box-sizing:border-box;width:min(720px,96vw);max-width:none;padding:16px 20px;}
+  #pause .card>*,#over .card>*{grid-column:1;} #pause .gfx-h{display:none;} #pause .gfxrow{margin:0;}
+  #pause .setgrid,#over .statgrid{grid-column:2;grid-row:1/span 6;margin:0;} #pause .setrow{grid-template-columns:118px 1fr 42px;}
+  #resumeBtn,#restartBtn{padding:13px 24px;font-size:18px;}
+  #shop .shopwrap{padding:12px 16px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);} .shop-title{font-size:20px;} .shop-pts{font-size:17px;} .shop-sub{font-size:10px;margin:4px 0 8px;} .shop-foot{display:none;}
+  #shopGoBtn{margin-top:9px;padding:11px 24px;font-size:15px;}
   #coopWait .eyebrow{display:none;} #coopWait p{margin:4px 0 8px;} #coopWait .keys{margin:8px 0;} #coopWait .brief-h{margin:8px 0 2px;}
   #coopWaitList{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px;width:auto;margin:2px auto 12px;}
+}
+/* ÁLLÓ TELEFON: két sorban a felső HUD (élet · pont · gombok, alatta sorozat · hullám · radar), az elem-gombok pedig a joystick és a LŐ alatt */
+@media (orientation:portrait) and (max-width:640px){
+  html.touch #wave{left:calc(50% + 57px*var(--u));top:calc(16px + 62px*var(--u) + env(safe-area-inset-top));}
+  html.touch #combo{left:calc(12px + env(safe-area-inset-left));right:auto;top:calc(20px + 62px*var(--u) + env(safe-area-inset-top));text-align:left;transform-origin:left top;} html.touch #combo .ct{margin-left:0;}
+  html.touch body.coop #combo{top:calc(30px + 66px*var(--u) + 15px*var(--coopn,1) + env(safe-area-inset-top));}
+  html.touch #topstack{top:calc(26px + 134px*var(--u) + env(safe-area-inset-top));width:92vw;} html.touch #topstack #bossbar{width:min(300px,72vw);}
+  html.touch #buffs,html.touch body.coop #buffs{top:46%;}
+  html.touch .cg-multi b{font-size:min(30px,7vw);}
+  html.touch .mobile-actions,html.touch #mobileMove{bottom:calc(26px + 58px*var(--u) + env(safe-area-inset-bottom));} html.touch #arsenalHud{bottom:calc(6px + 68px*var(--u) + env(safe-area-inset-bottom));}
 }

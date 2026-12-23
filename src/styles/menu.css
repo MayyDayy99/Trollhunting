@@ -12,7 +12,7 @@
 #startBtn::after,#restartBtn::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:btnSheen 3.2s ease-in-out infinite;}
 @keyframes btnSheen{0%,55%{left:-60%;}100%{left:130%;}}
 .card button.gfxbtn,.card button.mtab{font-family:var(--f-body);}
-.mpage{min-height:286px;max-height:max(286px,calc(100vh - 388px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(127,226,255,.35) transparent;   /* a JÁTÉK gomb alacsony ablakban is látszik */
+.mpage{min-height:min(286px,calc(100vh/var(--hz,1) - 388px));max-height:max(150px,calc(100vh/var(--hz,1) - 388px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(127,226,255,.35) transparent;   /* a JÁTÉK gomb alacsony ablakban is látszik */
   padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent);}   /* az alul elhalványuló szöveg jelzi, hogy van tovább */
 .setgrid{display:flex;flex-direction:column;gap:11px;margin:6px 0 16px;text-align:left;}
 .setrow{display:grid;grid-template-columns:150px 1fr 46px;align-items:center;gap:12px;font:600 13px/1.2 var(--f-body);color:var(--ink-soft);}
@@ -37,7 +37,8 @@
 .touch #hpwrap{padding:8px 10px 9px;}
 .touch #buffs{left:calc(18px + env(safe-area-inset-left));bottom:calc(262px + env(safe-area-inset-bottom));}
 #mobileDash{right:178px;bottom:20px;}
-@media (max-width:1240px){ html:not(.touch) #hpwrap{width:250px;bottom:74px;} html:not(.touch) #buffs{bottom:170px;} html:not(.touch) #arsenalHud{bottom:234px;} #elhud .elc{padding:7px 9px 7px 8px;gap:6px;} #radarkey{display:none;} }
+@media (max-width:1240px){ html:not(.touch) #hpwrap{width:250px;bottom:74px;} html:not(.touch) #buffs{bottom:170px;} html:not(.touch) #arsenalHud{max-width:max(150px,calc(100vw - 590px));} #elhud .elc{padding:7px 9px 7px 8px;gap:6px;} }
+@media (max-height:680px){ .cg-feed,.cg-bounty{transition:opacity .3s;} body:has(#radarkey:not(.dim)) .cg-feed,body:has(#radarkey:not(.dim)) .cg-bounty{opacity:0;} }   /* alacsony ablakban a Tab-bal nyitott radar-jelmagyarázat a lista helyére kerül */
 @media (max-width:680px){ html:not(.touch) #wave{min-width:0;} html:not(.touch) #wave .n,html:not(.touch) #score .n{font-size:21px;} html:not(.touch) #wave .wbar{width:136px;margin:5px auto 4px;} html:not(.touch) #hpwrap{width:205px;} }
 /* érintős elrendezés: pont + sorozat bal fent, radar a hullám-banner és a felső gombok közt, kisebb élet-panel a karika fölött */
 .touch #hpwrap{transform:scale(.84);transform-origin:left bottom;}
@@ -50,6 +51,14 @@
 .touch #bossbar{top:calc(70px + env(safe-area-inset-top));width:min(360px,44vw);}
 .touch #toast{font-size:clamp(18px,3.4vw,30px);top:20%;} .touch #callout{top:calc(20% + 44px);font-size:13px;}
 #toast.long{font-size:clamp(16px,2.1vw,26px);letter-spacing:.05em;}
+/* alacsony ablak (laptop böngészősávokkal): szlogen nélkül, a grafika-sor és a JÁTÉK gomb egymás mellett -> az ismertetőnek marad hely, a gomb pedig mindig látszik */
+@media (max-height:700px) and (min-height:521px) and (min-width:640px){ .menucard{padding:22px 30px 20px;} .menucard .tagline{display:none;} .mstart{display:flex;align-items:center;justify-content:space-between;gap:12px;} .mstart .gfxrow{margin:0;} .mdots{margin:4px 0 12px;}
+  .mpage{min-height:min(286px,calc(100vh - 300px));max-height:calc(100vh - 300px);} }
+/* álló telefon, keskeny ablak: a fülek és a grafika-gombok két sorba törnek, semmi nem lóg ki oldalt */
+@media (max-width:719px){ html:not(.touch) .card{box-sizing:border-box;max-width:calc(100vw - 32px);} }
+@media (max-width:639px) and (min-height:521px){ .menucard .eyebrow{font-size:9px;letter-spacing:.2em;padding:0 40px;} .menucard .tagline{display:none;} .mtabs{flex-wrap:wrap;gap:2px 4px;} .card button.mtab{padding:8px 11px;font-size:11px;letter-spacing:.08em;}
+  .mstart .gfxrow{flex-wrap:wrap;} .mstart .gfxlab{flex:0 0 100%;text-align:center;margin:0;} .mpage,.touch .mpage{min-height:0;max-height:max(150px,calc(100vh - 420px));max-height:max(150px,calc(100dvh - 420px));} }
 @media (max-width:900px){ #start.screen{justify-content:center;padding-left:16px;background:rgba(4,8,16,.74);} #start .card{margin:auto;} }
 @media (max-width:560px){ .setrow{grid-template-columns:110px 1fr 40px;} .statgrid{grid-template-columns:repeat(2,1fr);} }
 @media (prefers-reduced-motion:reduce){ #startBtn::after,#restartBtn::after{animation:none;} #lowhp.on{animation:none;opacity:.5;} }
+.padsel,.screen :focus-visible{outline:3px solid var(--gold)!important;outline-offset:3px;}   /* kontrollerrel, illetve billentyűzettel kijelölt elem */

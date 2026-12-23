@@ -149,7 +149,7 @@ function applyGraphics(tier, save){
     scene.traverse(o=>{ const mm=o.material; if(!mm) return; (Array.isArray(mm)?mm:[mm]).forEach(x=>x.needsUpdate=true); });   // shader-újrafordítás az új árnyéktípushoz
   }
   if(save){ try{ localStorage.setItem(GFX_KEY,tier); }catch(_e){} }
-  document.querySelectorAll('.gfxbtn').forEach(b=>b.classList.toggle('on', b.dataset.gfx===tier));
+  document.querySelectorAll('[data-gfx]').forEach(b=>b.classList.toggle('on', b.dataset.gfx===tier));   // csak a grafika-gombok: a beállítás-kapcsolók is .gfxbtn-ek, azok állapotát nem szabad felülírni
 }
 applyGraphics(gfxTier,false);
 // resize-kezelő (eddig hiányzott: átméretezéskor torzult a kép)

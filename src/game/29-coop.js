@@ -225,7 +225,7 @@ function coopInterp(dt){
       p.g.visible = Math.hypot(_coopSample.x-player.pos.x, _coopSample.z-player.pos.z)>0.62 || Math.abs(_coopSample.y-player.pos.y+1.7)>1.9;   // ha épp egymásban álltok, ne a társ köpenyét lásd belülről
     }
     { const c=Math.cos(p.g.rotation.y), s=Math.sin(p.g.rotation.y), k=1/Math.max(dt,1e-3), vx=(p.g.position.x-ox)*k, vz=(p.g.position.z-oz)*k, j=Math.hypot(vx,vz)>30?0:1;   // világ -> saját tér (teleportnál nincs lépés)
-      AVATAR.pose(p.av, dt, (vx*c-vz*s)*j, (vx*s+vz*c)*j); }
+      p.av.dead = p.alive===false; AVATAR.pose(p.av, dt, (vx*c-vz*s)*j, (vx*s+vz*c)*j); p.g.position.y += p.av.lift; }   // fekve a háta vastagságával feljebb
   }
   // ---- remote monsters: sample buffered position; face the interpolated travel dir ----
   for(const m of coopRemoteById.values()){

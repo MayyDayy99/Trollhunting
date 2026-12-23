@@ -346,7 +346,7 @@ function updateUltHud(){
   _ultBar.style.width=Math.min(100,ult)+'%'; _ultBar.style.background=full?'linear-gradient(90deg,#ffd27a,#fff)':('linear-gradient(90deg,'+def.ui+'88,'+def.ui+')');
   if(_ultWrap) _ultWrap.classList.toggle('full',full);
   if(MOBILE_INPUT){ if(!_mUlt) _mUlt=document.getElementById('mobileUlt'); if(_mUlt){ _mUlt.style.setProperty('--ult',Math.min(100,ult).toFixed(0)); _mUlt.style.setProperty('--ec',def.ui); if(_mUlt.classList.contains('ready')!==full){ _mUlt.classList.toggle('ready',full); if(full) buzz([20,40,20]); } } }
-  if(_ultLab) _ultLab.textContent=full?tr('hud.ultReady'):tr('hud.ult');
+  if(_ultLab) _ultLab.textContent=full?tr('hud.ultReady').replace(/R$/,padOn?'Y':'R'):tr('hud.ult');
 }
 function fireVihar(){   // VIHAR ultimate — TURBÓ: hullámmal skálázódó csapás + elem-specifikus pálya-esemény + játékos-TÚLTÖLTÉS
   if(ult<100 || !running) return; ult=0; const el=currentElement, def=EL[el]||EL.base; const px=player.pos.x, pz=player.pos.z;

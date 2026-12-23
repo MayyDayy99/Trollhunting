@@ -1,6 +1,6 @@
 /* ===================== Minimap / radar ===================== */
 const radarCv=document.getElementById('radar');
-const RADAR_PX=160, RADAR_DPR=Math.min(devicePixelRatio||1,2);
+const RADAR_PX=160, RADAR_DPR=2;   // mindig dupla felbontással rajzolunk: nagy kijelzőn felnagyítva (--hz) is éles marad
 radarCv.width=RADAR_PX*RADAR_DPR; radarCv.height=RADAR_PX*RADAR_DPR;
 const rctx=radarCv.getContext('2d'); rctx.scale(RADAR_DPR,RADAR_DPR);
 const R_CENTER=RADAR_PX/2, R_RIM=R_CENTER-8, R_WORLDMAX=SPAWN_R+3;

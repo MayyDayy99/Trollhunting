@@ -22,7 +22,8 @@ function resetGame(){
     else if(coopMyId){ let _h=0; for(let _k=0;_k<coopMyId.length;_k++) _h=(_h*31+coopMyId.charCodeAt(_k))|0; _sx=((((_h%5)+5)%5)-2)*1.5; } }   // fallback: id-hash eltolás, ha nincs roster
   player.pos.set(_sx,1.7,0); player.yaw=0; player.pitch=0; player.hp=player.maxHp; player.alive=true; player.vy=0; player.feet=0; player.onGround=true; player.jumpReady=true;
   setHp(player.maxHp); score=0; scoreN.textContent='0'; aliveCount=0; toSpawn=0; intermission=0;
-  for(const k in STATS) STATS[k]=0; comboReset(); dashT=0; dashCd=0; dashRow.classList.add('ready'); dashFill.style.width='100%'; overT=0; bfOver.classList.remove('on'); slowT=0; fullT=0; waveDmgTaken=0; bossPending=false; bossRef=null; bossBarEl.classList.remove('on'); stormK=0; SKY_U.uStorm.value=0; FXS.tintK=0; camRoll=0; landDip=0; legendT=0; if(radarKeyEl) radarKeyEl.classList.remove('dim'); _waveShown=-1;
+  for(const k in STATS) STATS[k]=0; comboReset(); dashT=0; dashCd=0; dashRow.classList.add('ready'); dashFill.style.width='100%'; overT=0; bfOver.classList.remove('on'); slowT=0; fullT=0; waveDmgTaken=0; bossPending=false; bossRef=null; bossBarEl.classList.remove('on'); stormK=0; SKY_U.uStorm.value=0; FXS.tintK=0; camRoll=0; landDip=0; legendT=0; if(radarKeyEl) radarKeyEl.classList.toggle('dim',innerWidth<=1240||innerHeight<=680);   // kis ablakban csak Tab-ra jön elő a jelmagyarázat
+  _waveShown=-1;
   resetCarnage();   // MÉSZÁRLÁS: vér, cafatok, VÉRSZOMJ, vérdíj
   resetHpOrbs();   // FÁZIS 4: élet-gömbök vissza
   if(coop) coopOnReset(); // FIX: co-op könyvelés ürítése + revive új játéknál
@@ -35,8 +36,8 @@ function beginPlay(){
   ensureLock(); startWave(1);
   if(!window.__elHintShown && !MOBILE_INPUT){ window.__elHintShown=true; setTimeout(()=>{ if(running) toast(tr('toast.elemHint')); }, 1900); }  // felfedezhetőség: az elemi FX csak 2–5 nyíllal látszik
 }
-function pauseGame(){ if(shopOpen) return; if(!running) return; running=false; dragLook=false; cancelDraw(); clearKeys(); showLockHint(false); pauseScreen.classList.remove('hide');
-  if(document.pointerLockElement) document.exitPointerLock(); }
+function pauseGame(){ if(shopOpen) return; if(!running) return; running=false; dragLook=false; cancelDraw(); clearKeys(); showLockHint(false); pauseInfo(); pauseScreen.classList.remove('hide');
+  if(document.pointerLockElement) document.exitPointerLock(); document.getElementById('resumeBtn').focus({preventScroll:true}); }   // Enter / szóköz = folytatás
 function resumeGame(){ if(player.hp<=0) return; AUD.unlock(); running=true; pauseScreen.classList.add('hide'); ensureLock(); }
 function gameOver(){ running=false; cancelDraw(); showLockHint(false); AUD.music(false); AUD.over();
   document.getElementById('overStat').innerHTML=tr('over.stat',{wave:wave,score:fmtPts(score)}); renderOverStats(); document.body.classList.remove('ingame'); comboReset();
@@ -46,6 +47,7 @@ function gameOver(){ running=false; cancelDraw(); showLockHint(false); AUD.music
 function fmtPts(n){ return (''+n).replace(/\B(?=(\d{3})+(?!\d))/g,' '); }   // ezres tagolás: 6 400
 function pips(rank,cap){ let s=''; for(let i=0;i<cap;i++) s+= (i<rank?'●':'○'); return s; }
 function renderShop(){
+  const foc=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.id:'';   // az újrarajzolás után a billentyűzet-fókusz a helyén marad
   renderBowShop();
   const ptsEl=document.getElementById('shopPts'); if(ptsEl) ptsEl.textContent=fmtPts(score);
   const subEl=document.getElementById('shopSub'); if(subEl) subEl.textContent=tr('shop.waveDone',{wave:wave});
@@ -64,9 +66,11 @@ function renderShop(){
         +'<div class="uc-eff">'+shopUpgradeEff(d)+'</div>'
         +'<div class="uc-row"><span class="uc-pips">'+pips(rank,d.cap)+'</span><span class="uc-cost '+costCls+'">'+costTxt+'</span></div>';
       card.addEventListener('click',function(){ buyUpgrade(d.id); });
+      card.tabIndex=0; card.setAttribute('role','button'); card.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); buyUpgrade(d.id); } });   // egér nélkül is vásárolható
       host.appendChild(card);
     }
   }
+  if(foc){ const c=document.querySelector('.upcard[data-id="'+foc+'"]'); if(c) c.focus({preventScroll:true}); }
 }
 function buyUpgrade(id){
   const d=SHOP_DEFS.find(function(x){ return x.id===id; }); if(!d) return false;
