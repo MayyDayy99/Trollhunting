@@ -43,6 +43,7 @@ html.touch .mobile-el.on{transform:translateY(calc(-4px*var(--u))) scale(1.13);c
   background:radial-gradient(circle at 40% 32%,#fff,var(--c) 78%);box-shadow:0 0 16px var(--c);}
 
 html.touch #hpwrap{transform:none;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));bottom:auto;width:calc(200px*var(--u));padding:calc(7px*var(--u)) calc(9px*var(--u));}
+html.touch #fps{left:calc(18px + 200px*var(--u) + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));}
 html.touch #hpwrap .hprow{margin-bottom:4px;} html.touch #hpwrap .lab{font-size:9px;} html.touch #hpnum{font-size:calc(15px*var(--u));}
 html.touch #hpbar{height:calc(11px*var(--u));} html.touch #dashrow{margin-top:5px;} html.touch #dashrow .dk{font-size:8px;}
 html.touch #dmgpop{top:auto;bottom:-28px;right:auto;left:8px;}

@@ -71,6 +71,9 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 @keyframes scoreBump{0%{transform:scale(1.25);color:#fff;}100%{transform:scale(1);}}
 #score small{display:block;font:600 10px/1.2 var(--f-body);letter-spacing:.24em;text-transform:uppercase;color:var(--ink-muted);margin-top:3px;}
 #score .best{font:600 10px/1.2 var(--f-body);letter-spacing:.14em;color:var(--ink-faint);margin-top:3px;text-transform:uppercase;}
+/* FPS-kijelző (Beállítások): a nyelv-gomb mellett, érintőn az életerő-panel mellett */
+#fps{position:fixed;left:calc(76px + env(safe-area-inset-left));top:calc(13px + env(safe-area-inset-top));z-index:6;display:none;white-space:pre;font:600 11px/1.35 var(--f-body);color:var(--ink-muted);text-shadow:var(--ts-hud);font-variant-numeric:tabular-nums;pointer-events:none;}
+#fps.on{display:block;} #fps::first-line{font:700 15px/1.3 var(--f-disp);color:#a8f0c8;} #fps.mid::first-line{color:var(--gold);} #fps.low::first-line{color:var(--ember);}
 #combo{position:fixed;top:78px;right:18px;z-index:6;text-align:right;pointer-events:none;transform-origin:right top;visibility:hidden;}
 #combo.on{visibility:visible;}
 #combo .cx{font:700 34px/1 var(--f-disp);color:var(--gold);text-shadow:0 0 18px rgba(255,170,60,.55),var(--ts-hud);letter-spacing:.02em;display:inline-block;}

@@ -10,6 +10,7 @@ function frame(){
   if(window.__shotPose){ const p=window.__shotPose; camera.position.set(p[0],p[1],p[2]); camera.lookAt(p[3],p[4],p[5]); }
   renderFrame();
   dynResTick(rawDt, (performance.now()-c0)/1000);   // dinamikus felbontás (03-textures-lights-gfx.js): képkocka-idő + a fő szál munkaideje
+  if(SET.fps) fpsTick(rawDt);
   if(window.__shotPose){ window.__ri=renderer.info.render; window.__shotReady=true; }
 }
 // ELŐMELEGÍTÉS: induláskor egyszer felépítünk + kirenderelünk minden troll-típust és FX-et (az arénán kívül, a töltőképernyő mögött),

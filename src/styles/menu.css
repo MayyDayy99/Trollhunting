@@ -41,7 +41,7 @@
 .touch #buffs{left:calc(18px + env(safe-area-inset-left));bottom:calc(262px + env(safe-area-inset-bottom));}
 #mobileDash{right:178px;bottom:20px;}
 @media (max-width:1240px){ html:not(.touch) #hpwrap{width:250px;bottom:74px;} html:not(.touch) #buffs{bottom:170px;} html:not(.touch) #arsenalHud{max-width:max(150px,calc(100vw - 590px));} #elhud .elc{padding:7px 9px 7px 8px;gap:6px;} }
-@media (max-height:680px){ .cg-feed,.cg-bounty{transition:opacity .3s;} body:has(#radarkey:not(.dim)) .cg-feed,body:has(#radarkey:not(.dim)) .cg-bounty{opacity:0;} }   /* alacsony ablakban a Tab-bal nyitott radar-jelmagyarázat a lista helyére kerül */
+@media (max-height:680px){ .cg-feed,.cg-bounty{transition:opacity .3s .5s;} body:has(#radarkey:not(.dim)) .cg-feed,body:has(#radarkey:not(.dim)) .cg-bounty{opacity:0;transition-delay:0s;} }   /* alacsony ablakban a Tab-bal nyitott radar-jelmagyarázat a lista helyére kerül */
 @media (max-width:680px){ html:not(.touch) #wave{min-width:0;} html:not(.touch) #wave .n,html:not(.touch) #score .n{font-size:21px;} html:not(.touch) #wave .wbar{width:136px;margin:5px auto 4px;} html:not(.touch) #hpwrap{width:205px;} }
 /* érintős elrendezés: pont + sorozat bal fent, radar a hullám-banner és a felső gombok közt, kisebb élet-panel a karika fölött */
 .touch #hpwrap{transform:scale(.84);transform-origin:left bottom;}

@@ -28,7 +28,8 @@ server.
 Above 1080p the HUD and the menus grow with the window, so they stay readable at 1440p and 4K.
 The game aims for a steady 60 FPS: when the graphics card cannot keep up it lowers the internal
 render resolution in small steps. On Medium and High a sharp filter scales the finished picture
-back up; the HUD always stays at full resolution.
+back up; the HUD always stays at full resolution. **Settings → FPS counter** shows what your own
+machine does: frame rate, internal resolution and the slowest frame of the last half second.
 
 Longer draw = stronger, faster arrow **and** stronger elemental effect.
 Headshots deal double damage. Release the instant the crosshair ring turns
@@ -77,7 +78,7 @@ eased shockwaves, flickering lightning and growing ice shells.
 
 Tests (after `npm install`):
 
-- `npm test` — animation, combat, physics, level-plan, static-world batching, view-culling, input, dynamic-resolution and co-op server regressions plus the single-file build check.
+- `npm test` — animation, combat, physics, level-plan, static-world batching, view-culling, input, dynamic-resolution, co-op navigation and co-op server regressions plus the single-file build check.
 - `npm run build && npm run test:e2e` — a scripted playthrough of the built game in
   headless Edge/Chrome (waves, every element, the Forge, spells, freezes, the
   Troll King, VIHAR, dash, melee). It fails on page errors, on shaders compiled

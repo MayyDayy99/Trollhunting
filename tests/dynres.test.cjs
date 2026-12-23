@@ -125,3 +125,10 @@ test('particle shaders use the render height, not fixed pixels', () => {
   assert.equal((game.match(/uPS\*projectionMatrix\[1\]\[1\]/g) || []).length, 2);
   assert.doesNotMatch(game, /gl_PointSize=clamp\([^;]*300\.0/);
 });
+
+test('the FPS counter tells the frame rate, the internal picture and the slowest frame', () => {
+  const text = new Function(between('function fpsText(', 'function fpsTick(', 'FPS counter') + '\nreturn fpsText;')();
+  assert.deepEqual(text(30, 0.5, 0.0171, 2560, 1440, 0.85, 1, false), { q: '', s: '60 FPS\n2176×1224 · 85% · max 17 ms' });
+  assert.deepEqual(text(25, 0.5, 0.034, 1280, 720, 1.5, 2, false), { q: 'mid', s: '50 FPS\n1920×1080 · 75% · max 34 ms' }, 'per cent of the physical pixels of the display');
+  assert.deepEqual(text(15, 0.5, 0.05, 844, 390, 1.25, 3, true), { q: 'low', s: '30 FPS\n42%' }, 'on a phone only what fits beside the health bar');
+});

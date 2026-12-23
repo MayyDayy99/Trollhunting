@@ -375,6 +375,15 @@ function pollGamepad(dt){
   for(let i=0;i<g.buttons.length;i++) _padPrev[i]=B(i);
 }
 
+/* --- FPS-KIJELZŐ (Beállítások): a saját gépen mutatja meg, kijön-e a 60 FPS, és ehhez mekkora belső képből készül a kijelzőé. Fél másodpercenként ír a DOM-ba. --- */
+const fpsEl=document.getElementById('fps'), FPS={n:0,sum:0,max:0};
+function fpsText(n, sum, max, w, h, pr, dpr, small){ const f=Math.round(n/sum), k=Math.round(pr/dpr*100)+'%';
+  return { q:f>=57?'':f>=45?'mid':'low', s:f+' FPS\n'+(small?k:Math.round(w*pr)+'×'+Math.round(h*pr)+' · '+k+' · max '+Math.round(max*1000)+' ms') }; }   // max: a leglassabb képkocka
+function fpsTick(raw){
+  if(document.hidden || !(raw>0 && raw<1)){ FPS.n=FPS.sum=FPS.max=0; return; }
+  FPS.n++; FPS.sum+=raw; FPS.max=Math.max(FPS.max,raw); if(FPS.sum<0.5) return;
+  const t=fpsText(FPS.n,FPS.sum,FPS.max,innerWidth,innerHeight,dynPr(),devicePixelRatio||1,MOBILE_INPUT); fpsEl.textContent=t.s; fpsEl.className='on '+t.q; FPS.n=FPS.sum=FPS.max=0;
+}
 /* --- beállítások (érzékenység / látószög / hangerő / kapcsolók) --- */
 function applySettings(save){
   FOV_BASE=SET.fov; fovTarget=SET.fov; if(!running){ camera.fov=SET.fov; camera.updateProjectionMatrix(); }
@@ -382,6 +391,7 @@ function applySettings(save){
   document.querySelectorAll('[data-set]').forEach(inp=>{ const k=inp.dataset.set; if(document.activeElement!==inp) inp.value=SET[k]; });
   document.querySelectorAll('[data-setv]').forEach(b=>{ const k=b.dataset.setv; b.textContent=(k==='sens')?SET.sens.toFixed(2)+'×':(k==='fov'?SET.fov+'°':SET.vol+'%'); });
   document.querySelectorAll('[data-tog]').forEach(b=>b.classList.toggle('on', !!SET[b.dataset.tog]));
+  fpsEl.classList.toggle('on', !!SET.fps); FPS.n=FPS.sum=FPS.max=0;
   if(save) saveJSON(SET_KEY,SET);
 }
 document.querySelectorAll('[data-set]').forEach(inp=>{ inp.addEventListener('input',e=>{ e.stopPropagation(); SET[inp.dataset.set]=+inp.value; applySettings(true); }); inp.addEventListener('click',e=>e.stopPropagation()); });
