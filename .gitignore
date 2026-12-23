@@ -2,9 +2,11 @@ mp-server/.env
 node_modules/
 .DS_Store
 
-# build output (generated: npm run build)
+# build output (generated: npm run build, npm run build:web)
 dist/
-# generated: npm run build:mp (or the Docker build) copies dist/mohas-roham.html here
+dist-web/
+# generated: npm run build:mp (or the Docker build) copies dist-web/ here
 mp-server/public/mohas-roham.html
+mp-server/public/assets/
 *.blend1
 __pycache__/

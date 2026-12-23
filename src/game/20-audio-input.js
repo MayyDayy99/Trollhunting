@@ -19,9 +19,14 @@ const AUD=(function(){
   // HÁTTÉR-RÉTEGEK: zene + éjszakai erdő-atmoszféra, végtelenítve (a fájlok vágása már varratmentes), saját hangerővel a master alatt
   const BEDS={ music:{want:0,src:null,g:null}, amb:{want:0,src:null,g:null} };
   function decode(ab){ return new Promise((res,rej)=>{ const p=ctx.decodeAudioData(ab,res,rej); if(p&&p.catch) p.catch(rej); }); }   // callback-forma: régi Safari is
+  // LETÖLTÉS: a webes változatban a hangok külön fájlok (1 MB): a menü megjelenése után, a háttérben jönnek le (prefetch), a hosszú háttér-rétegek a végén.
+  // Dekódolni csak az első gesztus után lehet; ami addigra nem jött meg, azt a loadSfx bevárja vagy újra kéri. Az egyfájlos változatban data: URL-ek.
+  const raw={};
+  const getRaw=url=>raw[url]||(raw[url]=fetch(url,{priority:'low'}).then(r=>{ if(!r.ok) throw new Error(r.status+' '+url); return r.arrayBuffer(); }));
+  function prefetch(){ for(const name of Object.keys(SFX_SRC).sort((a,b)=>(a in BEDS)-(b in BEDS))) for(const url of SFX_SRC[name]) if(url.slice(0,5)!=='data:') getRaw(url).catch(()=>{ delete raw[url]; }); }
   function loadSfx(){
     for(const name in SFX_SRC){ const list=buf[name]=[];
-      for(const url of SFX_SRC[name]) fetch(url).then(r=>r.arrayBuffer()).then(decode).then(b=>{ list.push(b); if(BEDS[name]) bed(name,BEDS[name].want,1.5); }).catch(e=>logErr('hang: '+name,e)); } }   // data: URL is működik; a háttér-réteg dekódolás után azonnal indul, ha kérték
+      for(const url of SFX_SRC[name]) getRaw(url).catch(()=>{ delete raw[url]; return getRaw(url); }).then(decode).then(b=>{ delete raw[url]; list.push(b); if(BEDS[name]) bed(name,BEDS[name].want,1.5); }).catch(e=>logErr('hang: '+name,e)); } }   // a háttér-réteg dekódolás után azonnal indul, ha kérték
   function unlock(){ if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; ctx=new AC();
     master=ctx.createGain(); master.gain.value=vol; master.connect(ctx.destination);
@@ -85,7 +90,7 @@ const AUD=(function(){
     if(Math.abs(L.v-g)>0.002){ L.v=g; L.g.gain.setTargetAtTime(Math.max(0.0001,g),ctx.currentTime,0.25); } }
   const ok=()=>ctx;
   return {
-    unlock, sleep(on){ if(ctx){ const p=on?ctx.suspend():ctx.resume(); if(p&&p.catch) p.catch(ignore); } },
+    unlock, prefetch, sleep(on){ if(ctx){ const p=on?ctx.suspend():ctx.resume(); if(p&&p.catch) p.catch(ignore); } },
     setVol(v){ vol=v; if(master) master.gain.value=v; },
     music(on){ bed('music',on?0.26:0,on?2.5:1.6); },   // játék közben szól, vereségnél elhalkul
     amb(on){ bed('amb',on?0.42:0,on?2:1.5); },

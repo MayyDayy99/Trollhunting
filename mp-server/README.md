@@ -124,7 +124,7 @@ A client from before protocol 2 is still let in, but it cannot use the traps and
 | `traps.js`, `pets.js` | Traps and runestones of the map; the wolves. |
 | `public/index.html` | Lobby: create or join a room. |
 | `public/net-client.js` | The browser's end of the connection: `connectCoop()` with hooks, reconnects by itself. |
-| `public/mohas-roham.html` | The built game (made by `npm run build:mp` or the Docker build, not in git). |
+| `public/mohas-roham.html`, `public/assets/` | The built game: the page, and its code, models, pictures and sounds (made by `npm run build:mp` or the Docker build, not in git). The names in `assets/` contain a hash, so browsers keep those files and download only what an update has changed. |
 | `../src/shared/` | Rules and numbers the game and the server have in common. |
 
 Tests (`npm test` in the repository root): `coop-sim` (the rules), `coop-server` (sockets, rooms, limits), `coop-nav` (paths),

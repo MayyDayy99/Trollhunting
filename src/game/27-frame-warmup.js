@@ -18,7 +18,7 @@ function frame(){
 const WARM_HOLD=[];   // a próbabábuk NEM szabadulnak fel: az anyagaik tartják életben a lefordított shader-programokat (különben az első valódi trollnál újrafordulnának)
 function warmup(done){
   const wx=120, wz=120, wy=GROUND_Y+1.5;   // messze az arénán kívül
-  const loadbar=document.getElementById('loadbar'), loadingEl=document.getElementById('loading');
+  const loadbar=document.getElementById('loadbar'), loadingEl=document.getElementById('loading'), bar0=(loadbar&&parseFloat(loadbar.style.width))||0;   // a webes változatban a csík első fele a letöltésé (build/page-layout.js)
   const dummies=[];
   // FŐPRÓBA-kamera: a bemelegítő renderek alatt a kamera TÉNYLEG a próbabábukra + effektekre néz, így a bloom-pass és a fő-pass
   // shader-variánsai egyaránt lefordulnak (a renderer.compile csak a fő-pass variánst adja; mérve: a bloom-variáns különben játék közben fordult).
@@ -77,7 +77,7 @@ function warmup(done){
   let i=0;
   (function step(){
     steps[i](); i++;
-    if(loadbar) loadbar.style.width=Math.round(i/steps.length*100)+'%';
+    if(loadbar) loadbar.style.width=Math.round(bar0+(100-bar0)*i/steps.length)+'%';
     if(i<steps.length){ setTimeout(step, 0); return; }   // setTimeout (nem rAF): a csík lépések közt kirajzolódik, és fojtott rAF mellett sem ragad be a töltőképernyő
     // takarítás: a csak a bemelegítéshez felfedett objektumok újra rejtve; a próbabábuk lekerülnek a színről (de élnek tovább: WARM_HOLD), a zónák + poolok nyugalomba
     try{
@@ -93,7 +93,7 @@ function warmup(done){
     RCULL.start();
     }catch(e){ logErr('bemelegítés: takarítás',e); }
     booted=true; if(loadingEl) loadingEl.classList.add('hide');
-    done();
+    done(); AUD.prefetch();
   })();
 }
 Promise.all([PROPS_READY, FIREBURST.ready, POISONPOOL.ready, DUSTPOOF.ready, ZAPBURST.ready, POISONCLOUD.ready, POISONSKULL.ready, ICEWALL.ready, GRAVHAND.ready, BOWHANDS.ready, SMOKE_ATLAS.ready]).then(() => warmup(frame));   // a generált tereptárgyak (07), a Blender flipbook- és füst-atlaszok (15) is készen legyenek, mire a shaderek lefordulnak

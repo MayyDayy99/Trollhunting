@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
@@ -97,6 +98,17 @@ test('the files of the game: compressed, asked for only once, and nothing from o
   const same = await get('/', { 'if-none-match': zip.head.etag }); assert.deepEqual([same.status, same.body.length], [304, 0]);
   for (const p of ['/../server.js', '/..%2fserver.js', '/%2e%2e/server.js', '/net-client.js/../../server.js', '/nothing.js', '/%']) { const r = await get(p); assert.ok(r.status === 403 || r.status === 404, p + ': ' + r.status); assert.ok(!r.body.includes('WebSocketServer')); }
   assert.deepEqual(JSON.parse((await get('/healthz')).body).proto, PROTO); assert.match(JSON.parse((await get('/api/quickroom')).body).room, /^[A-Z2-9]{4}$/); assert.deepEqual(JSON.parse((await get('/api/rooms')).body), { rooms: [] });
+});
+
+test('the files with a hash in their name are kept by the browser, the page is asked for every time', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coop-public-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); fs.mkdirSync(path.join(dir, 'assets'));
+  fs.writeFileSync(path.join(dir, 'mohas-roham.html'), '<span>BUILD 2026-01-02.3</span>'); fs.writeFileSync(path.join(dir, 'assets', 'well-abc.glb'), Buffer.alloc(3000, 7)); fs.writeFileSync(path.join(dir, 'assets', 'hit-abc.mp3'), 'x');
+  const { port } = await startServer(t, { PUBLIC_DIR: dir }), head = async p => { const r = await fetch(`http://127.0.0.1:${port}${p}`); await r.arrayBuffer(); return [r.status, r.headers.get('content-type'), r.headers.get('cache-control')]; };
+  assert.deepEqual(await head('/mohas-roham.html'), [200, 'text/html; charset=utf-8', 'no-cache']);
+  assert.deepEqual(await head('/assets/well-abc.glb'), [200, 'model/gltf-binary', 'public, max-age=31536000, immutable']);
+  assert.deepEqual(await head('/assets/hit-abc.mp3'), [200, 'audio/mpeg', 'public, max-age=31536000, immutable']);
+  assert.deepEqual((await head('/assets/gone.mp3')).slice(0, 1), [404]);
+  const a = connect(port, { name: 'Hawk' }); assert.equal((await a.wait('welcome', m => m.t === 'welcome')).build, 'BUILD 2026-01-02.3', 'a page left open over an update finds out by the label of the page that is served'); a.ws.close();
 });
 
 test('a flooding client is limited and then closed; the others keep playing', async t => {

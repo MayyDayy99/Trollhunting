@@ -14,8 +14,9 @@
 // A bemelegítés (27-frame-warmup.js) ezekre az ígéretekre vár, hogy a textúrák a töltőképernyő alatt feltöltődjenek.
 function loadDataAtlas(url){
   if(!url) return { tex:null, ready:Promise.resolve() };
-  let tex; const ready=new Promise(r=>{ tex=new THREE.TextureLoader().load(url, ()=>r(), undefined, ()=>r()); });
-  tex.encoding=THREE.LinearEncoding;   // adat (sáv + lefedettség), nem sRGB szín
+  const tex=new THREE.Texture(); tex.encoding=THREE.LinearEncoding;   // adat (sáv + lefedettség), nem sRGB szín
+  const ready=new Promise(r=>{ (function get(left){   // a webes változatban külön fájl: ha a letöltés megszakad, még kétszer megpróbálja
+    new THREE.ImageLoader().load(url, im=>{ tex.image=im; tex.needsUpdate=true; r(); }, undefined, ()=>{ if(left>0) setTimeout(()=>get(left-1),700); else { logErr('kép',new Error(url.slice(0,120))); r(); } }); })(2); });
   return { tex, ready };
 }
 /* o: { url, palette:[5 sRGB hex: sáv 0..4], bandAlpha:[5], glow:[5 bloom-súly], dur (mp), max (példány),

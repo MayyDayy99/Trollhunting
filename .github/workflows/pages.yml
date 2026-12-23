@@ -1,8 +1,9 @@
 name: Deploy single-player to GitHub Pages
 
-# Builds the single-file game (npm run build -> dist/mohas-roham.html) and
-# publishes ONLY that file to Pages, as index.html. Co-op is intentionally not
-# hosted here — it needs the WebSocket server in mp-server/ (see README).
+# Builds the game for a web server (npm run build:web -> dist-web/: the page plus
+# its code, models, pictures and sounds as separate files) and publishes it to
+# Pages, the page as index.html. Co-op is intentionally not hosted here — it needs
+# the WebSocket server in mp-server/ (see README).
 
 on:
   push:
@@ -43,12 +44,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Unit + build tests
         run: npm test
-      - name: Build the single-file game
-        run: npm run build
+      - name: Build the game for the web
+        run: npm run build:web
       - name: Assemble site (single-player only)
         run: |
-          mkdir -p _site
-          cp dist/mohas-roham.html _site/index.html
+          mv dist-web _site
+          mv _site/mohas-roham.html _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

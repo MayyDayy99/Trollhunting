@@ -160,13 +160,18 @@ body.ingame #hud, body.ingame #elhud, body.ingame #ulthud, body.ingame #dmgnums,
 #dashfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;
   background:radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(127,226,255,.30) 78%, rgba(220,245,255,.5) 100%);}
 #loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%, #16242e, #070b10 80%);transition:opacity .5s;}
-#loading.hide{opacity:0;pointer-events:none;}
+#loading.hide{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s,visibility 0s .5s;}
 #loading .ltitle{font:700 40px/1 var(--f-disp);letter-spacing:.14em;background:linear-gradient(90deg,#7fe2ff,#fff,#ffd27a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
 #loading .lsub{margin-top:12px;font:600 12px var(--f-body);color:#7fb0c8;letter-spacing:.3em;}
 #loading.fail .lsub{max-width:min(520px,86vw);margin:18px auto 0;font:500 15px/1.55 var(--f-body);color:#ffd9a0;letter-spacing:.01em;}
 #loading.fail #loadbarwrap{display:none;}
-#loadbarwrap{margin:18px auto 0;width:280px;height:6px;border-radius:6px;background:rgba(120,160,200,.18);overflow:hidden;}
+#loadbarwrap{position:relative;margin:18px auto 0;width:280px;height:6px;border-radius:6px;background:rgba(120,160,200,.18);overflow:hidden;}
 #loadbar{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,#36c5ff,#7fe2ff);transition:width .12s;box-shadow:0 0 10px rgba(54,197,255,.7);}
+/* végigfutó fény: akkor is látszik, hogy dolgozik, amikor egy lépés hosszabb (a transzformációt a böngésző a játék főszála nélkül is mozgatja) */
+#loadbarwrap::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(214,244,255,.55),transparent);transform:translateX(-100%);animation:loadsweep 1.5s ease-in-out infinite;}
+#loading.hide #loadbarwrap::after{animation:none;}
+@media (prefers-reduced-motion:reduce){ #loadbarwrap::after{animation:none;} }
+@keyframes loadsweep{to{transform:translateX(100%);}}
 
 /* központi felirat (hullám / fejlövés) + kisebb sorozat-kiáltás alatta */
 #toast{position:fixed;left:50%;top:24%;transform:translateX(-50%) scale(.6);opacity:0;z-index:7;max-width:92vw;

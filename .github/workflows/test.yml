@@ -2,9 +2,9 @@ name: Tests
 
 # Runs on every pull request and push to main:
 #  - unit tests (animations, combat, physics, level, rendering, co-op server)
-#    and the single-file build check
-#  - the scripted browser playthrough against the built game (headless Chrome,
-#    software WebGL): no errors, no shader compiles after the warm-up
+#    and the check of both builds (one file / page plus files for a web server)
+#  - in headless Chrome with software WebGL: how the web version loads, and the
+#    scripted playthrough: no errors, no shader compiles after the warm-up
 on:
   pull_request:
   push:
@@ -32,7 +32,7 @@ jobs:
       - name: Unit + build tests
         run: npm test
       - name: Build
-        run: npm run build
+        run: npm run build && npm run build:web
       - name: Browser playthrough (headless Chrome)
         env:
           E2E_CHANNEL: chrome

@@ -50,7 +50,7 @@ import { say } from './combat.js';
 // ---- Config (env-overridable) ----------------------------------------------
 const PORT       = Number(process.env.PORT || 8080);
 const HOST       = process.env.HOST || '0.0.0.0';
-const PUBLIC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
+const PUBLIC_DIR = resolve(process.env.PUBLIC_DIR || join(dirname(fileURLToPath(import.meta.url)), 'public'));
 const TICK_HZ    = Number(process.env.TICK_HZ || 20);
 const INVITE_HOST = (process.env.HOST_IP || '').trim();   // LAN address for the invite links (nobody else can reach "localhost")
 const MAX_PLAYERS = 4, MIN_PLAYERS = 2;
@@ -79,7 +79,8 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2',
 };
 const PACK = /^(text|application\/json|image\/svg|model\/)/;   // worth compressing
-const files = new Map();                                  // path -> { tag, body, zip }: the game is one big file, it is read and compressed once
+const files = new Map();                                  // path -> { tag, body, zip }: every file is read and compressed once
+const ASSETS = join(PUBLIC_DIR, 'assets') + sep;          // code, models, pictures, sounds of the game: the name has a hash of the content in it, a browser may keep them for good
 
 async function load(path, info) {
   const tag = `"${info.size.toString(36)}-${Math.round(info.mtimeMs).toString(36)}"`, old = files.get(path);
@@ -98,7 +99,7 @@ async function serveStatic(req, res) {
     if (!path.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403).end('Forbidden'); return; }   // no way out of public/
     const info = await stat(path); if (info.isDirectory()) { res.writeHead(403).end('Forbidden'); return; }
     const f = await load(path, info), zip = f.zip && /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? f.zip : null;
-    const head = { ETag: f.tag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' };          // no-cache: ask every time, download only what has changed
+    const head = { ETag: f.tag, 'Cache-Control': path.startsWith(ASSETS) ? 'public, max-age=31536000, immutable' : 'no-cache', Vary: 'Accept-Encoding' };   // no-cache: ask every time, download only what has changed
     if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, head).end(); return; }
     const body = zip || f.body;
     res.writeHead(200, { ...head, 'Content-Type': f.type, 'Content-Length': body.length, ...(zip && { 'Content-Encoding': 'gzip' }) });

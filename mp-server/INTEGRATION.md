@@ -2,7 +2,7 @@
 
 **Single-player stays the default and keeps working offline.** Co-op is something the game *opts into* at runtime when
 a room is present in the URL. The game's co-op code lives in `src/game/29-coop.js` (and `src/coop-loader.js`);
-the server hosts the built single-file game in `public/` (`npm run build:mp` or
+the server hosts the built game in `public/` (`npm run build:mp` or
 the Docker build). Rules and numbers both sides must agree on are in `src/shared/`,
 which the server imports, too.
 
