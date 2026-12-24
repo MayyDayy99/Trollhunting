@@ -70,15 +70,16 @@ const PHASES = [
 
 // Runs inside the page: step the game manually and collect timings. A frame is drawn at once when something is in view that was in no picture
 // before: a material (or a changed one), a shape, another set of lights. That is where a late shader or a broken object shows, even if it is
-// there for a single frame. Between those, every `renderEvery`th frame is drawn.
+// there for a single frame. Between those, every `renderEvery`th frame is drawn. The fight is the same as with every frame drawn.
 export function pageStep({ n, phase, renderEvery }) {
   const M = window.__MR, E = window.__E2E, ri = M.renderer.info, seen = E.seen || (E.seen = new Set());
   const out = { phase, frames: 0, upd: [], ren: [], compiles: [] };
   const cam = M.camera, view = new M.THREE.Frustum(), clip = new M.THREE.Matrix4(), first = key => seen.size < seen.add(key).size;
-  const inView = o => { if (!o.frustumCulled) return true; o.updateWorldMatrix(true, false); return o.isSprite ? view.intersectsSprite(o) : view.intersectsObject(o); };
+  const inView = o => !o.frustumCulled || (o.isSprite ? view.intersectsSprite(o) : view.intersectsObject(o));
   const news = () => {
     let found = false, lights = '';
-    cam.updateWorldMatrix(true, false); view.setFromProjectionMatrix(clip.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix));
+    M.scene.updateMatrixWorld();   // as in a drawn frame: the game itself reads places of hands, weapons and trolls from there
+    view.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     M.scene.traverseVisible(o => {
       if (o.isLight) lights += o.type + (o.castShadow ? '+' : ' ');
       else if (o.material) for (const m of [o.material].flat()) {

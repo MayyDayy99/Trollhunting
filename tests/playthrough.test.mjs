@@ -46,3 +46,12 @@ test('a changed material, another shape, instances and lights are new, too', () 
   assert.deepEqual(drawnFrames({ script(i, s) { if (i === 6) s.scene.add(new THREE.PointLight()); } }), with6);
   assert.deepEqual(drawnFrames({ script(i, s) { if (i === 6) { const m = new THREE.InstancedMesh(s.floor.geometry, s.floor.material, 1); m.frustumCulled = false; s.scene.add(m); } } }), with6);
 });
+
+test('in the frames that are not drawn the game still finds everything where it is', () => {
+  let o; const stale = [];
+  drawnFrames({ script(i, s) {
+    if (i === 0) o = s.box(-3); else if (o.matrixWorld.elements[12] !== i - 1 || s.camera.matrixWorldInverse.elements[12] !== 1 - i) stale.push(i);
+    o.position.x = s.camera.position.x = i;
+  } });
+  assert.deepEqual(stale, [], 'frames that saw older places of the box or the camera');
+});
