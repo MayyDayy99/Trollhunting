@@ -41,6 +41,10 @@ export function serveDir(dir, gate) {
   return new Promise(r => server.listen(0, '127.0.0.1', () => r({ server, port: server.address().port })));
 }
 
+// What draws when there is no graphics card: SwiftShader, which every Chrome brings along, or with E2E_ANGLE=vulkan Mesa's software driver
+// (the Ubuntu package mesa-vulkan-drivers): the same pictures in about half the time.
+export const SOFTWARE_GL = [`--use-angle=${process.env.E2E_ANGLE || 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+
 const PHASES = [
   // [name, frames, setup run in the page before the frames]
   ['wave1', 240, M => {}],
@@ -162,7 +166,7 @@ function summariseProfile(profile) {
 export async function runScenario({ dir = 'dist', gpu = false, width = 640, height = 360, scale = gpu ? 1 : 0.5, renderEvery = 1, profile = [], seed = null, noWorldBatch = false, log = () => {} } = {}) {
   const { server, port } = await serveDir(dir);
   const channel = process.env.E2E_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chrome');
-  const args = gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  const args = gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : SOFTWARE_GL;
   const browser = await chromium.launch({ channel, headless: true, args: [...args, '--autoplay-policy=no-user-gesture-required'] });
   const errors = [], failed = [];
   try {
@@ -189,7 +193,9 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
     await page.waitForFunction(() => window.__MR && document.getElementById('loading').classList.contains('hide'), null, { timeout: 180000 });
     const warmupMs = Date.now() - t0;
     const afterWarmup = await page.evaluate(() => { const i = window.__MR.renderer.info; return { programs: i.programs.length, geometries: i.memory.geometries, textures: i.memory.textures, bloomOn: window.__MR.bloomOn }; });
-    log(`warm-up ${warmupMs} ms, ${afterWarmup.programs} programs`);
+    const gpuRenderer = await page.evaluate(() => { const gl = window.__MR.renderer.getContext();
+      const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); });
+    log(`warm-up ${warmupMs} ms, ${afterWarmup.programs} programs, drawn by ${gpuRenderer}`);
 
     await page.click('#startBtn');
     await page.evaluate(() => { window.__mrHold = true; window.__E2E = { t: 100 }; });
@@ -256,9 +262,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
     const ranged = await page.evaluate(pageRanged);
     log(`ranged attacks: ${JSON.stringify(ranged)}`);
     return { dir, channel, gpu, viewport: { width, height }, scale, warmupMs, afterWarmup, phases, looks, ranged,
-      runtimePrograms: end.programs - afterWarmup.programs, errors: [...errors, ...failed],
-      gpuRenderer: await page.evaluate(() => { const gl = window.__MR.renderer.getContext();
-        const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); }) };
+      runtimePrograms: end.programs - afterWarmup.programs, errors: [...errors, ...failed], gpuRenderer };
   } finally {
     await browser.close();
     server.close();

@@ -1,6 +1,6 @@
 // Browser playthrough of the BUILT game (run `npm run build` first; E2E_DIR overrides the folder).
 // Needs an installed Edge (Windows) or Chrome; set E2E_CHANNEL to pick another Playwright channel.
-// Software WebGL (SwiftShader) is used by default so the result does not depend on the GPU;
+// Software WebGL is used by default so the result does not depend on the GPU (E2E_ANGLE=vulkan: a faster one, see run-scenario.mjs);
 // E2E_GPU=1 uses the real GPU for performance numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

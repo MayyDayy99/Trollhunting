@@ -3,14 +3,14 @@
 // the next frame (frameCalls: the shadow map is only re-rendered every 2nd frame).
 // CLI: node tests/e2e/draw-calls.mjs [--dir dist] [--gpu] [--gfx high|medium|low]
 import { chromium } from 'playwright-core';
-import { serveDir } from './run-scenario.mjs';
+import { serveDir, SOFTWARE_GL } from './run-scenario.mjs';
 
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const dir = arg('--dir') || 'dist', gfx = arg('--gfx') || null, gpu = process.argv.includes('--gpu');
 const { server, port } = await serveDir(dir);
 const channel = process.env.E2E_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chrome');
 const browser = await chromium.launch({ channel, headless: true,
-  args: gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  args: gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : SOFTWARE_GL });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => console.log('pageerror', e.message));

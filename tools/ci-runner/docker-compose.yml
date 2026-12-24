@@ -1,0 +1,19 @@
+# Runs the GitHub Actions jobs of this repository on your own machine. How to start it, and how safe it is: README.md beside this file.
+name: trollhunting-ci
+services:
+  runner:
+    build: .
+    environment:
+      REPOSITORY: MayyDayy99/Trollhunting
+      LABEL: trollhunting              # the value of the repository variable CI_RUNNER
+    volumes:
+      - runner:/home/runner            # the registration, the runner program and the npm cache; no folder of your machine
+    # the jobs are ordinary users in here, with no way to more rights
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    shm_size: 1gb                      # for the browser
+    cpu_shares: 256                    # other programs go first (on Windows and Mac only those in Docker)
+    restart: unless-stopped
+volumes:
+  runner:
