@@ -1,9 +1,9 @@
 # The tests on your own machine
 
-GitHub runs the tests of every pull request on a small machine of its own, without a graphics card; the browser
-playthrough takes most of the time. This folder does the same job on a machine of yours: a GitHub Actions runner in a
-Docker box that holds everything the tests need. On four cores of 2.1 GHz the whole job takes 17 minutes in it, on a
-faster processor less.
+GitHub runs the tests of every pull request on a small machine of its own, without a graphics card. That takes 8 to 9
+minutes, most of them for the browser playthrough. This folder does the same job on a machine of yours: a GitHub Actions
+runner in a Docker box that holds everything the tests need. On four cores of 2.1 GHz the same steps take about 5
+minutes, on a faster processor less.
 
 You need Docker (Docker Desktop on Windows and Mac), about 6 GB of disk, and 2 GB of memory while a job runs.
 
