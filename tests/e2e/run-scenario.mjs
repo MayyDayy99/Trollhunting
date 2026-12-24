@@ -12,9 +12,10 @@
 //   - geometry/texture counts (growth = allocations that never get reused).
 //
 // CLI:  node tests/e2e/run-scenario.mjs [--dir dist] [--json out.json] [--gpu] [--width 1280 --height 720]
-//                                        [--seed 1] [--no-world-batch] [--profile spell,boss] [--scale 1]
-// Software WebGL fills half as many pixels in each direction (--scale 0.5) unless told otherwise: same page layout, same
-// frames, phases and checks, about half the running time. With --gpu the default is full resolution.
+//                                        [--seed 1] [--no-world-batch] [--profile spell,boss] [--scale 1] [--draw-every 1]
+// A picture costs software WebGL a hundred times as much as a frame of the game. Unless told otherwise it therefore draws half as many
+// pixels in each direction (--scale 0.5) and not every frame: always the ones with something new in them, otherwise every 4th
+// (--draw-every 4, see pageStep). The game itself runs every frame. With --gpu everything is drawn, in full resolution.
 // A/B of the static-world merge on ONE build: same --seed, with and without --no-world-batch (identical trolls/effects).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -67,27 +68,43 @@ const PHASES = [
   ['cleanup-kill-all', 180, M => { M.monsters.filter(m => m.hp > 0).forEach(m => M.killMonster(m, false)); }],
 ];
 
-// Runs inside the page: step the game manually and collect timings.
-function pageStep({ n, phase, renderEvery }) {
-  const M = window.__MR, E = window.__E2E, ri = M.renderer.info;
+// Runs inside the page: step the game manually and collect timings. A frame is drawn at once when something is in view that was in no picture
+// before: a material (or a changed one), a shape, another set of lights. That is where a late shader or a broken object shows, even if it is
+// there for a single frame. Between those, every `renderEvery`th frame is drawn.
+export function pageStep({ n, phase, renderEvery }) {
+  const M = window.__MR, E = window.__E2E, ri = M.renderer.info, seen = E.seen || (E.seen = new Set());
   const out = { phase, frames: 0, upd: [], ren: [], compiles: [] };
+  const cam = M.camera, view = new M.THREE.Frustum(), clip = new M.THREE.Matrix4(), first = key => seen.size < seen.add(key).size;
+  const inView = o => { if (!o.frustumCulled) return true; o.updateWorldMatrix(true, false); return o.isSprite ? view.intersectsSprite(o) : view.intersectsObject(o); };
+  const news = () => {
+    let found = false, lights = '';
+    cam.updateWorldMatrix(true, false); view.setFromProjectionMatrix(clip.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix));
+    M.scene.traverseVisible(o => {
+      if (o.isLight) lights += o.type + (o.castShadow ? '+' : ' ');
+      else if (o.material) for (const m of [o.material].flat()) {
+        const key = `${m.id}.${m.version} ${o.geometry.id} ${o.isInstancedMesh ? 1 + !!o.instanceColor : 0}`;
+        if (!seen.has(key) && m.visible && inView(o)) found = first(key);
+      }
+    });
+    return first(lights) || found;
+  };
   for (let i = 0; i < n; i++) {
     E.t += 1 / 60;
     M.player.hp = Math.max(M.player.hp, M.player.maxHp * 0.6); M.player.alive = true;   // keep the run going
     const a = performance.now(); M.update(1 / 60, E.t); const b = performance.now();
     out.upd.push(b - a);
     if (!out.worst || b - a > out.worst.ms) out.worst = { frame: i, ms: +(b - a).toFixed(1) };
-    if (i % renderEvery === 0) {
-      const p0 = ri.programs.length; M.renderFrame(); const c = performance.now();
-      out.ren.push(c - b);
-      if (ri.programs.length > p0) out.compiles.push({ frame: i, ms: +(c - b).toFixed(1),
+    if (renderEvery === 1 || news() || i % renderEvery === 0) {
+      const p0 = ri.programs.length, c = performance.now(); M.renderFrame(); const d = performance.now();
+      out.ren.push(d - c);
+      if (ri.programs.length > p0) out.compiles.push({ frame: i, ms: +(d - c).toFixed(1),
         programs: ri.programs.slice(p0).map(p => p.name + ' ' + String(p.cacheKey).slice(0, 160)) });
     }
     out.frames++;
   }
   const s = arr => arr.length ? { max: +Math.max(...arr).toFixed(2), avg: +(arr.reduce((x, y) => x + y, 0) / arr.length).toFixed(2),
     p95: +[...arr].sort((x, y) => x - y)[Math.floor(arr.length * 0.95)].toFixed(2) } : null;
-  return { phase, frames: out.frames, worstUpdate: out.worst || null, update: s(out.upd), render: s(out.ren), compiles: out.compiles,
+  return { phase, frames: out.frames, drawn: out.ren.length, worstUpdate: out.worst || null, update: s(out.upd), render: s(out.ren), compiles: out.compiles,
     programs: ri.programs.length, geometries: ri.memory.geometries, textures: ri.memory.textures,
     monsters: M.monsters.length, wave: M.wave, running: M.running, loopErr: window.__loopErr || null };
 }
@@ -163,7 +180,7 @@ function summariseProfile(profile) {
   return { self: top(self), total: top(total), gcMs: +(gc / 1000).toFixed(1) };
 }
 
-export async function runScenario({ dir = 'dist', gpu = false, width = 640, height = 360, scale = gpu ? 1 : 0.5, renderEvery = 1, profile = [], seed = null, noWorldBatch = false, log = () => {} } = {}) {
+export async function runScenario({ dir = 'dist', gpu = false, width = 640, height = 360, scale = gpu ? 1 : 0.5, renderEvery = gpu ? 1 : 4, profile = [], seed = null, noWorldBatch = false, log = () => {} } = {}) {
   const { server, port } = await serveDir(dir);
   const channel = process.env.E2E_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chrome');
   const args = gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : SOFTWARE_GL;
@@ -209,7 +226,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
       const r = await page.evaluate(pageStep, { n, phase: name, renderEvery });
       if (prof) r.cpu = summariseProfile((await cdp.send('Profiler.stop')).profile);
       phases.push(r);
-      log(`${name}: ${JSON.stringify({ upd: r.update, worst: r.worstUpdate, ren: r.render, programs: r.programs, compiles: r.compiles })}`);
+      log(`${name}: ${JSON.stringify({ drawn: `${r.drawn}/${r.frames}`, upd: r.update, worst: r.worstUpdate, ren: r.render, programs: r.programs, compiles: r.compiles })}`);
       if (r.cpu) log('  cpu self: ' + r.cpu.self.slice(0, 12).map(f => `${f.fn}@${f.line} ${f.ms}ms`).join(', ') + '\n  cpu total: ' + r.cpu.total.slice(0, 14).map(f => `${f.fn}@${f.line} ${f.ms}ms`).join(', '));
       return r;
     };
@@ -272,7 +289,7 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   const res = await runScenario({ dir: arg('--dir') || 'dist', gpu: process.argv.includes('--gpu'),
-    width: +(arg('--width') || 640), height: +(arg('--height') || 360), scale: arg('--scale') ? +arg('--scale') : undefined,
+    width: +(arg('--width') || 640), height: +(arg('--height') || 360), scale: arg('--scale') ? +arg('--scale') : undefined, renderEvery: arg('--draw-every') ? +arg('--draw-every') : undefined,
     profile: (arg('--profile') || '').split(',').filter(Boolean), seed: arg('--seed') != null ? +arg('--seed') : null,
     noWorldBatch: process.argv.includes('--no-world-batch'), log: s => console.log(s) });
   const json = arg('--json');

@@ -87,8 +87,9 @@ Tests (after `npm install`):
   Troll King, VIHAR, dash, melee). It fails on page errors, on shaders compiled
   after the loading-screen warm-up (each is a visible hitch) and on runaway
   geometry growth. `node tests/e2e/run-scenario.mjs --gpu --profile spell,boss`
-  prints per-phase frame times and CPU profiles. Without a graphics card on Linux, `E2E_ANGLE=vulkan` halves the
-  time if Mesa's software driver is installed (`apt install mesa-vulkan-drivers`).
+  prints per-phase frame times and CPU profiles. Without a graphics card every frame is still played, but only those
+  with something new in view and every 4th in between are drawn (`--draw-every 1` draws them all); on Linux,
+  `E2E_ANGLE=vulkan` halves the time once more if Mesa's software driver is installed (`apt install mesa-vulkan-drivers`).
 
 ### Single-player combat progression
 
