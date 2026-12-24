@@ -56,12 +56,7 @@ const PHASES = [
     if (live[1]) M.freezeEncase(live[1]);
     live.slice(2).forEach(m => M.killMonster(m, true));
   }],
-  ['shop', 30, M => {
-    M.startWave(15); M.addScore(30000); M.openShop();
-    for (const b of ['bone', 'moss', 'rune']) M.buyBow(b);
-    for (let i = 0; i < 3; i++) M.buyUpgrade('awakening');
-    M.closeShop(false);
-  }],
+  ['shop', 0, M => {}],                        // handled specially (open, buy, go on)
   ['spells', 0, M => {}],                      // handled specially (cast each element when ready)
   ['vihar-dash-melee', 240, M => { M.gainUlt(100); M.fireVihar(); M.tryDash(); M.meleeSwing(); }],
   ['boss-wave', 0, M => {}],                   // handled specially (spawn boss + each attack)
@@ -221,6 +216,15 @@ export async function runScenario({ dir = 'dist', gpu = false, width = 640, heig
           await page.evaluate(() => window.__MR.releaseDraw());
           await step(50, `release-${el}`);
         }
+        continue;
+      }
+      if (name === 'shop') {
+        await page.evaluate(() => { const M = window.__MR; M.startWave(15); M.addScore(30000); M.openShop(); });
+        // the Forge lets go of the mouse, and the browser reports that a moment later: closed before that, the game would take it for Esc and pause
+        await page.waitForFunction(() => !document.pointerLockElement);
+        await step(10, 'shop-open');
+        await page.evaluate(() => { const M = window.__MR; for (const b of ['bone', 'moss', 'rune']) M.buyBow(b); for (let i = 0; i < 3; i++) M.buyUpgrade('awakening'); M.closeShop(false); });
+        await step(30, 'shop-closed');
         continue;
       }
       if (name === 'spells') {
