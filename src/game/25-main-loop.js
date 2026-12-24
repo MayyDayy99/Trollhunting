@@ -47,17 +47,17 @@ function update(dt,t){
   if(lmbHeld && !drawing && meleeCd<=0) startDraw();   // BUFFERELT FELHÚZÁS: ha a reload alatt nyomtad le a gombot, a reload végén AZONNAL indul a húzás
   // KÖZELHARC-SUHINTÁS animáció a TELJES meleeCd alatt: LE -> nagy suhintás a test elől kifelé -> VISSZA (a nyíl az íj gyermeke, vele süllyed/emelkedik).
   // Az irányok az ARMS tükrözött terében értendők: +x kifelé, a képen balra (13-bow.js)
-  let meleeX=0, meleeY=0, meleeRotX=0, meleeRotY=0, meleeRotZ=0;
+  let meleeX=0, meleeY=0, meleeZ=0, meleeRotX=0, meleeRotY=0, meleeRotZ=0;
   if(meleeCd>0 && !coop){ const k=Math.sin(Math.min(1,1-meleeCd/MELEE_CD)*Math.PI);   // GRAVITÁCIÓS KÉZ (SP): az íj csak kicsit kifelé-le billen, helyet ad a szabad kéznek (nincs vágó-suhintás)
     meleeY=-0.07*k; meleeX=0.06*k; meleeRotZ=-0.14*k; if(slashArc.visible) slashArc.visible=false; }
   else if(meleeCd>0){ const mp=1-meleeCd/MELEE_CD;
     if(mp<0.18){ const e=easeOutCubic(mp/0.18);                          // LE + felhúzás a test elé (windup)
-      meleeY=-0.18*e; meleeRotX=-0.6*e; meleeRotY=0.75*e; meleeRotZ=0.7*e; meleeX=-0.28*e; }
-    else if(mp<0.52){ const s=easeInOut((mp-0.18)/0.34);                 // NAGY SUHINTÁS bentről kifelé, FEL a kép közepébe ívelve
-      meleeY=-0.18 + 0.30*Math.sin(s*Math.PI); meleeRotX=-0.6*(1-0.7*s);
-      meleeRotY=lerp(0.75,-1.2,s); meleeRotZ=lerp(0.7,-1.25,s); meleeX=lerp(-0.28,0.36,s); }
+      meleeY=-0.18*e; meleeRotX=-0.30*e; meleeRotY=0.75*e; meleeRotZ=0.7*e; meleeX=-0.28*e; }
+    else if(mp<0.52){ const s=easeInOut((mp-0.18)/0.34), h=Math.sin(s*Math.PI);   // NAGY SUHINTÁS bentről kifelé: a kar középen kinyúlik, FEL a kép közepébe ívelve
+      meleeX=lerp(-0.28,0.32,s); meleeY=lerp(-0.18,-0.10,s)+0.26*h; meleeZ=-0.10*h; meleeRotX=lerp(-0.30,0.10,s);
+      meleeRotY=lerp(0.75,-0.42,s); meleeRotZ=lerp(0.7,-1.25,s); }          // az ütést a csukló (rotZ) viszi: a könyök végig a test mellett marad, az alkar sosem fordul a kép elé
     else { const r=easeOutCubic((mp-0.52)/0.48);                          // VISSZA emelkedik nyugalomba
-      meleeY=lerp(-0.10,0,r); meleeRotX=lerp(-0.18,0,r); meleeRotY=lerp(-1.2,0,r); meleeRotZ=lerp(-1.25,0,r); meleeX=lerp(0.36,0,r); }
+      meleeX=lerp(0.32,0,r); meleeY=lerp(-0.10,0,r); meleeRotX=lerp(0.10,0,r); meleeRotY=lerp(-0.42,0,r); meleeRotZ=lerp(-1.25,0,r); }
     // VÁGÁS-ÍV: fénylő ív bentről kifelé söpör a képen át (jól látható "suhintás")
     if(mp>=0.1 && mp<=0.62){ const s=(mp-0.1)/0.52; slashArc.visible=true; slashArc.material.uniforms.uAlpha.value=0.95*Math.sin(s*Math.PI);
       slashArc.rotation.z=lerp(1.35,-1.35,s); slashArc.position.x=lerp(-0.24,0.24,s); const sc=lerp(0.7,1.75,s); slashArc.scale.set(sc,sc,1); }
@@ -128,18 +128,7 @@ function update(dt,t){
       BOW_SKINS.shroomCapMat.emissiveIntensity=0.95+0.55*p+0.7*drawRatio;
       for(let i=0;i<BOW_SKINS.mossHalos.length;i++) BOW_SKINS.mossHalos[i].material.opacity=0.35+0.28*p+0.25*drawRatio;
     }
-    const sig=BOW_SKINS.sigil;
-    if((drawing && ready && drawRatio>0.12) || spellKick>0){
-      sig.g.visible=true;
-      const col=EL[currentElement]&&EL[currentElement].glow||0xffffff, full=drawRatio>=0.98;
-      sig.outerMat.color.setHex(full?0xfff3b8:col); sig.innerMat.color.setHex(col); sig.glow.material.color.setHex(col);
-      const flare=spellKick>0?Math.sin(spellKick*Math.PI)*1.55:0;
-      const sc=0.38+0.72*easeOutCubic(drawRatio)+flare*0.65+(full?0.08*Math.sin(idleT*18):0);
-      sig.g.scale.setScalar(sc);
-      sig.outer.rotation.z+=dt*(2.6+drawRatio*9); sig.inner.rotation.z-=dt*(4.2+drawRatio*12);
-      const op=Math.min(1, drawRatio*0.85 + flare*0.9);
-      sig.outerMat.opacity=op*(full?0.95:0.7); sig.innerMat.opacity=op*0.9; sig.glow.material.opacity=op*0.55;
-    } else if(sig.g.visible) sig.g.visible=false;
+    RUNEHAND.charm(dt,drawRatio,ready);
   }
 
   setString();
@@ -175,7 +164,7 @@ function update(dt,t){
   const bobK=steady*(1+sprK*1.3);   // sprintnél erősebb, ritmikus lépés-lengés
   bow.position.x=aspectX + sway + Math.cos(stepPhase*0.5)*stepWeight*0.012*bobK + bowKick*0.018 - charge*0.055 + meleeX + bowLag.x + sprK*0.035 - dSide*0.05 + trX + swp*0.016;
   bow.position.y=BOW_BASE_Y + breath + Math.sin(stepPhase)*stepWeight*0.009*bobK - charge*0.014 - bowKick*0.022 + sk*0.032 + presentY + meleeY + bowLag.y + bowLag.air - sprK*0.125 - landDip*0.22 - swp*0.03 + ftK*0.012 + trY;
-  bow.position.z=BOW_BASE_Z + charge*0.020 + bowKick*0.045 - sk*0.038 + presentZ - sprK*0.02 - swp*0.02;     // töltéskor kissé közelebb, varázslatnál előrelökődik
+  bow.position.z=BOW_BASE_Z + charge*0.020 + bowKick*0.045 - sk*0.038 + presentZ + meleeZ - sprK*0.02 - swp*0.02;     // töltéskor kissé közelebb, varázslatnál előrelökődik
   bow.rotation.y=bowAdj.ry + charge*0.085 + meleeRotY - bowLag.x*2.2 + sprK*0.20;     // közelharc: vízszintes suhintás
   bow.rotation.z=bowAdj.rz + charge*0.045 + bowKickRot*0.05*Math.sin(idleT*40) + presentRotZ + meleeRotZ - bowLag.x*3.0 + sprK*0.62 + Math.sin(stepPhase)*stepWeight*sprK*0.035 - dSide*0.55 - swp*0.20;   // közelharc-dőlés + reload-present
   bow.rotation.x=bowAdj.rx - charge*0.075 - sk*0.14 + presentRotX + meleeRotX + bowLag.y*2.4 - sprK*0.26 + landDip*0.9 - ftK*0.10 + bowLag.air*1.5;   // közelharc: le-ível + reload-present + varázslat-emelés

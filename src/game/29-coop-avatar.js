@@ -3,6 +3,7 @@
    nézetben (13-hands.js). Mindkét kar kétcsontos: a kéz mindig a célponton (markolat / nock-pont) marad, a könyök magától hajlik.
    A test, a lábak és a kar-szakaszok egy-egy összevont, vertex-színezett háló (társanként ~14 rajzhívás). Talppont y=0, arccal +z felé.
    Annyira húzza az íjat, amennyire a társ (a.k, a szervertől), a nyíl hegye az ő elemének színében izzik; lövéskor elengedi, a kéz továbblendül, majd új nyilat tesz fel.
+   Közelharci találatánál az íjjal vág (a.mel): a bal keze a test elől kifelé lendül, a szabad kéz addig a mellkasa előtt van, a húr és a nyíl az íjjal fordul.
    Elemváltáskor a jobb keze előrelendül, és az új elem rúnaköre gyúl ki előtte (húzott íjnál a kör a nyílon fut végig), mint a saját nézetben (18-rune-hand.js).
    Az íj, a húr, a nyíl és mindkét kéz a váll magasságában lévő tengely körül együtt dől a játékos nézési szögével (a.pitch): a társ oda céloz, ahová lő. */
 /* KIAD: AVATAR */
@@ -29,8 +30,8 @@ const AVATAR=(function(){
   const bowG=mergeGeos([{geo:tint(taperTube([V3(0,-0.80,-0.30),V3(0,-0.70,-0.21),V3(0,-0.40,-0.055),V3(0,0,0),V3(0,0.40,-0.055),V3(0,0.70,-0.21),V3(0,0.80,-0.30)],t=>0.013+0.016*Math.sin(t*Math.PI),30,8),WOOD,0.85)},
     {geo:tint(new THREE.CylinderGeometry(0.036,0.036,0.17,9),BOOT)}, {geo:tint(new THREE.SphereGeometry(0.024,7,6),GOLD), y:-0.80, z:-0.30}, {geo:tint(new THREE.SphereGeometry(0.024,7,6),GOLD), y:0.80, z:-0.30}]);
   const strG=new THREE.CylinderGeometry(0.006,0.006,1,5); tint(strG,C(0xe6e0d0),1); strG.deleteAttribute('uv'); const shaftG=mergeGeos([{geo:arrowBodyGeo(0.82,0.011,0.045)},{geo:tint(new THREE.ConeGeometry(0.030,0.10,6),C(0xbfc6d2)), z:-0.45, rx:-Math.PI/2}]);
-  const SHR=V3(-0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), SHL=V3(0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), GRIP=V3(0.055,1.575,0.715), DOWN=V3(0,-1,0), UP=V3(0,1,0), HINT_L=V3(0.5,-1,0), HINT_R=V3(-0.55,0.10,-1), DOWN_R=V3(-0.52,1.06,0.02), DOWN_L=V3(0.55,1.02,0.10), CAST=V3(-0.36,1.57,0.36);
-  const _d=V3(0,0,0), _e=V3(0,0,0), _h=V3(0,0,0), _k=V3(0,0,0), _n=V3(0,0,0), _t=V3(0,0,0), AXIS=1.50, NECK=1.57;
+  const SHR=V3(-0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), SHL=V3(0.205,1.49,0).applyAxisAngle(V3(0,1,0),YAW), GRIP=V3(0.055,1.575,0.715), DOWN=V3(0,-1,0), UP=V3(0,1,0), HINT_L=V3(0.5,-1,0), HINT_R=V3(-0.55,0.10,-1), DOWN_R=V3(-0.52,1.06,0.02), DOWN_L=V3(0.55,1.02,0.10), CAST=V3(-0.36,1.57,0.36), CHEST=V3(-0.16,1.30,0.24), CUT0=V3(-0.30,1.38,0.50), CUT1=V3(0.60,1.52,0.34);
+  const _d=V3(0,0,0), _e=V3(0,0,0), _h=V3(0,0,0), _k=V3(0,0,0), _n=V3(0,0,0), _t=V3(0,0,0), AXIS=1.50, NECK=1.57, TURN=new THREE.Quaternion(0,1,0,0);   // TURN: félfordulat y körül (a nyíl hegye a nyíl-hálóban -z felé van)
   const clampK=v=>v<0?0:(v>1?1:v), ease=v=>v*v*(3-2*v);
   function limb(up, lo, S, T, hint){ _d.subVectors(T,S); const len=Math.min(_d.length(),L1+L2-0.004); _d.normalize(); const c=(L1*L1+len*len-L2*L2)/(2*L1*len), s=Math.sqrt(Math.max(0,1-c*c));   // kétcsontos kar: könyök a `hint` oldalán
     _h.copy(hint).addScaledVector(_d,-hint.dot(_d)).normalize(); _e.copy(S).addScaledVector(_d,L1*c).addScaledVector(_h,L1*s);
@@ -43,7 +44,7 @@ const AVATAR=(function(){
     for(let i=0;i<3;i++){ const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:colHex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending})); fl.scale.setScalar(0.12); fl.position.set(-0.03+(i-1)*0.045,1.62,-0.215); body.add(fl); }   // izzó tollak a tegezben
     const uR=M(upper,g), fR=M(fore,g), uL=M(upper,g), fL=M(fore,g), bow=M(bowG,g), s1=M(strG,g), s2=M(strG,g), arrow=M(shaftG,g); bow.position.copy(GRIP); s1.castShadow=s2.castShadow=false;
     const tip=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})); tip.scale.setScalar(0.34); tip.position.z=-0.45; tip.visible=false; arrow.add(tip);
-    const ring=runeRing(); g.add(ring.m); const av={ g, body, legs, hd, uR, fR, uL, fL, bow, s1, s2, arrow, tip, ring, cast:9, held:false, was:null, k:0, kk:0, el:'base', shot:9, ph:0, amp:0, pitch:0, aim:0, dead:false, down:0, lift:0, t:Math.random()*9 }; g.rotation.order='YXZ'; pose(av,0,0,0); return av;
+    const ring=runeRing(); g.add(ring.m); const av={ g, body, legs, hd, uR, fR, uL, fL, bow, s1, s2, arrow, tip, ring, face:0, cast:9, mel:9, held:false, was:null, k:0, kk:0, el:'base', shot:9, ph:0, amp:0, pitch:0, aim:0, dead:false, down:0, lift:0, t:Math.random()*9 }; g.rotation.order='YXZ'; pose(av,0,0,0); return av;
   }
   /* egy képkocka: vx,vz = sebesség a figura saját terében (a lábak abba az irányba lépnek) */
   function pose(a, dt, vx, vz){
@@ -54,7 +55,7 @@ const AVATAR=(function(){
     const bob=Math.abs(Math.cos(a.ph))*0.035*a.amp-0.02*a.amp; a.body.position.y=bob; 
     a.aim+=(Math.max(-0.35,Math.min(0.75,a.pitch||0))-a.aim)*(1-Math.exp(-dt*14)); const pc=Math.cos(a.aim), ps=Math.sin(a.aim), tilt=v=>{ const y=v.y-AXIS, z=v.z; v.y=AXIS+y*pc+z*ps; v.z=z*pc-y*ps; return v; };   // lefelé kevesebbet dől: az íj alsó szára ne menjen a lábba
     { const n=-a.aim*0.6*(1-fl)+0.16*fl; a.hd.rotation.x=n; a.hd.position.set(0,bob+br*0.4+NECK*(1-Math.cos(n)),-NECK*Math.sin(n)); }   // a fej a nyaknál billen
-    if(a.el!==a.was){ if(a.was!==null && !a.dead && EL[a.el]){ a.cast=0; a.held=a.k>0.15; a.ring.el(a.el); } a.was=a.el; }   // elemet váltott
+    if(a.el!==a.was){ if(a.was!==null && !a.dead && EL[a.el]){ a.cast=0; a.held=a.k>0.15; a.ring.el(a.el); a.g.updateMatrixWorld(true); a.g.worldToLocal(_t.copy(camera.position)); a.face=Math.max(-0.95,Math.min(0.95,Math.atan(_t.x/(_t.z||1e-4)))); } a.was=a.el; }   // elemet váltott
     else if(!a.held && a.cast<0.62 && (a.k>0.15 || s<0.5)) a.cast=0.62;   // közben húzni kezd: a kéz már megy is a húrra
     a.cast+=dt; const c=a.cast, q=a.held||a.dead?0:ease(clampK(c/0.14))*(1-ease(clampK((c-0.62)/0.20)));
     const pull=(1-q)*(s<0.05?lerp(hold,1,s/0.05):s<0.55?Math.sin(s*70)*0.05*Math.exp(-s*14):hold*ease(clampK((s-0.55)/0.35))), Z0=GRIP.z-0.30;   // készenlét (hold) -> teljes húzás -> a húr visszacsap -> új nyíl
@@ -63,17 +64,19 @@ const AVATAR=(function(){
     a.arrow.rotation.set(-a.aim,Math.PI,0);
     _k.copy(_n); if(s>=0.05 && s<0.55){ const o=ease(clampK((s-0.05)/0.12))*(1-ease(clampK((s-0.28)/0.27))), b=1-ease(clampK((s-0.28)/0.27)); _k.set(GRIP.x-0.16*o,GRIP.y+br+0.02*o,lerp(Z0,Z0-0.34,b)-0.13*o); }   // elengedés után a kéz a fül mögé lendül, aztán vissza a húrra
     if(q>0) _k.lerp(CAST,q); tilt(_k); tilt(_n); tilt(a.bow.position.set(GRIP.x,GRIP.y+br,GRIP.z)); a.bow.rotation.set((s>0.05?-0.10*Math.exp(-(s-0.05)*9):0)-a.aim,0,0);
+    a.mel+=dt; const cut=a.mel<0.46 && fl<=0; if(cut){ const o=ease(clampK((a.mel-0.07)/0.13)), w=ease(clampK(a.mel/0.07))*(1-ease(clampK((a.mel-0.22)/0.24))), up=Math.sin(o*Math.PI);   // befelé húz -> kifelé vág -> visszaáll
+      _t.copy(CUT0).lerp(CUT1,o); _t.y+=0.10*up; _t.z+=0.22*up; a.bow.position.lerp(tilt(_t),w); a.bow.rotation.set(a.bow.rotation.x,lerp(-0.55,0.45,o)*w,lerp(-0.55,1.25,o)*w); _k.lerp(tilt(_t.copy(CHEST)),w);
+      a.arrow.position.set(0.035,0.004,0.11-0.34*pull).applyEuler(a.bow.rotation).add(a.bow.position); a.arrow.quaternion.copy(a.bow.quaternion).multiply(TURN); }
     if(fl>0){ const q=Math.min(1,fl*1.8); a.arrow.visible=false; _k.lerp(DOWN_R,q); a.bow.position.lerp(DOWN_L,q); a.bow.rotation.set(a.bow.rotation.x*(1-q)+0.12*q,1.35*q,-0.25*q);
       const w=Math.sin(q*3.14); [[0.24,0.16],[-0.12,0.40]].forEach(([d,u],i)=>{ const r=a.legs[i].rotation; r.x-=0.76*d*q+0.65*u*w; r.z-=0.65*d*q-0.76*u*w; }); }   // d: terpesz a föld síkjában, u: a láb fellendül zuhanás közben (a törzs YAW-val elfordítva áll, ezért két tengely)
-    [[a.s1,0.80],[a.s2,-0.80]].forEach(([m,y])=>{ if(fl>0){ _t.set(0,y,-0.30).applyEuler(a.bow.rotation).add(a.bow.position); _n.set(0,0,-0.30).applyEuler(a.bow.rotation).add(a.bow.position); } else tilt(_t.set(GRIP.x,GRIP.y+br+y,Z0)); _d.subVectors(_n,_t); const l=_d.length(); m.position.copy(_t).addScaledVector(_d,0.5); m.scale.y=l; m.quaternion.setFromUnitVectors(UP,_d.normalize()); });
+    [[a.s1,0.80],[a.s2,-0.80]].forEach(([m,y])=>{ if(fl>0||cut){ _t.set(0,y,-0.30).applyEuler(a.bow.rotation).add(a.bow.position); _n.set(0,0,-0.30).applyEuler(a.bow.rotation).add(a.bow.position); } else tilt(_t.set(GRIP.x,GRIP.y+br+y,Z0)); _d.subVectors(_n,_t); const l=_d.length(); m.position.copy(_t).addScaledVector(_d,0.5); m.scale.y=l; m.quaternion.setFromUnitVectors(UP,_d.normalize()); });
     limb(a.uR,a.fR,SHR,_k,HINT_R); limb(a.uL,a.fL,SHL,_t.copy(a.bow.position),HINT_L);
     a.uL.position.y+=bob; a.fL.position.y+=bob*0.5; a.uR.position.y+=bob; a.fR.position.y+=bob*0.5;
     castFx(a,dt,c,q,ps,pc);
   }
   /* a váltás fénye: rúnakör a kéz előtt (vagy a nyílon), benne az elem, a végén az íjba száll */
   function castFx(a,dt,c,q,ps,pc){ const R=a.ring, on=c<0.70 && !a.dead && EL[a.el]; R.m.visible=!!on; if(!on) return;
-    const z=clampK((c-0.50)/0.18), col=EL[a.el].fx, u=R.u; u.uDraw.value=a.held?1:ease(clampK(c/0.30)); u.uAlpha.value=clampK(c/0.05)*(1-z); u.uR1.value+=dt*2; u.uR2.value-=dt*1.4; R.m.rotation.set(-a.aim,a.held?0:-0.6,0);   // kissé kifelé fordul: oldalról is látszik
-   
+    const z=clampK((c-0.50)/0.18), col=EL[a.el].fx, u=R.u; u.uDraw.value=a.held?1:ease(clampK(c/0.30)); u.uAlpha.value=clampK(c/0.05)*(1-z); u.uR1.value+=dt*2; u.uR2.value-=dt*1.4; R.m.rotation.set(-a.aim,a.face*(a.held?0.7:1),0);   // félig a néző felé fordul: oldalról is körnek látszik
     if(a.held){ const k=clampK(c/0.55), l=lerp(-0.40,0.48,k); R.m.position.copy(a.arrow.position); R.m.position.y+=ps*l; R.m.position.z+=pc*l; R.m.scale.setScalar(lerp(0.10,0.17,k)); return; }
     R.m.position.copy(_k); R.m.position.y+=0.05+ps*0.12; R.m.position.z+=pc*0.12; R.m.scale.setScalar(0.27*(0.7+0.3*q)*(1-0.7*z)); if(!dt || q<0.4) return;
     a.g.updateMatrixWorld(true); a.g.localToWorld(_t.copy(R.m.position)); if(a.el!=='fire') LIT.frame(_t.x,_t.y,_t.z,col,0.45*q*(1-z),1.8);

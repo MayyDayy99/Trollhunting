@@ -217,6 +217,14 @@ const RUNEHAND=(function(){
         ring.m.scale.setScalar(lerp(0.050,0.085,k)); u.uDraw.value=1; u.uAlpha.value=0.85*Math.sin(Math.min(1,shaft.k*1.02)*Math.PI); u.uR1.value+=dt*7; u.uR2.value-=dt*6; ring.m.visible=shaft.k<1; for(let i=0;i<2;i++) dot(_a,rand(-0.1,0.1),rand(-0.1,0.1),rand(-0.1,0.1),pick(HOT[shaft.el]),0.012,0.002,rand(0.12,0.25),0,2); } }
     S.live=Math.max(0,S.live-dt); DOTS.update(dt);
   }
-  function reset(){ lift(); if(S.on) GRAVHAND.view.root.visible=false; S.on=false; S.w=0; S.lit=false; S.out=-1; bolt.fly=-1; limb.k=shaft.k=1; glow.k=0; lit=currentElement; hide(); if(S.live>0){ DOTS.update(9); S.live=0; } inlay(); }
-  return { ready, cast, stow, yieldTo, lift, pose, draw, reset, S, G, P, POSES, ring, get up(){ return S.on && !(S.out>0.034); } };
+  /* VARÁZSLAT a feszített íjon: a nyílhegy körül az elem rúnaköre a húzással együtt rajzolódik meg; ha teljes, felizzik és szikrázik, lövéskor a nyíl magával rántja, és tágulva szétfoszlik */
+  const seal=runeRing(), AT=V(-0.024,0.065,-0.13); bow.add(seal.m); let sealEl=null, hotK=0;
+  function charm(dt,ratio,ready){ const cast=spellKick>0, m=seal.m, u=seal.u; m.visible=cast || (drawing && ready && ratio>0.12); if(!m.visible){ sealEl=null; hotK=0; return; }
+    if(sealEl===null || (!cast && sealEl!==currentElement)){ sealEl=currentElement; seal.el(sealEl); }
+    const p=cast?1-spellKick:0, e=p*(2-p), full=cast || ratio>=0.98; hotK=full?Math.min(1,hotK+dt*7):0;
+    u.uDraw.value=cast?1:clamp((ratio-0.10)/0.86,0,1); u.uAlpha.value=cast?(1-p)*1.3:(0.55+0.45*ratio+hotK*(0.35+0.15*Math.sin(idleT*18)))*easeInOut(shaft.k); u.uR1.value+=dt*(0.8+ratio*2.4+9*p); u.uR2.value-=dt*(1.2+ratio*3.2+7*p);   // húzás közbeni elemváltáskor a nyílon végigfutó kör olvad bele
+    m.position.copy(AT); m.position.z-=0.45*e; m.scale.setScalar(cast?0.092+0.16*e:lerp(0.034,0.084,easeOutCubic(clamp(ratio,0,1)))*(1+0.10*hotK));
+    if(full && !coop && Math.random()<dt*(cast?160:44)){ bow.updateMatrix(); const w=rand(0,6.283), k=m.scale.x*0.92, s=cast?0.9:0.12; _a.set(m.position.x+Math.cos(w)*k,m.position.y+Math.sin(w)*k,m.position.z).applyMatrix4(bow.matrix); dot(_a,Math.cos(w)*s,Math.sin(w)*s,cast?-0.8:0,pick(HOT[sealEl]),0.014,0.002,rand(0.15,0.35),0,2); } }
+  function reset(){ lift(); seal.m.visible=false; if(S.on) GRAVHAND.view.root.visible=false; S.on=false; S.w=0; S.lit=false; S.out=-1; bolt.fly=-1; limb.k=shaft.k=1; glow.k=0; lit=currentElement; hide(); if(S.live>0){ DOTS.update(9); S.live=0; } inlay(); }
+  return { ready, cast, stow, yieldTo, lift, pose, draw, charm, reset, S, G, P, POSES, ring, get up(){ return S.on && !(S.out>0.034); } };
 })();

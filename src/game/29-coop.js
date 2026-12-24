@@ -411,6 +411,7 @@ function coopConnect(){
     onArrow:      (a)=>{ coopShowPeerArrow(a); },
     onHit:        (h)=>{ if(typeof h.score==='number'){ score=h.score; scoreN.textContent=score; }
                          const mine=h.id===coopMyId, m=h.monsterId!=null?coopRemoteById.get(h.monsterId):null;
+                         if(!mine && h.melee && coopPeers.has(h.id)) coopPeers.get(h.id).av.mel=0;   // a társ az íjával vágott
                          if(!mine && !h.absorbed && !h.blocked && h.el && h.el!=='base' && h.reactPos) elementalImpact({x:h.reactPos.x,y:GROUND_Y+1.2,z:h.reactPos.z}, h.el, h.headshot);   // társ találatának elemi becsapódása (elnyelésnél az 'absorb' jel, pajzsnál a 'clang' beszél helyette)
                          if(!h.killed || !m) return; if(h.el && h.el!=='base') m.statusEl=h.el; if(mine) hitMarker('kill');
                          let kx=mine&&!h.melee?m._lastHit:null; if(!kx){ const q=mine?player.pos:(coopPeers.get(h.id)||{g:{position:player.pos}}).g.position, dx=m.g.position.x-q.x, dz=m.g.position.z-q.z, l=Math.hypot(dx,dz)||1; kx={src:h.melee?'melee':'arrow',el:h.el||'base',dx:dx/l,dy:0,dz:dz/l,pow:h.melee?0.5:0.8}; }

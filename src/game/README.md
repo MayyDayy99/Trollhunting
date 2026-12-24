@@ -57,7 +57,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 17-tactics | elem-taktika (csak egyjátékos): reakció-jutalom, elemi lánc, elemi páncél, hullám-ómen, jégfal (Blender-tüskék), kataklizma, reakció-robbanások, elemi jelek, sima nyíl ébredése (szellemnyilak: koszorú, eső, vihar), taktika-HUD |
 | 17-level-tactics | pálya-taktika (`LTAC`): spóragömb, szurok, rönkcsapda, rúnakő, víz, ugrógomba, drótkötél, hullám-irányok, kőhajítás |
 | 18-gravhand | a szabad, jobb kéz gravitációs kombója (a közelharc helyett, SP): felemelés → döngölés → ellökés kombó, Blender-kéz a kamerán + óriás varázskéz |
-| 18-rune-hand | elemváltás: a jobb kéz elemenként más mozdulata, körülötte rúnakör és az elem effektjei; a fény átszáll az íjba (csak látvány, a lövést nem lassítja) |
+| 18-rune-hand | elemváltás: a jobb kéz elemenként más mozdulata, körülötte rúnakör és az elem effektjei; a fény átszáll az íjba (csak látvány, a lövést nem lassítja); húzott varázslatnál ugyanilyen kör gyúl ki a nyíl hegyénél (`charm`) |
 | 18-level-life | élő pálya (`LIFE`): jelző lámpások, hollók, békák, halak, lepkék, levelek, tábortűz, malomkerék |
 | 18-troll-projectiles, 19-troll-looks | troll-lövedékek, sámán, HP-csíkok, troll-megjelenés, `makeMonster` |
 | 20-audio-input | hang, bemenet: egér, billentyű (fizikai gomb szerint), görgő / érintőpad, érintés; felület-lépték (`--u` mobil, `--hz` nagy asztali kijelző) |
@@ -73,7 +73,7 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 27-frame-warmup | képkocka-ciklus, shader-előmelegítés |
 | 28-dev-shot | `?shot=1` fejlesztői képernyőkép-mód |
 | 28-perf-test | teljesítménymérés a Beállításokban (`BENCH`): ugyanaz a 20 mp minden gépen, a végén szöveges ítélettel és másolható számokkal |
-| 29-coop, 29-coop-fx, 29-coop-avatar | co-op (csak `?room=KÓD` esetén); a szerver eseményeinek látványa és hangja (`COOP_FX`); a társ íjász-figurája |
+| 29-coop, 29-coop-fx, 29-coop-avatar | co-op (csak `?room=KÓD` esetén); a szerver eseményeinek látványa és hangja (`COOP_FX`); a társ íjász-figurája: lövés, elemváltás rúnakörrel, íjas ütés |
 | 30-game-flow | játékállapot, menü, bolt-logika, `#dev` hook |
 
 Új, folyamatosan mozgó vagy játék közben átírt példány-készletnél a `scatter(..., {live:true})` jelzi, hogy a `12-render-cull` ne válogassa;

@@ -129,19 +129,22 @@ function setString(){
 }
 
 /* nyílvessző-test egyetlen hálóban (hegy -z felé, a vessző közepe az origóban): vessző, jelölő-sáv, nyakgyűrű, szaru-nock és három, egymással 120°-ot
-   bezáró, ferde élű toll; az egyik (vezértoll) világos. r: vessző-sugár, h: toll-magasság */
-function arrowBodyGeo(L, r, h){
+   bezáró, hátrasimuló szálú, csíkos madártoll; az egyik (vezértoll) világos. r: vessző-sugár, h: toll-magasság, n: ennyi szálból áll egy toll */
+function arrowBodyGeo(L, r, h, n){
   const paint=(g,hex)=>gradTint(g,hex,hex,0,1), cyl=(a,b,l,n,z,hex)=>({geo:paint(new THREE.CylinderGeometry(a,b,l,n),hex), z, rx:Math.PI/2}), items=[cyl(r*0.85,r*1.05,L,8,0,0x8a6a40), cyl(r*1.2,r*1.2,L*0.05,8,L*0.30,0x2e8fa8), cyl(r*1.25,r*1.45,L*0.03,8,-L*0.475,0x9aa2ae), cyl(r*1.35,r*1.0,L*0.03,8,L*0.505,0x2c1c10)];
-  const z0=L*0.345, z1=L*0.475, prof=[[r*0.5,z0],[r+h*0.72,z0+h*0.9],[r+h,z1-h*0.25],[r+h*0.82,z1+h*0.30],[r*0.5,z1]];
-  for(let i=0;i<3;i++){ const a=Math.PI/2+i*Math.PI*2/3, c=Math.cos(a), s=Math.sin(a), pos=[]; for(let k=1;k<prof.length-1;k++) for(const t of [[0,k,k+1],[0,k+1,k]]) for(const v of t) pos.push(prof[v][0]*c,prof[v][0]*s,prof[v][1]);   // mindkét oldala látszik
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); items.push({geo:paint(g,i?0x8a1a12:0xe8d2a0)}); }
+  const z0=L*0.345, z1=L*0.475, N=n||7, top=t=>Math.pow(Math.sin(Math.min(1,0.05+t*1.15)*Math.PI/2),0.75)*(1-0.22*Math.pow(clamp((t-0.80)/0.20,0,1),2)), lean=t=>lerp(0.85,0.35,t);
+  for(let i=0;i<3;i++){ const a=Math.PI/2+i*Math.PI*2/3, c=Math.cos(a), s=Math.sin(a), pos=[], col=[], base=new THREE.Color(i?0x9c2016:0xe8d2a0), bar=new THREE.Color(i?0x3f0d0a:0x7a5230), q=new THREE.Color();
+    const at=(t,k)=>{ const y=top(t)*k; return [(r*0.5+(r*0.5+h)*y)*c,(r*0.5+(r*0.5+h)*y)*s,lerp(z0,z1,t)+h*lean(t)*y]; };
+    for(let j=0;j<N;j++){ const gap=(j%4===2?0.30:0.06)/N, A=at(j/N,0), B=at((j+1)/N,0), D=at(j/N,1), E=at((j+1)/N-gap,1), dark=(j*14/N|0)%5===3;   // egy szál-köteg: a külső élen résnyi hézag, néhol szakadás
+      for(const f of [[A,B,E],[A,E,D],[A,E,B],[A,D,E]]) for(const v of f){ pos.push(...v); q.copy(dark?bar:base).multiplyScalar((j%2?0.86:1.04)*(v===A||v===B?0.62:1.10)); col.push(q.r,q.g,q.b); } }   // mindkét oldala látszik; a gerincnél sötétebb
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); items.push({geo:g}); }
   return mergeGeos(items);
 }
 const arrowBodyMat=std({vertexColors:true, roughness:0.72});
 /* --- nockolt nyíl (csak feszítéskor látszik) --- */
 const nockArrow=new THREE.Group();
 (function(){
-  nockArrow.add(mesh(arrowBodyGeo(0.775,0.0055,0.020), arrowBodyMat,0,0,0.3875));
+  nockArrow.add(mesh(arrowBodyGeo(0.775,0.0055,0.020,22), arrowBodyMat,0,0,0.3875));
   // tiszta 6-oldalú hegy (saját anyag-klón, hogy elemenként színezhető/izzítható legyen)
   const head=mesh(new THREE.ConeGeometry(0.020,0.085,6), metalMat.clone(),0,0,-0.04); head.rotation.x=-Math.PI/2; nockArrow.add(head);
   // ELEM: elem-glow + elem-fej tartó a hegyen — feszítés közben is látszik a kiválasztott elem
@@ -267,16 +270,7 @@ const BOW_SKINS=(function(){
   const coreGem=new THREE.Mesh(new THREE.OctahedronGeometry(0.017,0), runeGemMat); coreGem.position.set(0.036, 0.0, -0.024); enableBloom(coreGem);
   runeRiser.add(coreGem); runeCrystals.push(coreGem); runeRiser.visible=false; bow.add(runeRiser); groups.rune.push(runeRiser);
 
-  // Varázs-feszítés szimbólum (a nyílhegy körül pörgő kettős arkán rúnagyűrű, amikor a varázslat kész)
-  const sigG=new THREE.Group(); sigG.position.set(-0.026, 0.065, -0.14); sigG.visible=false;
-  const sigOuterMat=new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending, fog:false, toneMapped:false});
-  const sigInnerMat=sigOuterMat.clone();
-  const sigOuter=new THREE.Mesh(new THREE.RingGeometry(0.058, 0.068, 24), sigOuterMat); sigOuter.renderOrder=995; enableBloom(sigOuter);
-  const sigInner=new THREE.Mesh(new THREE.RingGeometry(0.030, 0.040, 4), sigInnerMat); sigInner.renderOrder=996; enableBloom(sigInner);
-  const sigGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW, color:0xffffff, transparent:true, opacity:0, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending}));
-  sigGlow.scale.setScalar(0.22); sigGlow.renderOrder=994; enableBloom(sigGlow);
-  sigG.add(sigOuter, sigInner, sigGlow); bow.add(sigG);
-  return { groups, runeCrystals, mossHalos, shroomCapMat, runePlateMat, runeGemMat, sigil:{g:sigG, outer:sigOuter, inner:sigInner, glow:sigGlow, outerMat:sigOuterMat, innerMat:sigInnerMat} };
+  return { groups, runeCrystals, mossHalos, shroomCapMat, runePlateMat, runeGemMat };
 })();
 
 const BOSS_PROP_GEOS=(function(){
