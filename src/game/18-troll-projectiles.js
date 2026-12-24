@@ -3,7 +3,7 @@
    m.g / m.head / m.arms). Gerinc-tüskék, zuzmó-csomók, szőrcsomók, szemölcsök,
    halvány világító spórák — hogy a sziluett gazdagabb, kevésbé "fapados" legyen.
    Megosztott anyagokat használ (nincs per-troll material-leak a mesh-eken). */
-/* KIAD: embellishTroll, elementSkin, monsters, TROLL_TYPES, ebombs, _beamTo, shotFrom, trollShots, staffGlow, wbolts, updateWbolts, updateBombs, resetBombs, abolts,
+/* KIAD: embellishTroll, elementSkin, monsters, TROLL_TYPES, ebombs, _beamTo, shotFrom, holdShot, takeShot, trollShots, staffGlow, wbolts, updateWbolts, updateBombs, resetBombs, abolts,
      updateAbolts, resetAbolts, beamTube, drawBeam, applyWither, updateWither, HPBAR_W, HPBAR_GEO, HPMAT_BG, HPMAT_HI, HPMAT_MID, HPMAT_LO, HPBAR_LINGER, _hpQ */
 const lichenMat = std({color:0x9fb59f, roughness:1});
 const wispCloth = std({color:0x0e2c38, emissive:0x1b6f8c, emissiveIntensity:0.5});   // FÁZIS: opaque szellem-köpeny (shared -> warmup elő-fordítja, disposeMonster nem dobja el)
@@ -402,14 +402,14 @@ function shamanCast(){ const b=abolts.find(x=>!x.active)||abolts[0];
   const dx=player.pos.x-_shSp.x, dy=(player.pos.y-0.3)-_shSp.y, dz=player.pos.z-_shSp.z, d=Math.hypot(dx,dy,dz)||1, SPD=9.5;
   b.vel.set(dx/d*SPD, dy/d*SPD, dz/d*SPD); b.dmg=(TROLL_TYPES.shaman.castDmg0||8)+wave*0.4; b.life=0; b.active=true; b.g.visible=true;
   EFX.flash(_shSp.x,_shSp.y,_shSp.z,0x6fe0ff,0.5,1.8,0.25); if(AUD.head) AUD.head(); }
-function updateAbolts(dt){ for(const b of abolts){ if(!b.active) continue;
+function updateAbolts(dt){ for(const b of abolts){ if(!b.active){ idleShot(b); continue; }
     if(player.alive){ const dx=player.pos.x-b.g.position.x, dy=(player.pos.y-0.3)-b.g.position.y, dz=player.pos.z-b.g.position.z, d=Math.hypot(dx,dy,dz)||1, SPD=9.5, k=Math.min(1,dt*1.6);
       b.vel.x=lerp(b.vel.x,dx/d*SPD,k); b.vel.y=lerp(b.vel.y,dy/d*SPD,k); b.vel.z=lerp(b.vel.z,dz/d*SPD,k); }
     const kind=flyShot(b,dt,0,0.8,1.1,1.9), bp=b.g.position; b.g.rotation.y+=dt*6; b.g.rotation.x+=dt*4;
     if(kind==='player'){ damagePlayerFrom(b, b.dmg); applyWither(TROLL_TYPES.shaman.witherDur); EFX.flash(bp.x,bp.y,bp.z,0x6fe0ff,0.6,2.0,0.3); }
     else if(kind==='solid'){ EFX.flash(bp.x,bp.y,bp.z,0x6fe0ff,0.35,1.4,0.2); sparks.burst(bp.x,bp.y,bp.z,8,0x6fe0ff,4,0.4); }   // a fa felfogta: van fedezék
     if(kind || b.life>4){ b.active=false; b.g.visible=false; } } }
-function resetAbolts(){ for(const b of abolts){ b.active=false; b.g.visible=false; } }
+function resetAbolts(){ for(const b of abolts){ b.active=false; b.hold=0; b.by=null; b.g.visible=false; } }
 // HEX gyengítő-nyaláb: egy közös cső (SP-ben egy aktív tether), kamera-tér additív
 const beamTube=(function(){ const g=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1,7), new THREE.MeshBasicMaterial({color:0x36c5ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false})); g.visible=false; g.renderOrder=900; g.frustumCulled=false; scene.add(g); enableBloom(g); return g; })();
 const _bA=new THREE.Vector3(), _bDir=new THREE.Vector3(), _bUp=new THREE.Vector3(0,1,0);

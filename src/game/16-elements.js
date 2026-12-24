@@ -1,7 +1,7 @@
 /* ========================= 2) ELEMI KONFIG + FÜGGVÉNYEK ========================= */
 /* KIAD: EL, EL_ORDER, TROLL_EL, STATUS_CFG, applyArrowVisual, fxSteps, emitArrowTrail, elementalImpact, _poisonQ, poisonMounds, poisonPool, applyStatus, clearStatus,
      tickStatus, statusAura, elementalDeath, _elHud, buildElementHUD, lastSwapT, updateNockElement, animateNock, nockLoopFx, setElement, gainUlt, buildUltHud, _ultLab,
-     updateUltHud, fireVihar, zones, ZONE_CFG, nearestTrolls, chainLightning
+     updateUltHud, fireVihar, zones, ZONE_CFG, ELEM_HEAD_RES, nearestTrolls, chainLightning
    ÍRHATÓ: currentElement, ult, _lastUlt, burningCount */
 /* ===================== ELEMI NYÍLRENDSZER (Tűz / Jég / Méreg / Villám) =====================
    Troll Hunting Design System integráció. Forrás: tokens/elements.css (színek 0xRRGGBB),
@@ -324,16 +324,7 @@ function nockLoopFx(t){   // a fő ciklus applyCamera() UTÁN hívja: ekkor a he
       if(Math.random()<0.6) VFX.streak(x,y,z, vx+rand(-0.8,0.8),rand(-0.2,0.8),vz+rand(-0.8,0.8), 0xd8ccff, rand(0.1,0.2),2,2,0.005,0.035);
     } }
 }
-const _swV=new THREE.Vector3();
-function elementSwapFx(id){   // elemváltás: az íj megpördül, a markolat előtt az új elem színében szikra-koszorú villan
-  if(!running || id==='base') return;
-  camera.getWorldDirection(_swV); const col=EL[id].fx, rx=Math.cos(player.yaw), rz=-Math.sin(player.yaw);
-  const x=camera.position.x+_swV.x*0.8+rx*0.24, y=camera.position.y+_swV.y*0.8-0.13, z=camera.position.z+_swV.z*0.8+rz*0.24;
-  VFX.flare(x,y,z,col,0.45,0.22);
-  for(let i=0;i<8;i++){ const a=i*0.785+rand(0,0.5), c=Math.cos(a)*1.5;
-    VFX.streak(x,y,z, rx*c+_swV.x*0.5, Math.sin(a)*1.5+0.4, rz*c+_swV.z*0.5, col, rand(0.18,0.3), 3, 2.5, 0.007, 0.06); }
-}
-function setElement(id){ if(!EL[id]) return; if(id!==currentElement){ bowLag.swap=1; elementSwapFx(id); } currentElement=id; lastSwapT=performance.now()*0.001; updateElementHUD(); updateNockElement(); updateMobileElementButtons(); }   // PLAYER: rezonancia-ablak nyílik váltáskor + nock frissül
+function setElement(id){ if(!EL[id]) return; const was=currentElement; currentElement=id; lastSwapT=performance.now()*0.001; updateElementHUD(); updateNockElement(); updateMobileElementButtons(); if(id!==was) RUNEHAND.cast(id,was); }   // PLAYER: rezonancia-ablak nyílik váltáskor + nock frissül + kézmozdulat (18-rune-hand.js)
 function gainUlt(n){ if(coopV2()) return; ult=Math.min(100, ult+n*RUNM.ultMul); }   // FEJLESZTÉS: Vihar-Vezeték (ult-töltés szorzó; a 100-as plafon marad); co-opban a szerver tölti (29-coop.js)
 function buildUltHud(){
   const w=document.createElement('div'); w.id='ulthud'; w.innerHTML='<div id="ultlab"></div><div class="ut"><div class="ub"></div></div>';

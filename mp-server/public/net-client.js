@@ -31,6 +31,9 @@ export const PROTO = 2;
 
 const INPUT_MS = 50;        // the server ticks 20 times a second: sending more often is a waste
 const RECONNECT_MS = 1500;
+const SILENCE_S = 4;        // the server speaks 20 times a second: if nothing comes for this long, the connection is dead, even if nobody has said goodbye
+const OPEN_S = 10;          // a new connection has this long to get to the welcome
+const GIVEN_UP = 4000;      // the close code of a connection that was given up like this: not a goodbye, the server keeps the place (server.js)
 
 /** http(s)://host[:port]/... -> ws(s)://host[:port]/ws */
 function defaultWsUrl() {
@@ -47,7 +50,7 @@ const ROUTES = {
 
 export function connectCoop(opts = {}) {
   const url = opts.url || defaultWsUrl();
-  let ws = null, selfId = null, token = null, room = opts.room || null, proto = 0, joined = false, closed = false, timer = null, lastInput = 0;
+  let ws = null, selfId = null, token = null, room = opts.room || null, proto = 0, joined = false, closed = false, timer = null, lastInput = 0, quiet = 0, heard = false;
 
   const hook = (name, arg) => { if (opts[name]) opts[name](arg); else if (name === 'onError') console.warn('[coop] error', arg); };
   const send = obj => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); };
@@ -55,22 +58,31 @@ export function connectCoop(opts = {}) {
 
   function open() {
     if (closed) return;
-    ws = new WebSocket(url);
-    ws.addEventListener('open', () => {
+    const sock = ws = new WebSocket(url); quiet = 0;
+    sock.addEventListener('open', () => {
       // pid + token: the same player comes back after a dropped connection, not a second one
       send({ t: 'join', room: room || undefined, name: opts.name || 'Archer', max: opts.max, pid: selfId || undefined, token: token || undefined,
         proto: PROTO, touch: !!opts.touch, pet: typeof opts.pet === 'function' ? opts.pet() : opts.pet });
       hook('onOpen');
     });
-    ws.addEventListener('message', ev => { let msg; try { msg = JSON.parse(ev.data); } catch { return; } route(msg); });
-    ws.addEventListener('close', () => {
-      joined = false; hook('onClose');
-      if (!closed && timer === null) timer = setTimeout(() => { timer = null; open(); }, RECONNECT_MS);
-    });
-    ws.addEventListener('error', e => hook('onError', { code: 'socket', message: String((e && e.message) || 'ws error') }));
+    sock.addEventListener('message', ev => { if (sock !== ws) return; quiet = 0; let msg; try { msg = JSON.parse(ev.data); } catch { return; } route(msg); });
+    sock.addEventListener('close', () => { if (sock === ws) lost(); });   // the goodbye of a socket that was given up already changes nothing
+    sock.addEventListener('error', e => hook('onError', { code: 'socket', message: String((e && e.message) || 'ws error') }));
   }
 
+  function lost() {
+    ws = null; joined = heard = false; hook('onClose');
+    if (!closed && timer === null) timer = setTimeout(() => { timer = null; open(); }, RECONNECT_MS);
+  }
+  // Counts its own ticks, not the time: while a slow computer compiles something nothing is read, but nothing is lost either.
+  const watch = setInterval(() => {
+    if (!ws || ++quiet < (heard ? SILENCE_S : joined ? Infinity : OPEN_S)) return;
+    const old = ws; lost(); try { old.close(GIVEN_UP); } catch { /* already gone */ }
+  }, 1000);
+  if (watch.unref) watch.unref();   // in Node (tests) it must not keep the process alive
+
   function route(msg) {
+    if (msg.t === 'state') heard = true;
     if (msg.t === 'welcome') {
       selfId = msg.id; if (msg.token) token = msg.token; room = msg.room; proto = msg.proto | 0; joined = true;
       hook('onWelcome', msg); return;
@@ -104,7 +116,7 @@ export function connectCoop(opts = {}) {
     sendPet(o) { if (modern()) send({ t: 'pet', ...o }); },
     sendHeal(amt) { if (!modern()) send({ t: 'heal', amt: +amt || 0 }); },   // the present server finds the healing orbs by itself
     sendChat(text) { send({ t: 'chat', text: String(text || '') }); },
-    close() { closed = true; if (timer !== null) { clearTimeout(timer); timer = null; } if (ws) try { ws.close(); } catch { /* already gone */ } },
+    close() { closed = true; clearInterval(watch); if (timer !== null) { clearTimeout(timer); timer = null; } if (ws) try { ws.close(); } catch { /* already gone */ } },
     isOpen: () => !!ws && ws.readyState === WebSocket.OPEN && joined,
     get id() { return selfId; },
     get room() { return room; },

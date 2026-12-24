@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { serveDir } from './run-scenario.mjs';
+import { serveDir, SOFTWARE_GL } from './run-scenario.mjs';
 
 const dir = process.env.E2E_WEB_DIR || 'dist-web';
 const channel = process.env.E2E_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chrome');
@@ -13,7 +13,7 @@ const channel = process.env.E2E_CHANNEL || (process.platform === 'win32' ? 'msed
 async function open(t, gate) {
   assert.ok(fs.existsSync(path.join(dir, 'mohas-roham.html')), `${dir}/mohas-roham.html missing (npm run build:web)`);
   const { server, port } = await serveDir(dir, gate); t.after(() => server.close());
-  const browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); t.after(() => browser.close());
+  const browser = await chromium.launch({ channel, headless: true, args: SOFTWARE_GL }); t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 0.5 }), errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text()) || /preload|GL_INVALID/.test(m.text())) errors.push(m.text()); });

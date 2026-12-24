@@ -1,6 +1,6 @@
 // Browser playthrough of the BUILT game (run `npm run build` first; E2E_DIR overrides the folder).
 // Needs an installed Edge (Windows) or Chrome; set E2E_CHANNEL to pick another Playwright channel.
-// Software WebGL (SwiftShader) is used by default so the result does not depend on the GPU;
+// Software WebGL is used by default so the result does not depend on the GPU (E2E_ANGLE=vulkan: a faster one, see run-scenario.mjs);
 // E2E_GPU=1 uses the real GPU for performance numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +17,9 @@ test('scripted playthrough: no errors, no shader compiles after warm-up, no runa
 
   assert.deepEqual(res.errors, [], 'page errors / console errors / failed requests');
   for (const p of res.phases) assert.equal(p.loopErr, null, `game loop error in ${p.phase}`);
+  // a phase of a paused game tests nothing: only the Forge may stop it (open, or opened by the end of a wave)
+  assert.deepEqual(res.phases.filter(p => !p.running && !/^(shop-open|wave-clear|cleanup-kill-all)$/.test(p.phase)).map(p => p.phase), [], 'the game stood still in these phases');
+  assert.deepEqual(res.phases.filter(p => /\((not-ready|no-boss)\)/.test(p.phase)).map(p => p.phase), [], 'spells or boss attacks that never happened');
   assert.equal(res.runtimePrograms, 0,
     'shaders compiled after the warm-up (each is a visible hitch): ' + JSON.stringify(res.phases.flatMap(p => p.compiles.map(c => ({ phase: p.phase, ...c })))));
   const boss = res.phases.find(p => p.phase.startsWith('boss-spawn'));

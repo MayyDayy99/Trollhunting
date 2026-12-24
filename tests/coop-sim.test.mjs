@@ -213,6 +213,19 @@ test('casters announce where their shot will land, and only hit who is still the
   }
 });
 
+test('a shot is wound up, leaves the hand, flies and lands at the announced moment; only one still in the hand can be broken', () => {
+  for (const [type, kind, x] of [['shaman', 'cast', 10], ['wisp', 'wbolt', 9], ['spitter', 'sbomb', 14]]) {
+    const until = (w, k) => { let n = -1; w.run(8, () => { n++; return !w.of(k).length; }); return n * DT; }, start = () => { const w = game(), m = w.troll(type, x, 0, { speed: 1 }); until(w, 'warn'); return { w, m, warn: w.of('warn')[0] }; };
+    const { w, warn } = start(), wind = warn.dur - warn.fly; assert.ok(wind >= 0.44 && warn.fly >= 0.3, `${type}: ${wind} s in the hand, ${warn.fly} s in the air`);
+    const out = until(w, 'shot'), shot = w.of('shot')[0]; near(out, wind, 0.051, type + ' lets go'); assert.equal(shot.f, kind);
+    const air = until(w, kind); near(air, shot.dur, 0.051, type + ' in the air'); near(out + air, warn.dur, 0.051, type + ' lands'); assert.deepEqual(w.of(kind)[0].to, shot.to); assert.equal(w.of('hurt').length, 1);
+
+    const a = start(); a.w.run(wind * 0.6); a.m.rooted = 0.2; a.w.run(0.15); assert.deepEqual([a.w.of('shot').length, a.w.of('hurt').length], [0, 0], type + ': a stun breaks it');
+    const b = start(); b.w.run(wind * 0.6); b.m.hp = 0; b.w.run(3); assert.deepEqual([b.w.of('shot').length, b.w.of('hurt').length], [0, 0], type + ': it falls with the troll');
+    const c = start(); until(c.w, 'shot'); c.m.hp = 0; c.w.run(3); assert.deepEqual([c.w.of(kind).length, c.w.of('hurt').length], [1, 1], type + ': in the air it goes on alone');
+  }
+});
+
 test('the trolls use their heads in co-op, too', () => {
   // a crowd against one archer: they surround, and those who have learned it take turns
   const w = game({ wave: 6, seed: 4 }), modes = new Set(); let most = 0; for (let i = 0; i < 9; i++) w.troll('grunt', Math.cos(i * 0.12) * 16, Math.sin(i * 0.12) * 16, { speed: 3 });
@@ -310,6 +323,25 @@ test('waves: announced ahead, the last troll ends them, and when everybody is do
   assert.equal(w.send({ t: 'respawn' }), null); assert.deepEqual([a.hp, a.alive], [100, true]);
   for (const p of [a, b]) { p.hp = 0; p.alive = false; } w.run(0.1); assert.deepEqual([room.phase, room.wave, room.monsters.length], ['lobby', 0, 0]); assert.equal(w.send({ t: 'respawn' }), 'lobby'); w.run(5); assert.equal(room.monsters.length, 0, 'nobody comes into the lobby');
   assert.equal(w.send({ t: 'start' }, b), null); assert.deepEqual([room.phase, room.wave, a.alive, a.playing, room.score], ['playing', 1, true, true, 0]); w.collect(); assert.ok(w.out.filter(m => m.t === 'room_start').at(-1).traps);
+});
+
+test('a lost connection: the place, the health and the wolf are kept for a while, and nobody attacks an archer who is not there', () => {
+  const w = game({ n: 2, pets: [{ on: true }, null] }), { room } = w, [a, b] = w.P; w.stand(20, 0, 0, null, b); b.pos = { x: 20, y: EYE, z: 0 }; a.hp = 42; a.ult = 55; const m = w.troll('grunt', 1.2, 0, { speed: 1 });
+  assert.equal(G.playerLost(room, a), true); w.run(6, () => { b.hp = 100; });
+  assert.deepEqual([a.hp, a.ult, room.players.size], [42, 55, 2], 'nothing happens to them'); assert.ok(m.pos.x > 3, 'the troll goes for the one who is there');
+  let s = G.stateMsg(room); assert.deepEqual([s.players.map(p => p.id), s.pets.length, G.rosterMsg(room).players.length, G.present(room).length], [['p1'], 0, 1, 1], 'the others do not see them');
+  G.playerBack(room, a); s = G.stateMsg(room); assert.deepEqual([s.players.length, s.pets.length], [2, 1]); assert.equal(w.send({ t: 'player_state', pos: { x: 9, y: EYE, z: 9 }, yaw: 0, pitch: 0 }, a), null); assert.deepEqual([a.pos.x, a.pos.z], [9, 9], 'they went on walking meanwhile');
+  assert.equal(w.send({ t: 'respawn' }, a), 'alive'); w.troll('grunt', 10, 9, { speed: 1 }); w.run(5, () => a.hp === 42); assert.ok(a.hp < 42, 'and they are in the fight again');
+  // longer than that, the place is free
+  assert.equal(G.playerLost(room, a), true); w.run(19, () => { b.hp = 100; }); assert.equal(room.players.size, 2); w.run(2, () => { b.hp = 100; }); assert.deepEqual([...room.players.keys()], ['p1']); assert.equal(room.phase, 'playing');
+});
+
+test('the last one standing loses the connection: the world waits, and the run ends only when they do not come back', () => {
+  const w = game({ n: 2 }), { room } = w, [a, b] = w.P, m = w.troll('scout', 12, 0, { speed: 3 }); b.hp = 0; b.alive = false; w.run(0.5); const at = { ...m.pos };
+  G.playerLost(room, a); w.run(10); assert.deepEqual([room.phase, room.wave, a.hp, m.pos.x, m.pos.z], ['playing', 1, 100, at.x, at.z]);
+  G.playerBack(room, a); w.run(0.5); assert.notDeepEqual([m.pos.x, m.pos.z], [at.x, at.z], 'it goes on');
+  G.playerLost(room, a); w.run(21); assert.deepEqual([room.phase, [...room.players.keys()], b.playing], ['lobby', ['p1'], false]);
+  assert.equal(G.playerLost(room, b), false, 'in the lobby there is nothing to keep');
 });
 
 test('somebody who joins later is told everything', () => {

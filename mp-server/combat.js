@@ -27,7 +27,9 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const num = (v, or = 0) => typeof v === 'number' && Number.isFinite(v) ? v : or;
 export const element = v => typeof v === 'string' && Object.hasOwn(STATUS, v) ? v : null;
 export const vec = o => o && [o.x, o.y, o.z].every(v => typeof v === 'number' && Number.isFinite(v)) ? { x: o.x, y: o.y, z: o.z } : null;
-export const fighting = p => p.playing && p.alive && p.hp > 0;
+export const standing = p => p.playing && p.alive && p.hp > 0;          // still in the run
+export const lost = p => p.lostT > 0;                                   // the connection was lost a moment ago, the place is kept (sim.js KEEP)
+export const fighting = p => standing(p) && !lost(p);
 export const feetOf = p => ({ x: p.pos.x, y: p.pos.y - EYE, z: p.pos.z });
 
 /** An effect for the clients to show (sent with the next tick), and a message to everybody in the room (except one player). */

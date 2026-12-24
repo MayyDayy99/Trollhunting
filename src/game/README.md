@@ -50,13 +50,14 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 12-sweep | sepert (folytonos) ütközés nyílhoz, ellenséges lövedékhez, rálátáshoz: `flyShot`, `sightBlocked`; a testek itt a látható alakjukkal szerepelnek |
 | 12-render-cull | kevesebb rajzolás, ugyanaz a kép (`RCULL`): csúcs-összevonás, egyszer elkészített álló árnyékok, a mozgók árnyéka képkockánként (csak ami látszik, és csak a nyomuk áll vissza), a növényzet kiválogatása, a trollok távoli indexlistái |
 | 12-world-batch | a kész statikus világ összevonása anyagonként + 24 m-es cellánként (draw-call) — utolsó világ-építő lépés, ezért fut a 12-camera-collision után |
-| 13-bow, 13-hands, 14-arrows | íj nézet-modell, a két kéz az íjon (a bal simogatja a farkast is), nyíl-pool |
+| 13-bow, 13-hands, 14-arrows | íj nézet-modell a bal kézben, a két kéz az íjon (a jobb simogatja a farkast is), nyíl-pool |
 | 15-fire-burst | Blender adat-atlasz betöltő (`loadDataAtlas`), flipbook-gyár (`makeFlipbook`: egy instanced háló + egy közös shader) és a négy Blender flipbook: tűz-robbanás (`FIREBURST`), talajon fekvő méregtócsa (`POISONPOOL`, talaj-mód), porfelhő (`DUSTPOOF`), villám-csillag (`ZAPBURST`) |
 | 15-vfx | effekt-rétegek és VFX-készlet; az `SMK` füst a Blender füstpamacs-atlaszból rajzol |
 | 16-elements, 17-freeze-reactions | elemi rendszer, fagyás, zónák, reakciók |
 | 17-tactics | elem-taktika (csak egyjátékos): reakció-jutalom, elemi lánc, elemi páncél, hullám-ómen, jégfal (Blender-tüskék), kataklizma, reakció-robbanások, elemi jelek, sima nyíl ébredése (szellemnyilak: koszorú, eső, vihar), taktika-HUD |
 | 17-level-tactics | pálya-taktika (`LTAC`): spóragömb, szurok, rönkcsapda, rúnakő, víz, ugrógomba, drótkötél, hullám-irányok, kőhajítás |
-| 18-gravhand | gravitációs bal kéz (a közelharc helyett, SP): felemelés → döngölés → ellökés kombó, Blender-kéz a kamerán + óriás varázskéz |
+| 18-gravhand | a szabad, jobb kéz gravitációs kombója (a közelharc helyett, SP): felemelés → döngölés → ellökés kombó, Blender-kéz a kamerán + óriás varázskéz |
+| 18-rune-hand | elemváltás: a jobb kéz elemenként más mozdulata, körülötte rúnakör és az elem effektjei; a fény átszáll az íjba (csak látvány, a lövést nem lassítja); húzott varázslatnál ugyanilyen kör gyúl ki a nyíl hegyénél (`charm`) |
 | 18-level-life | élő pálya (`LIFE`): jelző lámpások, hollók, békák, halak, lepkék, levelek, tábortűz, malomkerék |
 | 18-troll-projectiles, 19-troll-looks | troll-lövedékek, sámán, HP-csíkok, troll-megjelenés, `makeMonster` |
 | 20-audio-input | hang, bemenet: egér, billentyű (fizikai gomb szerint), görgő / érintőpad, érintés; felület-lépték (`--u` mobil, `--hz` nagy asztali kijelző) |
@@ -71,7 +72,8 @@ kivágott kódrészek akkor is működnek, ha egy függvény fájlhatáron átny
 | 26-wolf, 26-wolf-model, 26-wolf-pose | a farkas társ (`WOLF`): viselkedés a `src/shared/pet.js` szerint, modell, mozgás |
 | 27-frame-warmup | képkocka-ciklus, shader-előmelegítés |
 | 28-dev-shot | `?shot=1` fejlesztői képernyőkép-mód |
-| 29-coop, 29-coop-fx, 29-coop-avatar | co-op (csak `?room=KÓD` esetén); a szerver eseményeinek látványa és hangja (`COOP_FX`); a társ íjász-figurája |
+| 28-perf-test | teljesítménymérés a Beállításokban (`BENCH`): ugyanaz a 20 mp minden gépen, a végén szöveges ítélettel és másolható számokkal |
+| 29-coop, 29-coop-fx, 29-coop-avatar | co-op (csak `?room=KÓD` esetén); a szerver eseményeinek látványa és hangja (`COOP_FX`); a társ íjász-figurája: lövés, elemváltás rúnakörrel, íjas ütés |
 | 30-game-flow | játékállapot, menü, bolt-logika, `#dev` hook |
 
 Új, folyamatosan mozgó vagy játék közben átírt példány-készletnél a `scatter(..., {live:true})` jelzi, hogy a `12-render-cull` ne válogassa;

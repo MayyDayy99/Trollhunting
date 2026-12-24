@@ -4,9 +4,9 @@
    `coop` and the coopXxx() helpers are FUNCTION-DECLARATION / var hoisted to the IIFE top,
    so the hook edits in update()/fireArrow()/collision can reference them regardless of the
    fact that this block is textually inserted after frame(). ----------------------------- */
-/* KIAD: coop, coopMyId, coopPeers, coopRemoteById, coopWaveNum, coopV2, coopWaitRoster, coopInWaitRoom, coopRenderWait, coopShowWait, coopHideWait, _coopRoom,
+/* KIAD: coop, coopMyId, coopPeers, coopRemoteById, coopWaveNum, coopV2, coopWaitRoster, coopInWaitRoom, coopRenderWait, coopWaitBtn, coopShowWait, coopHideWait, _coopRoom,
      coopActive, coopMap, COOP_INTERP_DELAY_MS, coopNow, coopPushSnap, coopSampleBuf, coopHudEl, coopConnected, coopMakePeer, coopRemovePeer, coopKillRemote, coopInterp,
-     coopTick, coopOnShot, coopOnLocalHit, coopShouldSuppressLocalSpawner, coopIsRemote, coopOnReset, coopSetStatus, coopUpdateHudPlayers
+     coopConnect, coopTick, coopOnShot, coopOnLocalHit, coopShouldSuppressLocalSpawner, coopIsRemote, coopOnReset, coopSetStatus, coopUpdateHudPlayers
    ÍRHATÓ: coopOver, coopStarted, coopUltAt, coopWaitCountEl, coopHudKey */
 var coop = null;                                  // the connectCoop handle (null offline)
 var coopMyId = null;                              // our server-assigned player id
@@ -15,6 +15,7 @@ var coopOver = false;                             // az egész csapat elesett: a
 var coopStarted = false;                          // FIX: volt-e már Start? (Start előtt nincs szerver-szörny; szünetben viszont reconcile fut)
 var coopReviveAt = 0;                             // FIX: revive türelmi idő (elavult hp=0 state ne triggereljen gameOver-t)
 var coopWelcomed = false;                          // v2: volt-e már welcome? (pid mellett a stabil id-vel detektáljuk az újracsatlakozást)
+var coopFull = false;                              // a szoba tele van: a net-client magától újra próbálkozik, addig a várószoba kiírja
 var coopHost = null;                               // szerver LAN IP-je a meghívó-linkhez (welcome.host)
 var coopPeers = new Map();                        // peerId -> { g, buf, has, name } avatar
 var coopRemoteById = new Map();                   // server monster netId -> local monster obj (also in monsters[])
@@ -31,8 +32,9 @@ function coopWireWait(){ if(coopWaitWired) return; coopWaitWired=true;
   coopWaitEl=document.getElementById('coopWait'); coopWaitListEl=document.getElementById('coopWaitList');
   coopWaitCountEl=document.getElementById('coopWaitCount'); coopWaitCodeEl=document.getElementById('coopWaitCode');
   const b=document.getElementById('coopStartBtn');
-  if(b) b.addEventListener('click', function(){ if(coop){ coop.send({t:'start',map:coopMap()}); b.disabled=true; b.textContent=tr('coop.starting'); } });   // bárki indíthat; a szerver szinkronizál (NINCS helyi beginPlay)
+  if(b) b.addEventListener('click', function(){ if(coop){ coop.send({t:'start',map:coopMap()}); coopWaitBtn('starting'); } });   // bárki indíthat; a szerver szinkronizál (NINCS helyi beginPlay)
 }
+function coopWaitBtn(k){ const b=document.getElementById('coopStartBtn'); if(!b) return; k=k||(coopFull?'full':coopConnected?'start':coopWelcomed?'reconnecting':'connecting'); b.disabled=k!=='start'; b.textContent=tr('coop.'+k); }   // a START csak élő kapcsolattal nyomható; amúgy kiírja, mire várunk
 function coopRenderWait(){ if(!coopWaitListEl) return;
   if(coopWaitCodeEl) coopWaitCodeEl.textContent=((coop&&coop.room)||_coopRoom||'----');
   if(coopWaitCountEl) coopWaitCountEl.textContent=String(coopWaitRoster.length||1);
@@ -46,7 +48,7 @@ function coopRenderWait(){ if(!coopWaitListEl) return;
 }
 function coopShowWait(){ coopWireWait(); coopInWaitRoom=true; coopRenderWait();
   startScreen.classList.add('hide'); pauseScreen.classList.add('hide'); overScreen.classList.add('hide');
-  if(coopWaitEl){ const b=document.getElementById('coopStartBtn'); if(b){ b.disabled=false; b.textContent=tr('coop.start'); } coopWaitEl.classList.remove('hide'); }
+  coopWaitBtn(); if(coopWaitEl) coopWaitEl.classList.remove('hide');
   if(document.pointerLockElement) document.exitPointerLock(); }
 // az egész csapat elesett (vagy a szerver újraindult): az eredmény a képernyőn marad, amíg valaki el nem indítja az újat
 function coopWiped(){ coopStarted=false; coopDowned=false; coopOver=true; if(overScreen.classList.contains('hide')) gameOver(); else overText(); }
@@ -228,6 +230,7 @@ function coopInterp(dt){
     const sw = Math.sin(m.walkPhase)*0.5;
     if(m.legs){ m.legs.L.rotation.x = sw; m.legs.R.rotation.x = -sw; }
   }
+  coopFly(real);
 }
 
 /* HUD from server authority (score + wave) */
@@ -314,7 +317,7 @@ function coopCopyInvite(btn){
   copyText(coopInviteUrl(), ()=>{ btn.textContent=tr('coop.copied'); setTimeout(()=>{ btn.textContent=tr('coop.copy'); },1400); });
 }
 function coopSetStatus(connected){
-  coopConnected = !!connected;
+  coopConnected = !!connected; if(coopInWaitRoom) coopWaitBtn();
   if(coopHudEl){ coopHudEl.classList.toggle('off', !coopConnected); coopHudEl.firstChild.textContent = coopConnected ? '' : tr('coop.reconnecting'); }
 }
 var coopHudKey = '';                              // a kirajzolt névsor: a sorokat csak változáskor építjük újra, az élet-csík külön frissül
@@ -364,20 +367,23 @@ const COOP_BUILD=(document.getElementById('build')||{}).textContent||'';   // a 
 function coopNote(info){ const el=document.getElementById('coopNote'), v=info.proto|0, own=COOP_BUILD, kind=v<SHARED.PROTO?'old':v>SHARED.PROTO||(info.build && own && info.build!==own)?'newer':''; if(!el) return;
   el.classList.toggle('hide',!kind); if(!kind) return; el.textContent=''; const p=document.createElement('p'); p.textContent=tr('coop.'+kind); el.appendChild(p); if(coopStarted || info.phase==='playing') toast(tr('coop.'+kind),6000);
   if(kind==='newer'){ const b=document.createElement('button'); b.className='gfxbtn'; b.textContent=tr('coop.reload'); b.addEventListener('click',()=>location.reload()); el.appendChild(b); } }
-/* --- connect (only if ?room present) --- */
+/* --- connect (only if ?room present) ---
+   Csak a betöltött játék lép be (a bemelegítés vége és a hálózati modul megérkezése is ide hív): aki már a töltőképernyő alatt a szobában lenne,
+   azt a START vagy a folyó játék rögtön a harcba tenné, és a trollok megölnék, mire bármit látna. */
 function coopConnect(){
-  if(!_coopRoom || coop) return;
   const connectCoop = window.__coopConnect;
+  if(!_coopRoom || coop || !booted || connectCoop===undefined) return;
   if(!connectCoop){ console.warn('[coop] connectCoop unavailable; staying single-player'); return; }
   startScreen.classList.add('hide');   // FEJLESZTÉS: co-opban a várószoba veszi át a #start helyét (a welcome-ig se villanjon a sima Start)
   coop = connectCoop({
     room: _coopRoom==='NEW' ? undefined : _coopRoom,
     name: coopMyName(), touch: MOBILE_INPUT, pet: ()=>WOLF.card(),
-    onWelcome: (info)=>{ const reconnected = coopWelcomed; coopWelcomed=true; coopMyId=info.id; coopHost=info.host||coopHost; if(coopStarted && info.phase==='lobby') coopWiped(); coopResync(info); if(typeof info.wave==='number') coopWaveNum=info.wave; coopSetStatus(true); toast((reconnected?tr('coop.reconnect'):'CO-OP: ')+info.room);
+    onWelcome: (info)=>{ const reconnected = coopWelcomed, fresh = reconnected && info.id!==coopMyId; coopWelcomed=true; coopFull=false; coopMyId=info.id; coopHost=info.host||coopHost; if(coopStarted && info.phase==='lobby') coopWiped(); coopResync(info); if(typeof info.wave==='number') coopWaveNum=info.wave; coopSetStatus(true); toast((reconnected?tr('coop.reconnect'):'CO-OP: ')+info.room);
       if(Array.isArray(info.players)) coopWaitRoster=info.players.map(p=>({id:p.id,name:p.name,playing:!!p.playing}));
       coopNote(info);
       if(!coopStarted && !running){ if(info.phase==='playing'){ coopHideWait(); beginPlay(); } else { coopShowWait(); } }   // FÁZIS-KAPU: 'lobby'->várószoba; 'playing'->late-join EGYBŐL beginPlay (különben üres aréna/láthatatlan troll)
       if(info.phase==='playing') coopField(info);
+      if(fresh && coopStarted && !coopDowned && info.phase==='playing'){ coopReviveAt=coopNow(); coop.send({t:'respawn'}); }   // túl sokáig voltam távol, a helyem elveszett: új játékosként állok vissza a harcba
     }, // v2: pid -> stabil id, ezért coopWelcomed-del detektálunk
     onState: (s)=>{
       coopApplyHud(s);
@@ -405,6 +411,7 @@ function coopConnect(){
     onArrow:      (a)=>{ coopShowPeerArrow(a); },
     onHit:        (h)=>{ if(typeof h.score==='number'){ score=h.score; scoreN.textContent=score; }
                          const mine=h.id===coopMyId, m=h.monsterId!=null?coopRemoteById.get(h.monsterId):null;
+                         if(!mine && h.melee && coopPeers.has(h.id)) coopPeers.get(h.id).av.mel=0;   // a társ az íjával vágott
                          if(!mine && !h.absorbed && !h.blocked && h.el && h.el!=='base' && h.reactPos) elementalImpact({x:h.reactPos.x,y:GROUND_Y+1.2,z:h.reactPos.z}, h.el, h.headshot);   // társ találatának elemi becsapódása (elnyelésnél az 'absorb' jel, pajzsnál a 'clang' beszél helyette)
                          if(!h.killed || !m) return; if(h.el && h.el!=='base') m.statusEl=h.el; if(mine) hitMarker('kill');
                          let kx=mine&&!h.melee?m._lastHit:null; if(!kx){ const q=mine?player.pos:(coopPeers.get(h.id)||{g:{position:player.pos}}).g.position, dx=m.g.position.x-q.x, dz=m.g.position.z-q.z, l=Math.hypot(dx,dz)||1; kx={src:h.melee?'melee':'arrow',el:h.el||'base',dx:dx/l,dy:0,dz:dz/l,pow:h.melee?0.5:0.8}; }
@@ -416,6 +423,7 @@ function coopConnect(){
     onRoomState: (rs)=>{ if(Array.isArray(rs.players)) coopWaitRoster=rs.players.map(p=>({id:p.id,name:p.name,playing:!!p.playing,pet:p.pet||null}));
       if(coopInWaitRoom) coopRenderWait(); if(rs.phase==='lobby' && coopStarted) coopWiped(); },   // futam vége (mind meghalt)
     onRoomStart: (q)=>{ coopHideWait(); coopOver=false; coopWaveNum=q.wave||1; beginPlay(); coopField(q); },   // SZINKRON 'go': minden várakozó egyszerre kezd (beginPlay guard-olt -> egyszer fut)
+    onError:      (e)=>{ console.warn('[coop]', e); if(e && e.code==='room_full'){ coopFull=true; if(coopStarted) coopWiped(); else coopShowWait(); } },
     onOpen:       ()=>{ /* socket up; "connected" is confirmed on welcome (re-join in flight) */ },
     onClose:      ()=>{ coopSetStatus(false); /* net-client auto-reconnects; welcome re-greens the dot */ },
   });
@@ -423,9 +431,8 @@ function coopConnect(){
   coopBuildHud(); coopUpdateHudPlayers(); coopSetStatus(false);
   // In co-op the server owns spawns/waves; clear any local spawn intent so nothing local fires.
   toSpawn = 0; spawnAngles = [];
+  setTimeout(()=>{ if(!coopWelcomed) coopShowWait(); }, 1000);   // nem felel a szerver: a várószoba írja ki, hogy még kapcsolódunk
 }
-// connect now if the module already resolved, else once it signals ready (module scripts defer)
-if(window.__coopConnect !== undefined) coopConnect();
 window.addEventListener('coop-net-ready', coopConnect, { once:true });
 /* ===================== /CO-OP ===================== */
 

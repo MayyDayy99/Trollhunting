@@ -1,12 +1,16 @@
 /* ===================== Íj (kamerára szerelt ranger-longbow nézet-modell) ===================== */
-/* KIAD: bow, staveWood, heartWood, backWood, hornMat, gripLeather, Z_TIP, limbU, limbL, bowInlayMat, nock, setString, arrowBodyGeo, arrowBodyMat, nockArrow, seatArrow,
+/* KIAD: ARMS, bow, staveWood, heartWood, backWood, hornMat, gripLeather, Z_TIP, limbU, limbL, limbProfile, bowInlayMat, nock, NOCK, setString, arrowBodyGeo, arrowBodyMat, nockArrow, seatArrow,
      BOW_BASE_X, BOW_BASE_Y, BOW_BASE_Z, bowLag, bowAdj, bowTuneEl, applyBowAdj, slashArc, BOW_SKINS, BOSS_PROP_GEOS
    ÍRHATÓ: FOV_BASE, prevCharge, bowKick, bowKickRot, relTwang, idleT, drawNockIn, drawT, stepPhase, stepWeight, sprintNow, raspFired, swingFired, tapFired, seatFired,
      bowTune */
+/* NÉZET-MODELL: amit a játékos a saját kezeiből lát (íj, nyíl, mindkét kéz, vágás-ív), mind ebben a kamerára tett csoportban van. Az íj a BAL kézben van,
+   a JOBB húz, varázsol, elemet vált és simogat. A mozdulatok TÜKÖRKÉPBEN vannak megírva: a csoporton belül az íj a +x oldalon áll, a szabad kéz a -x felől jön
+   (a kéz modellje bal kéz). A csoport x-tengelye fordított, ezért a képen minden a helyére kerül. */
+const ARMS=new THREE.Group(); ARMS.scale.x=-1; camera.add(ARMS); scene.add(camera);
 const bow=new THREE.Group();
-// Jobb oldalt, enyhén megdöntve; a belső él (belly) a játékos felé fordul, így a D-ív látszik.
-bow.position.set(0.34,-0.26,-0.62); // állás/tükrözés: BOW_PRESETS + B gomb (lásd lent)
-camera.add(bow); scene.add(camera);
+// enyhén megdöntve; a belső él (belly) a játékos felé fordul, így a D-ív látszik.
+bow.position.set(0.34,-0.26,-0.62); // állás: a B gombbal hangolható (lásd lent)
+ARMS.add(bow);
 
 /* --- anyagok: meleg, csiszolt fa + szaru + bőr --- */
 const staveWood = std({color:0x8a5a2b, roughness:.38, metalness:.04, bumpMap:SKIN_N, bumpScale:0.010}); // csiszolt juhar/dió has-fa
@@ -19,19 +23,19 @@ const servingMat= std({color:0xc7d2ec, roughness:.5, metalness:.25}); // nock-po
 
 /* --- a teljes íj-stave fél-profilja (a markolattól a tipig), Z = előre-hajlás (belly) --- */
 // pontok: [x(oldal), y(fel), z(előre)] — a longbow finom egyszeres D-íve, a tip enyhén előre fordul
-/* KONVENCIÓ: lokális +Z = a JÁTÉKOS (húr) felé, -Z = a CÉL felé.
+/* KONVENCIÓ: lokális +Z = a JÁTÉKOS (húr) felé, -Z = a CÉL felé; -X = az íj KÜLSŐ (a képen bal) oldala: jobbkezes íjász nyila itt, a bal keze fölött fekszik.
    Felajzott íj: a két tip a HÚRVONALON ül (z=+0.100) — nyugalomban a húr EGYENES közöttük.
    A stave a markolat körül hajlik a legelőrébb (a húrtól legtávolabb) = fesztáv (brace height). */
 const limbProfile=[
   [0.000, 0.000, 0.008],        // markolat-tő
-  [0.006, 0.120,-0.016],
-  [0.011, 0.245,-0.036],        // a has legmélyebb előre-hajlása (a húrtól legtávolabb)
-  [0.015, 0.360,-0.026],
-  [0.016, 0.450, 0.020],
-  [0.012, 0.500, 0.074],        // tip felé elvékonyodik és visszaível a húrvonalra
-  [0.008, 0.512, 0.100]         // tip / nock-pont — PONTOSAN a húrvonalon
+  [-0.006, 0.120,-0.016],
+  [-0.011, 0.245,-0.036],        // a has legmélyebb előre-hajlása (a húrtól legtávolabb)
+  [-0.015, 0.360,-0.026],
+  [-0.016, 0.450, 0.020],
+  [-0.012, 0.500, 0.074],        // tip felé elvékonyodik és visszaível a húrvonalra
+  [-0.008, 0.512, 0.100]         // tip / nock-pont — PONTOSAN a húrvonalon
 ];
-const TIP_U=[0.008, 0.512, 0.100], TIP_L=[0.008,-0.512, 0.100];
+const TIP_U=[-0.008, 0.512, 0.100], TIP_L=[-0.008,-0.512, 0.100];
 const Z_TIP=0.100;              // a nyugalmi (felajzott) húrvonal z-je — a húr nyugalomban ezen fut, EGYENESEN
 
 function staveTube(pts, r0, r1){
@@ -91,16 +95,16 @@ for(let i=0;i<6;i++){
   const ring=mesh(new THREE.TorusGeometry(0.0225,0.004,8,18), gripLeather, 0,-0.050+i*0.020,-0.004);
   ring.rotation.x=Math.PI/2; ring.scale.set(0.9,1,1.2); ring.castShadow=true; wrap.add(ring);
 }
-// nyíl-polc + ablak (a riser jobb oldalán, hogy a nyíl rajta üljön)
-const shelf=mesh(new THREE.BoxGeometry(0.055,0.014,0.040), staveWood, 0.030,0.052,0.008); shelf.castShadow=true; bow.add(shelf);
-const rest =mesh(new THREE.CylinderGeometry(0.0035,0.0035,0.045,6), gripLeather, 0.046,0.060,0.008); rest.rotation.z=Math.PI/2; bow.add(rest);
+// nyíl-polc + ablak (a riser külső oldalán, hogy a nyíl rajta üljön)
+const shelf=mesh(new THREE.BoxGeometry(0.055,0.014,0.040), staveWood, -0.030,0.052,0.008); shelf.castShadow=true; bow.add(shelf);
+const rest =mesh(new THREE.CylinderGeometry(0.0035,0.0035,0.045,6), gripLeather, -0.046,0.060,0.008); rest.rotation.z=Math.PI/2; bow.add(rest);
 // ELEM-BERAKÁS: vésett, izzó csík a markolat hasán + rúna-gyöngy a polc alatt — az aktuális elem színére vált (updateNockElement)
 const bowInlayMat=new THREE.MeshStandardMaterial({color:0x0d1a24, emissive:0x36c5ff, emissiveIntensity:0.15, roughness:.4, flatShading:false});
 { const strip=mesh(new THREE.BoxGeometry(0.007,0.125,0.006), bowInlayMat, 0,0,0.020); bow.add(strip);
   const rune=mesh(new THREE.OctahedronGeometry(0.013,0), bowInlayMat, 0.030,0.030,0.020); bow.add(rune); }
 
 /* --- húr (két szakasz a nock-ig) + nock-pont (string-pull point) --- */
-const nock=new THREE.Group(); bow.add(nock);
+const NOCK=new THREE.Vector3(TIP_U[0],0.060,Z_TIP), nock=new THREE.Group(); bow.add(nock);   // NOCK: a nyíl végének helye a nyugalmi húron
 nock.add(mesh(new THREE.SphereGeometry(0.0056,8,6), servingMat,0,0.012,0));   // nock-gyöngy a nyíl fölött
 // a húr maga (két vékony szakasz felső/alsó tip -> nock)
 const strGeo=new THREE.LatheGeometry([[0.0024,-0.5],[0.0024,0.42],[0.0038,0.44],[0.0038,0.5]].map(p=>new THREE.Vector2(p[0],p[1])),7);   // a nock felőli végén vastagabb: a húr tekercselése
@@ -125,19 +129,22 @@ function setString(){
 }
 
 /* nyílvessző-test egyetlen hálóban (hegy -z felé, a vessző közepe az origóban): vessző, jelölő-sáv, nyakgyűrű, szaru-nock és három, egymással 120°-ot
-   bezáró, ferde élű toll; az egyik (vezértoll) világos. r: vessző-sugár, h: toll-magasság */
-function arrowBodyGeo(L, r, h){
+   bezáró, hátrasimuló szálú, csíkos madártoll; az egyik (vezértoll) világos. r: vessző-sugár, h: toll-magasság, n: ennyi szálból áll egy toll */
+function arrowBodyGeo(L, r, h, n){
   const paint=(g,hex)=>gradTint(g,hex,hex,0,1), cyl=(a,b,l,n,z,hex)=>({geo:paint(new THREE.CylinderGeometry(a,b,l,n),hex), z, rx:Math.PI/2}), items=[cyl(r*0.85,r*1.05,L,8,0,0x8a6a40), cyl(r*1.2,r*1.2,L*0.05,8,L*0.30,0x2e8fa8), cyl(r*1.25,r*1.45,L*0.03,8,-L*0.475,0x9aa2ae), cyl(r*1.35,r*1.0,L*0.03,8,L*0.505,0x2c1c10)];
-  const z0=L*0.345, z1=L*0.475, prof=[[r*0.5,z0],[r+h*0.72,z0+h*0.9],[r+h,z1-h*0.25],[r+h*0.82,z1+h*0.30],[r*0.5,z1]];
-  for(let i=0;i<3;i++){ const a=Math.PI/2+i*Math.PI*2/3, c=Math.cos(a), s=Math.sin(a), pos=[]; for(let k=1;k<prof.length-1;k++) for(const t of [[0,k,k+1],[0,k+1,k]]) for(const v of t) pos.push(prof[v][0]*c,prof[v][0]*s,prof[v][1]);   // mindkét oldala látszik
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); items.push({geo:paint(g,i?0x8a1a12:0xe8d2a0)}); }
+  const z0=L*0.345, z1=L*0.475, N=n||7, top=t=>Math.pow(Math.sin(Math.min(1,0.05+t*1.15)*Math.PI/2),0.75)*(1-0.22*Math.pow(clamp((t-0.80)/0.20,0,1),2)), lean=t=>lerp(0.85,0.35,t);
+  for(let i=0;i<3;i++){ const a=Math.PI/2+i*Math.PI*2/3, c=Math.cos(a), s=Math.sin(a), pos=[], col=[], base=new THREE.Color(i?0x9c2016:0xe8d2a0), bar=new THREE.Color(i?0x3f0d0a:0x7a5230), q=new THREE.Color();
+    const at=(t,k)=>{ const y=top(t)*k; return [(r*0.5+(r*0.5+h)*y)*c,(r*0.5+(r*0.5+h)*y)*s,lerp(z0,z1,t)+h*lean(t)*y]; };
+    for(let j=0;j<N;j++){ const gap=(j%4===2?0.30:0.06)/N, A=at(j/N,0), B=at((j+1)/N,0), D=at(j/N,1), E=at((j+1)/N-gap,1), dark=(j*14/N|0)%5===3;   // egy szál-köteg: a külső élen résnyi hézag, néhol szakadás
+      for(const f of [[A,B,E],[A,E,D],[A,E,B],[A,D,E]]) for(const v of f){ pos.push(...v); q.copy(dark?bar:base).multiplyScalar((j%2?0.86:1.04)*(v===A||v===B?0.62:1.10)); col.push(q.r,q.g,q.b); } }   // mindkét oldala látszik; a gerincnél sötétebb
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); items.push({geo:g}); }
   return mergeGeos(items);
 }
 const arrowBodyMat=std({vertexColors:true, roughness:0.72});
 /* --- nockolt nyíl (csak feszítéskor látszik) --- */
 const nockArrow=new THREE.Group();
 (function(){
-  nockArrow.add(mesh(arrowBodyGeo(0.775,0.0055,0.020), arrowBodyMat,0,0,0.3875));
+  nockArrow.add(mesh(arrowBodyGeo(0.775,0.0055,0.020,22), arrowBodyMat,0,0,0.3875));
   // tiszta 6-oldalú hegy (saját anyag-klón, hogy elemenként színezhető/izzítható legyen)
   const head=mesh(new THREE.ConeGeometry(0.020,0.085,6), metalMat.clone(),0,0,-0.04); head.rotation.x=-Math.PI/2; nockArrow.add(head);
   // ELEM: elem-glow + elem-fej tartó a hegyen — feszítés közben is látszik a kiválasztott elem
@@ -149,12 +156,12 @@ const nockArrow=new THREE.Group();
 nockArrow.visible=false;
 bow.add(nockArrow);
 // a nyíl a húron ül (a vége = nock-pont), és a polc fölött, a riser mellett fut el: húzás közben a szöge magától simul
-const ARROW_REST=new THREE.Vector3(0.021,0.0645,0.008);
-function seatArrow(z){ const dx=ARROW_REST.x-0.008, dy=ARROW_REST.y-0.060, dz=ARROW_REST.z-z, l=Math.hypot(dx,dy,dz), k=0.775/l;
-  nockArrow.position.set(0.008+dx*k, 0.060+dy*k, z+dz*k); nockArrow.rotation.set(Math.atan2(dy,-dz), Math.asin(-dx/l), 0); }
+const ARROW_REST=new THREE.Vector3(-0.021,0.0645,0.008);
+function seatArrow(z){ const dx=ARROW_REST.x-NOCK.x, dy=ARROW_REST.y-NOCK.y, dz=ARROW_REST.z-z, l=Math.hypot(dx,dy,dz), k=0.775/l;
+  nockArrow.position.set(NOCK.x+dx*k, NOCK.y+dy*k, z+dz*k); nockArrow.rotation.set(Math.atan2(dy,-dz), Math.asin(-dx/l), 0); }
 
 /* --- feszítés/lövés animációs állapot --- */
-const BOW_BASE_X=MOBILE_INPUT?0.40:0.34, BOW_BASE_Y=MOBILE_INPUT?-0.13:-0.10, BOW_BASE_Z=-0.62;   // telefonon az íj jobbra-lejjebb húzódik (kevesebbet takar)
+const BOW_BASE_X=MOBILE_INPUT?0.40:0.34, BOW_BASE_Y=MOBILE_INPUT?-0.13:-0.10, BOW_BASE_Z=-0.62;   // telefonon az íj kijjebb és lejjebb húzódik (kevesebbet takar)
 let FOV_BASE=SET.fov; camera.fov=FOV_BASE; camera.updateProjectionMatrix();   // TURBÓ: állítható látószög (beállítások)
 let prevCharge=0, bowKick=0, bowKickRot=0, relTwang=0, idleT=0, drawNockIn=1, drawT=0;
 let stepPhase=0, stepWeight=0;
@@ -182,7 +189,7 @@ const slashArc=(function(){
       ' float edge=smoothstep(0.80,0.97,rr)*smoothstep(1.0,0.985,r); float body=pow(rr,2.6)*0.75;'+
       ' gl_FragColor=vec4(mix(uColor,vec3(1.0),edge*0.85)*(body+edge*1.4),clamp(body+edge,0.0,1.0)*taper*uAlpha);\n#include <encodings_fragment>\n}',
     transparent:true, depthTest:false, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false, toneMapped:false });
-  const m=new THREE.Mesh(geo, mat); m.position.set(0,-0.04,-0.8); m.renderOrder=1000; m.frustumCulled=false; m.visible=false; camera.add(m); enableBloom(m); return m;
+  const m=new THREE.Mesh(geo, mat); m.position.set(0,-0.04,-0.8); m.renderOrder=1000; m.frustumCulled=false; m.visible=false; ARMS.add(m); enableBloom(m); return m;
 })();
 
 /* --- EGYEDI 3D ÍJ-MODELLEK + VARÁZS-SZIMBÓLUM + EFFEKT-GEOMETRIÁK (egyszer épül, 0 futásidejű allokáció) --- */
@@ -263,16 +270,7 @@ const BOW_SKINS=(function(){
   const coreGem=new THREE.Mesh(new THREE.OctahedronGeometry(0.017,0), runeGemMat); coreGem.position.set(0.036, 0.0, -0.024); enableBloom(coreGem);
   runeRiser.add(coreGem); runeCrystals.push(coreGem); runeRiser.visible=false; bow.add(runeRiser); groups.rune.push(runeRiser);
 
-  // Varázs-feszítés szimbólum (a nyílhegy körül pörgő kettős arkán rúnagyűrű, amikor a varázslat kész)
-  const sigG=new THREE.Group(); sigG.position.set(0.026, 0.065, -0.14); sigG.visible=false;
-  const sigOuterMat=new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending, fog:false, toneMapped:false});
-  const sigInnerMat=sigOuterMat.clone();
-  const sigOuter=new THREE.Mesh(new THREE.RingGeometry(0.058, 0.068, 24), sigOuterMat); sigOuter.renderOrder=995; enableBloom(sigOuter);
-  const sigInner=new THREE.Mesh(new THREE.RingGeometry(0.030, 0.040, 4), sigInnerMat); sigInner.renderOrder=996; enableBloom(sigInner);
-  const sigGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW, color:0xffffff, transparent:true, opacity:0, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending}));
-  sigGlow.scale.setScalar(0.22); sigGlow.renderOrder=994; enableBloom(sigGlow);
-  sigG.add(sigOuter, sigInner, sigGlow); bow.add(sigG);
-  return { groups, runeCrystals, mossHalos, shroomCapMat, runePlateMat, runeGemMat, sigil:{g:sigG, outer:sigOuter, inner:sigInner, glow:sigGlow, outerMat:sigOuterMat, innerMat:sigInnerMat} };
+  return { groups, runeCrystals, mossHalos, shroomCapMat, runePlateMat, runeGemMat };
 })();
 
 const BOSS_PROP_GEOS=(function(){

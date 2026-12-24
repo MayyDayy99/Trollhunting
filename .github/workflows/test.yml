@@ -20,8 +20,10 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45   # the playthrough alone takes about 25 minutes on a GitHub runner (no GPU)
+    # On your own machine when the repository variable CI_RUNNER names it (tools/ci-runner/README.md), otherwise on GitHub's.
+    # A pull request from somebody else's fork always goes to GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45   # enough for the playthrough with Chrome's own software renderer: about 25 minutes on a GitHub runner
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +35,12 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build && npm run build:web
+      # GitHub's machines have no graphics card. Mesa's software driver draws the playthrough in about half the time the one inside of
+      # Chrome needs, which is still there if this step fails. Your own machine's box brings it along.
+      - name: A faster software renderer
+        if: runner.environment == 'github-hosted'
+        continue-on-error: true
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers && echo E2E_ANGLE=vulkan >> "$GITHUB_ENV"
       - name: Browser playthrough (headless Chrome)
         env:
           E2E_CHANNEL: chrome

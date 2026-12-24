@@ -121,6 +121,12 @@ const AUD=(function(){
     rasp(){ if(!ok())return; nz(ctx.currentTime,0.13,0.06,'bandpass',650,1.1); },                                   // tegez/bőr surranás (reload start)
     tap(){ if(!ok())return; const t=ctx.currentTime; tone(420,t,0.05,'sine',0.07,260); nz(t,0.04,0.05,'highpass',2200,0.9); },   // nyél a polcon koppan
     nock(){ if(!ok())return; const t=ctx.currentTime; tone(1500,t,0.04,'square',0.10,700); nz(t,0.03,0.07,'highpass',3000,1.2); tone(240,t,0.06,'triangle',0.05,160); },   // nock bekattan + halk húr-pendülés
+    rune(el){ if(!ok())return; const t=ctx.currentTime; if(lastT._ru!=null && t-lastT._ru<0.09) return; lastT._ru=t;   // elemváltás: rövid jel, elemenként más (a nyíl-bekattanással egy hangerőn)
+      if(el==='fire'){ nz(t,0.32,0.15,'lowpass',900,0.7); nz(t+0.07,0.28,0.10,'bandpass',1700,0.8); tone(150,t+0.02,0.28,'triangle',0.085,235); }
+      else if(el==='ice'){ [1760,2349,3136].forEach((f,i)=>tone(f,t+i*0.045,0.28,'sine',0.052,f*1.02)); nz(t+0.04,0.24,0.035,'highpass',5200,0.9); }
+      else if(el==='poison'){ [[0,210,420],[0.09,170,390],[0.20,250,520]].forEach(([d,a,b])=>tone(a,t+d,0.10,'sine',0.12,b)); nz(t,0.32,0.035,'bandpass',620,2.5); }
+      else if(el==='lightning'){ for(let i=0;i<4;i++) nz(t+i*0.045+Math.random()*0.02,0.045,0.17,'highpass',2600+Math.random()*1800,0.9); tone(118,t,0.30,'sawtooth',0.05,96); }
+      else { tone(330,t,0.18,'sine',0.080,196); nz(t,0.16,0.055,'bandpass',800,1); } },
     heal(){ if(!ok())return; const t=ctx.currentTime; [523,659,784].forEach((f,i)=>tone(f,t+i*0.06,0.28,'sine',0.16,f*1.05)); },   // emelkedő gyógyító-csengő
     hit(){ if(!ok())return; if(play('hit',0.5,{vary:true})) return; const t=ctx.currentTime; tone(150,t,0.18,'sine',0.32,60); nz(t,0.12,0.22,'lowpass',500,0.8); },
     head(){ if(!ok())return; if(play('head',0.45,{vary:true,max:2})) return; const t=ctx.currentTime; tone(1200,t,0.16,'square',0.22,500); tone(800,t,0.2,'sine',0.18,300); },

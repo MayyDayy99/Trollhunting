@@ -12,6 +12,7 @@ const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 
 const { game, between } = require('./source.cjs');
+const { WebSocket: RawSocket } = require('node:module').createRequire(path.join(__dirname, '..', 'mp-server', 'server.js'))('ws');   // unlike the one of the browser it can break off without a goodbye
 const { BOW, PROTO } = require('../src/shared/config.js');
 
 const SERVER = path.join(__dirname, '..', 'mp-server', 'server.js'), PUBLIC = path.join(path.dirname(SERVER), 'public');
@@ -32,8 +33,8 @@ async function startServer(t, env = {}) {
 }
 
 // One player: every message is kept; wait() resolves with the first (past or future) message that fits.
-function connect(port, join) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), got = [], waiting = [];
+function connect(port, join, Socket = WebSocket) {
+  const ws = new Socket(`ws://127.0.0.1:${port}/ws`), got = [], waiting = [];
   const c = { ws, got, closed: false, send: m => ws.send(JSON.stringify(m)), of: type => got.filter(m => m.t === type),
     wait: (what, fits, ms = 8000) => new Promise((resolve, reject) => {
       const hit = got.find(fits); if (hit) return resolve(hit);
@@ -89,6 +90,25 @@ test('two players: shared room, synchronised start, relayed shots, confirmed kil
   again.ws.close();
   assert.equal((await b.wait('peer_left', m => m.t === 'peer_left' && m.id === wa.id)).id, wa.id);
   b.ws.close();
+});
+
+test('a connection that breaks off in the middle of a run keeps its place, a page that is closed does not', async t => {
+  const { port, log } = await startServer(t), join = (name, more, Socket) => { const c = connect(port, { room: 'LOST', name, max: 2, ...more }, Socket); return c.wait('welcome of ' + name, m => m.t === 'welcome').then(w => Object.assign(c, { w })); };
+  const roster = id => b.of('room_state').at(-1).players.find(p => p.id === id), rooms = async () => JSON.parse(await (await fetch(`http://127.0.0.1:${port}/api/rooms`)).text()).rooms;
+  const a = await join('Hawk', {}, RawSocket), b = await join('Lynx'); b.send({ t: 'start' }); await a.wait('room_start', m => m.t === 'room_start');
+  const left = (id, n = 1) => b.wait('peer_left', () => b.of('peer_left').filter(m => m.id === id).length === n);
+  a.ws.terminate(); await left(a.w.id); assert.equal((await rooms())[0].players, 1); assert.match(log(), /lost: Hawk/);
+  const back = await join('Hawk', { pid: a.w.id, token: a.w.token }, RawSocket);
+  assert.deepEqual([back.w.id, back.w.you.name, back.w.phase], [a.w.id, 'Hawk', 'playing']); await b.wait('peer_joined again', () => b.of('peer_joined').filter(m => m.player.id === a.w.id).length === 1);
+  await until('the roster with both of them', () => roster(a.w.id)); assert.equal(roster(a.w.id).playing, true, 'still in the run, not a spectator');
+  // the same if it is the client who gives a silent connection up
+  back.ws.close(4000); await left(a.w.id, 2); const again = await join('Hawk', { pid: a.w.id, token: a.w.token }, RawSocket); assert.equal(again.w.id, a.w.id);
+  // it breaks again, and a third archer comes into the full room: whoever is here goes before somebody who may come back
+  again.ws.terminate(); await left(a.w.id, 3); const c = await join('Wolf'); assert.notEqual(c.w.id, a.w.id);
+  const late = connect(port, { room: 'LOST', name: 'Hawk', pid: a.w.id, token: a.w.token }); assert.equal((await late.wait('error', m => m.t === 'error')).code, 'room_full'); late.ws.close();
+  // a goodbye frees the place at once
+  c.ws.close(); await left(c.w.id); const d = await join('Wolf', { pid: c.w.id, token: c.w.token }); assert.notEqual(d.w.id, c.w.id); await until('the roster with the new one', () => roster(d.w.id)); assert.equal(roster(d.w.id).playing, false);
+  b.ws.close(); d.ws.close(); await until('closing the room', () => /room destroyed: LOST/.test(log())); assert.deepEqual(await rooms(), []);
 });
 
 test('the files of the game: compressed, asked for only once, and nothing from outside of public/', async t => {

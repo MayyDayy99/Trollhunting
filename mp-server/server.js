@@ -12,7 +12,7 @@
 //
 //  MESSAGES (JSON, one object per frame; `s` numbers the shots of a player)
 //    client -> server
-//      join          { room?, quick?, name, max?, pid?, token?, proto, touch?, pet? }   first message; pid + token reclaim a lost place
+//      join          { room?, quick?, name, max?, pid?, token?, proto, touch?, pet? }   first message; pid + token reclaim the place of a lost connection
 //      player_state  { pos, yaw, pitch, k (how far the bow is drawn, 0-1), el }         about 20 per second
 //      arrow_fired   { s, from, dir, charge, perfect, el }
 //      hit           { s, monsterId, zone: 'h' | 'b' | 'l' }        the arrow has struck a troll in the head, the body, the legs
@@ -30,7 +30,8 @@
 //      room_start    everybody begins now (with `traps`, `plan`)
 //      spawn_wave    { wave, toSpawn, main, lanes }                 plan { n, main, lanes }: where the next wave will come from
 //      state         every tick: { wave, score, left, players, monsters, pets }; the short fields are explained in sim.js
-//      monster_fx    { fx: [{ k, ... }] }, before the state of the same tick: hurt, kill, swing, warn, cast, wbolt, sbomb, beam, mend, rock,
+//      monster_fx    { fx: [{ k, ... }] }, before the state of the same tick: hurt, kill, swing, warn (a troll aims there), shot (it is in the air),
+//                    cast, wbolt, sbomb (it has landed), beam, mend, rock,
 //                    reaction, chain, zone, split, orb, cleared, wit (what a troll does with its head), pet, pod, log, tar, rune, water, trapn
 //      hit           what came of a blow { id, monsterId, s, dmg, killed, headshot, absorbed, blocked, reaction, score }
 //      arrow_fired   the shot of a partner · player_down { id }
@@ -44,8 +45,8 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { PROTO } from '../src/shared/config.js';
-import { makeGame, addPlayer, removePlayer, onMessage, step, stateMsg, welcomeMsg, rosterMsg } from './sim.js';
-import { say } from './combat.js';
+import { makeGame, addPlayer, removePlayer, playerLost, playerBack, present, onMessage, step, stateMsg, welcomeMsg, rosterMsg } from './sim.js';
+import { say, lost } from './combat.js';
 
 // ---- Config (env-overridable) ----------------------------------------------
 const PORT       = Number(process.env.PORT || 8080);
@@ -125,7 +126,7 @@ function createRoom(code, max) {
 }
 /** For the quick match: the fullest room that still has a place, so that people meet instead of everybody waiting alone. */
 function openRoom() {
-  let best = null; for (const r of rooms.values()) if (r.players.size > 0 && r.players.size < r.max && (!best || r.players.size > best.players.size)) best = r;
+  let best = null, most = 0; for (const r of rooms.values()) { const n = present(r).length; if (n > most && n < r.max) { best = r; most = n; } }
   return best;
 }
 
@@ -158,8 +159,9 @@ wss.on('connection', (ws) => {
     if (!msg || typeof msg.t !== 'string') return send(ws, { t: 'error', code: 'bad_msg', message: 'Missing message type "t".' });
     handleMessage(ws, msg);
   });
-  ws.on('close', () => { clearTimeout(joinTimer); handleLeave(ws); });
-  ws.on('error', () => handleLeave(ws));
+  // 1006: it broke, 4000: the client heard nothing any more and tries again (net-client.js). A browser that leaves the page says goodbye (1001).
+  ws.on('close', code => { clearTimeout(joinTimer); handleLeave(ws, code === 1006 || code === 4000); });
+  ws.on('error', () => handleLeave(ws, true));
 });
 
 /** Flood guard: is there room for one more message from this socket? (checked before the message is even parsed) */
@@ -170,6 +172,7 @@ function allowMessage(ws) {
   if (b.tokens >= 1) { b.tokens -= 1; return true; }
   if (++b.dropped === MSG_DROP_LIMIT) {
     log(`flood: closing ${ws._player ? `${ws._player.name} (${ws._player.id})` : 'a socket without a player'}`);
+    handleLeave(ws);                                      // no place is kept for this one
     ws.terminate();                                       // not close(): that would keep reading until the other side agrees
   }
   return false;
@@ -198,14 +201,18 @@ function handleJoin(ws, msg) {
   // Somebody whose connection was lost gets their place back: the id is only a hint, the secret token proves it.
   let p = pid ? room.players.get(pid) : null; if (p && msg.token !== p.token) p = null;
   // two hunters with the same (random) name: the second one gets a number
-  let name = given; for (let n = 2; [...room.players.values()].some(q => q !== p && q.name === name); n++) name = `${given.slice(0, 21)} ${n}`;
+  let name = given; for (let n = 2; present(room).some(q => q !== p && q.name === name); n++) name = `${given.slice(0, 21)} ${n}`;
   if (p) {
-    const old = p.ws;
+    const old = p.ws, was = lost(p);
     if (old && old !== ws) { old._player = null; old._room = null; old.terminate(); }   // without handleLeave: the player stays
-    p.ws = ws; p.name = name; if (!p.alive) onMessage(room, p, { t: 'respawn' }, now());
+    p.ws = ws; p.name = name; playerBack(room, p);
     log(`rejoin: ${name} (${p.id}) -> room ${code} [${room.players.size}/${room.max}]`);
+    if (was) say(room, { t: 'peer_joined', player: { id: p.id, name } }, p.id);
   } else {
-    if (room.players.size >= room.max) return send(ws, { t: 'error', code: 'room_full', message: `Room ${code} is full (${room.max}).` });
+    if (room.players.size >= room.max) {   // somebody who is here goes before somebody who may come back
+      const free = [...room.players.values()].find(lost); if (!free) return send(ws, { t: 'error', code: 'room_full', message: `Room ${code} is full (${room.max}).` });
+      removePlayer(room, free);
+    }
     room.now = Math.max(room.now, now());
     p = addPlayer(room, { id: crypto.randomUUID(), token: crypto.randomUUID(), name, ws, pet: msg.pet, touch: msg.touch === true });
     log(`join: ${name} (${p.id}) -> room ${code} [${room.players.size}/${room.max}]`);
@@ -216,10 +223,12 @@ function handleJoin(ws, msg) {
   say(room, rosterMsg(room)); flush(room);
 }
 
-function handleLeave(ws) {
+/** `broke`: the connection did. In the middle of a run the place is kept for a while then, whoever closes the page is gone at once. */
+function handleLeave(ws, broke = false) {
   const p = ws._player, room = ws._room; ws._player = null; ws._room = null;
   if (!p || !room) return;
-  removePlayer(room, p); log(`leave: ${p.name} (${p.id}) <- room ${room.code} [${room.players.size}/${room.max}]`);
+  const kept = broke && playerLost(room, p); if (!kept) removePlayer(room, p);
+  log(`${kept ? 'lost' : 'leave'}: ${p.name} (${p.id}) <- room ${room.code} [${room.players.size}/${room.max}]`);
   if (!room.players.size) { rooms.delete(room.code); log(`room destroyed: ${room.code}`); return; }
   say(room, { t: 'peer_left', id: p.id }); say(room, rosterMsg(room)); flush(room);
 }
@@ -231,7 +240,10 @@ let last = now();
 const tickTimer = setInterval(() => {
   const t = now(), dt = Math.min(0.15, t - last); last = t;
   for (const room of rooms.values()) {
+    const n = room.players.size;
     try { step(room, dt, t); } catch (e) { log(`room ${room.code}: error in the simulation`, e); }   // one broken room must not stop the others
+    if (room.players.size < n) log(`room ${room.code}: ${n - room.players.size} lost player(s) did not come back [${room.players.size}/${room.max}]`);
+    if (!room.players.size) { rooms.delete(room.code); log(`room destroyed: ${room.code}`); continue; }
     // effects first: a dying troll is shown dying before the state without it arrives
     if (room.fx.length) broadcast(room, { t: 'monster_fx', fx: room.fx.splice(0) });
     flush(room); broadcast(room, stateMsg(room));
@@ -252,9 +264,9 @@ const server = http.createServer((req, res) => {
   if (path === '/api/host') return json({ host: INVITE_HOST });
   // The lobby asks for a room before it opens the game, so that the player sees the code and can share it. A room without players is
   // not created for this, `join` does that.
-  if (path === '/api/quickroom') { const r = openRoom(); return json({ room: r ? r.code : makeRoomCode(), host: INVITE_HOST, players: r ? r.players.size : 0, max: r ? r.max : MAX_PLAYERS }); }
-  if (path === '/api/rooms') return json({ rooms: [...rooms.values()].map(r => ({ code: r.code, players: r.players.size, max: r.max, phase: r.phase, wave: r.wave })).sort((a, b) => b.players - a.players) });
-  if (path === '/healthz') return json({ ok: true, proto: PROTO, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0), uptime: process.uptime() });
+  if (path === '/api/quickroom') { const r = openRoom(); return json({ room: r ? r.code : makeRoomCode(), host: INVITE_HOST, players: r ? present(r).length : 0, max: r ? r.max : MAX_PLAYERS }); }
+  if (path === '/api/rooms') return json({ rooms: [...rooms.values()].map(r => ({ code: r.code, players: present(r).length, max: r.max, phase: r.phase, wave: r.wave })).filter(r => r.players > 0).sort((a, b) => b.players - a.players) });
+  if (path === '/healthz') return json({ ok: true, proto: PROTO, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + present(r).length, 0), uptime: process.uptime() });
   serveStatic(req, res);
 });
 

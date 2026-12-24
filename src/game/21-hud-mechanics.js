@@ -494,7 +494,7 @@ function applyI18n(){
   { const c=document.getElementById('coopWaitCode'); if(c){ c.previousSibling.textContent=tr('coop.room')+' '; c.textContent=(coop&&coop.room)||_coopRoom||'----'; } }
   setText('#coopWait .keys', tr('coop.startTogether'));
   const team=document.querySelector('#coopWait .brief-h'); if(team){ team.innerHTML=tr('coop.team')+' (<span id="coopWaitCount">'+(coopWaitRoster.length||1)+'</span>)'; coopWaitCountEl=document.getElementById('coopWaitCount'); }
-  setText('#coopStartBtn', tr('coop.start'));
+  coopWaitBtn();
   setText('#coopWait .brief-hint', tr('coop.together'));
   setText('#mobileShoot', tr('mobile.shoot'));
   setText('#mobileShootAlt', tr('mobile.shoot'));

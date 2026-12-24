@@ -1,5 +1,5 @@
 /* ===================== GRAVITÁCIÓS KÉZ (a közelharc helyett, csak egyjátékos) =====================
-   Jobb gomb / F: a BAL KÉZ megjelenik a kép bal alján, és háromütéses kombót varázsol
+   Jobb gomb / F: a szabad, JOBB KÉZ megjelenik a kép jobb alján, és háromütéses kombót varázsol
    (a következő ütés GRAV_WIN mp-en belül jön, különben újra az 1. ütés):
    1. FELEMELÉS — az előtted lévő kúpban a trollok a levegőbe emelkednek, tehetetlenül forognak,
       és a gravitációs mező közepe felé sodródnak (egy csoportba gyűlnek: reakcióhoz, kataklizmához jó)
@@ -28,7 +28,7 @@ const GRAVHAND=(function(){
   const view={root:new THREE.Group(), mixer:null, actions:{}, cur:null, k:0, show:0};
   const ghost={root:new THREE.Group(), mixer:null, actions:{}, cur:null, a:0, life:0, max:0, mats:[], from:new THREE.Vector3(), to:new THREE.Vector3()};
   view.root.visible=false; ghost.root.visible=false;
-  camera.add(view.root); scene.add(ghost.root);
+  ARMS.add(view.root); scene.add(ghost.root);   // ARMS: tükrözött csoport (13-bow.js), a modell benne jobb kézként látszik
   const skinMat=new THREE.MeshStandardMaterial({vertexColors:true, color:0xffffff, roughness:0.72, metalness:0, skinning:true});
   const runeMat=new THREE.MeshBasicMaterial({color:GRAV_COL, skinning:true});
   const ghostMat=new THREE.MeshBasicMaterial({color:0x6f52f0, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, skinning:true});
@@ -50,18 +50,19 @@ const GRAVHAND=(function(){
     new THREE.GLTFLoader().load(url, gltf=>{ try{ setup(gltf, i===1); }catch(e){ logErr('mágikus kéz',e); } res(); }, undefined, e=>{ logErr('mágikus kéz',e); res(); }); })));
   view.root.position.copy(VIEW_HIDE); view.root.rotation.set(0.32,-0.32,0.12);   // ujjak előre, kicsit felfelé és a kép közepe felé
   function play(H, name){ const a=H.actions[name]; if(!a) return; if(H.cur && H.cur!==a) H.cur.fadeOut(0.06); a.reset().fadeIn(0.05).play(); H.cur=a; }
-  // nézet-kéz: becsúszik a kép bal aljára, elvégzi a mozdulatot, kicsit kitart, majd visszacsúszik
-  function gesture(name){ view.show=0.95; play(view,name); }
+  // nézet-kéz: becsúszik a kép jobb aljára, elvégzi a mozdulatot, kicsit kitart, majd visszacsúszik
+  function gesture(name){ if(RUNEHAND.yieldTo()) view.k=1; runeMat.color.setHex(GRAV_COL); view.show=0.95; play(view,name); }   // ha épp elemet vált, ugyanaz a kéz a helyéről folytatja
   // varázskéz: a célpontnál from -> to úton, áttetszőn, a játékos irányába fordulva
   function spectral(name, from, to, yaw, dur, scale){
-    ghost.from.copy(from); ghost.to.copy(to); ghost.life=0; ghost.max=dur; ghost.root.rotation.set(0,yaw,0); ghost.root.scale.setScalar(scale||7);
+    ghost.from.copy(from); ghost.to.copy(to); ghost.life=0; ghost.max=dur; ghost.root.rotation.set(0,yaw,0); ghost.root.scale.setScalar(scale||7); ghost.root.scale.x*=-1;   // ez is jobb kéz
     ghost.root.position.copy(from); ghost.root.visible=true; play(ghost,name);
   }
+  const inset=()=>0.30*(1-clamp((camera.aspect||1.6)/1.45,0.34,1));   // keskeny / álló képen a kéz beljebb jön, különben kilógna
   function update(dt){
     if(view.mixer) view.mixer.update(dt);
     view.show=Math.max(0,view.show-dt); const want=view.show>0?1:0;
-    view.k+= (want-view.k)*(1-Math.exp(-dt*(want?22:9)));
-    view.root.visible=view.k>0.01; view.root.position.lerpVectors(VIEW_HIDE,VIEW_REST,view.k);
+    view.k+= (want-view.k)*(1-Math.exp(-dt*(want||drawing?22:9)));   // felhúzáskor sietősebben tűnik el: ugyanez a kéz hozza a nyilat
+    view.root.visible=view.k>0.01; view.root.position.lerpVectors(VIEW_HIDE,VIEW_REST,view.k); view.root.position.x+=inset();
     if(ghost.root.visible){ ghost.life+=dt; const u=Math.min(1,ghost.life/ghost.max);
       if(ghost.mixer) ghost.mixer.update(dt);
       ghost.root.position.lerpVectors(ghost.from,ghost.to,1-Math.pow(1-Math.min(1,u*1.6),3));
@@ -71,7 +72,7 @@ const GRAVHAND=(function(){
   }
   function reset(){ view.show=0; view.k=0; view.root.visible=false; ghost.root.visible=false; }
   function warm(){ view.root.visible=true; ghost.root.visible=true; ghostMat.opacity=0.4; ghostRune.opacity=0.8; ghost.root.position.set(120,GROUND_Y+1,124); }
-  return { ready, gesture, spectral, update, reset, warm, stow(){ view.show=0; }, get shown(){ return view.k>0.3; } };
+  return { ready, view, inset, glyph:runeMat, gesture, spectral, update, reset, warm, stow(){ view.show=0; RUNEHAND.stow(); }, get shown(){ return view.k>0.3 || RUNEHAND.up; } };
 })();
 const _gvA=new THREE.Vector3(), _gvB=new THREE.Vector3();
 function gravCone(range, cosMin, max){   // trollok a nézési kúpban, közelebbiek előre
@@ -157,7 +158,7 @@ function gravFlail(m, t, k){
 }
 function gravSquash(m, sy){ const s=m.scale||1, sx=1/Math.sqrt(Math.max(0.3,sy)); m.g.scale.set(s*sx,s*sy,s*sx); }   // térfogat-tartó nyúlás/lapulás
 function updateGravHand(dt){
-  GHAND.clock+=dt; GRAVHAND.update(dt);
+  GHAND.clock+=dt; RUNEHAND.lift(); GRAVHAND.update(dt); RUNEHAND.pose(dt);   // 18-rune-hand.js: elemváltáskor ugyanez a kéz végzi az elem mozdulatát
   const T=GHAND.clock;
   for(const m of GHAND.lifted){ const g=m.grav; if(!m.alive || !g){ GHAND.lifted.delete(m); if(m.alive){ m.g.rotation.x=0; m.g.rotation.z=0; gravSquash(m,1); } continue; }
     const p=m.g.position;

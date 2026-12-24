@@ -31,7 +31,9 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # On GitHub's machine, so that a release goes out while your own is off. The repository variable DEPLOY_RUNNER can name
+    # another one (tools/ci-runner/README.md).
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

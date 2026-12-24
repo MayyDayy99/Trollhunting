@@ -31,6 +31,8 @@ The game aims for a steady 60 FPS: when the graphics card cannot keep up it lowe
 render resolution in small steps. On Medium and High a sharp filter scales the finished picture
 back up; the HUD always stays at full resolution. **Settings → FPS counter** shows what your own
 machine does: frame rate, internal resolution and the slowest frame of the last half second.
+**Settings → Performance test · 20 s** plays the same fight on every machine, says in plain words how
+smoothly the game runs there and which graphics setting suits it, and gives the numbers to copy.
 
 Longer draw = stronger, faster arrow **and** stronger elemental effect.
 Headshots deal double damage. Release the instant the crosshair ring turns
@@ -85,7 +87,8 @@ Tests (after `npm install`):
   Troll King, VIHAR, dash, melee). It fails on page errors, on shaders compiled
   after the loading-screen warm-up (each is a visible hitch) and on runaway
   geometry growth. `node tests/e2e/run-scenario.mjs --gpu --profile spell,boss`
-  prints per-phase frame times and CPU profiles.
+  prints per-phase frame times and CPU profiles. Without a graphics card on Linux, `E2E_ANGLE=vulkan` halves the
+  time if Mesa's software driver is installed (`apt install mesa-vulkan-drivers`).
 
 ### Single-player combat progression
 
@@ -207,7 +210,8 @@ to `main` that touches the game (`mohas-roham.html`, `src/`, the build config):
 it runs the tests, builds `dist-web/`, publishes it with the page as `index.html`
 — co-op is **not** hosted here, since it needs the WebSocket server.
 Pull requests run the tests and the browser playthrough
-([`.github/workflows/test.yml`](.github/workflows/test.yml)).
+([`.github/workflows/test.yml`](.github/workflows/test.yml)), on GitHub's machines
+or on [one of your own](tools/ci-runner/README.md).
 The build tag shown on the loading screen matches the deployed commit, so you
 can always confirm you're playing the latest version.
 
@@ -225,6 +229,7 @@ can always confirm you're playing the latest version.
 | `src/three-setup.js` | three.js r128 + post-processing add-ons (+ `GLTFLoader` with the decoder of the packed models) as `window.THREE`. |
 | `src/assets/props/` | AI-generated, game-optimized 3D props (`.glb`) and how they were made ([README](src/assets/props/README.md)). |
 | `tools/props/` | Offline prop pipeline: `optimize.mjs` (simplify, WebP textures, rune glow map), `pack.mjs` (packed geometry, the last step of every model), `render.mjs` (preview), `to-webp.mjs`. Own `package.json`, not part of the game build. |
+| `tools/ci-runner/` | The tests of GitHub Actions on your own machine, in a Docker box ([README](tools/ci-runner/README.md)). |
 | `src/assets/vfx/`, `tools/vfx/` | Blender-made effects (fire burst, smoke puff, poison pool, dust poof, lightning impact): flipbook atlases plus their `.blend` files and headless build/render scripts ([README](tools/vfx/README.md)). |
 | `build/concat-modules.js`, `module-map.js` | Vite plugin that joins a folder into one module (with source maps); the check that a file only uses what the others give. |
 | `build/page-layout.js` | The two layouts of the built page (one file / page plus files) and the download half of the loading bar. |
@@ -255,4 +260,5 @@ props, and world-space painted materials (mossy rock, grooved bark, wood
 grain, worn dirt paths in the ground). Trolls are generated with higher
 tessellation (rounded limbs, bevelled brow plates) and a painted, mottled skin
 shader; grass blades are curved, mushrooms spotted, litter leaf-shaped. Co-op: a dependency-light Node
-(`ws`) server at ~20 Hz, buffered entity interpolation, pid+token reconnect.
+(`ws`) server at ~20 Hz, buffered entity interpolation, and the place in the
+fight is kept for 20 s when a connection breaks.
